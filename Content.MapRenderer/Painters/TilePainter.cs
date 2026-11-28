@@ -54,7 +54,11 @@ namespace Content.MapRenderer.Painters
 
                 var x = (int) (tile.X + xOffset + customOffset.X);
                 var y = (int) (tile.Y + yOffset + customOffset.Y);
-                var image = images[path][tile.Tile.Variant].CloneAs<Rgba32>();
+                // Horizon: tolerate maps whose tile variant exceeds the sprite's variant count.
+                var variants = images[path];
+                if (variants.Count == 0)
+                    return;
+                var image = variants[tile.Tile.Variant % variants.Count].CloneAs<Rgba32>();
 
                 switch (tile.Tile.RotationMirroring % 4)
                 {
