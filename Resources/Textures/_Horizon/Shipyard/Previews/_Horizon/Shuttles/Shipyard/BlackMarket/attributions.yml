@@ -1,0 +1,4 @@
+- files: ["annarevenge.webp", "barnacle.webp", "hellfish.webp", "kraken.webp", "libertia.webp"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Rendered from StarHorizon shuttle maps with Content.MapRenderer"
+  source: "https://github.com/StarHorizon14/StarHorizon"

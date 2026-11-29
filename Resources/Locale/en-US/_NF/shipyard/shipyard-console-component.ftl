@@ -71,6 +71,8 @@ shipyard-console-guidebook = Manual
 shipyard-console-preview = Preview
 shipyard-preview-title = Shuttle preview
 shipyard-preview-loading = Loading layout…
+shipyard-preview-reset = Reset view
+shipyard-preview-controls = Wheel: zoom, drag: move
 
 # Keep these in enum order for ease of validation.
 shipyard-console-category-All = All

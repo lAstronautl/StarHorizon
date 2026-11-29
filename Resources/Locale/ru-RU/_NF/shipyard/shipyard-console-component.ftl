@@ -61,6 +61,8 @@ shipyard-console-guidebook = Руководство
 shipyard-console-preview = Предпросмотр
 shipyard-preview-title = Предпросмотр шаттла
 shipyard-preview-loading = Загрузка схемы…
+shipyard-preview-reset = Сбросить вид
+shipyard-preview-controls = Колесо — приблизить, ЛКМ — двигать
 # Keep these in enum order for ease of validation.
 shipyard-console-category-All = ВСЕ
 shipyard-console-category-Micro = Миниатюрные

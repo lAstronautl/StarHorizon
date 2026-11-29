@@ -9,20 +9,22 @@
         <RichTextLabel Name="DescriptionLabel" Margin="0 2"/>
         <PanelContainer VerticalExpand="True" HorizontalExpand="True" MinSize="400 360" Margin="0 4">
             <shipyard:ShuttlePreviewTextureControl Name="Preview" VerticalExpand="True" HorizontalExpand="True"/>
-            <TextureRect Name="RenderRect"
-                         Visible="False"
-                         Stretch="KeepAspectCentered"
-                         CanShrink="True"
-                         VerticalExpand="True"
-                         HorizontalExpand="True"
-                         Margin="8"/>
             <Label Name="LoadingLabel"
                    Text="{Loc 'shipyard-preview-loading'}"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
                    FontColorOverride="Gray"/>
         </PanelContainer>
-        <BoxContainer Orientation="Horizontal" HorizontalAlignment="Right">
+        <BoxContainer Orientation="Horizontal">
+            <Label Text="{Loc 'shipyard-preview-controls'}"
+                   StyleClasses="LabelSubText"
+                   FontColorOverride="Gray"
+                   HorizontalExpand="True"
+                   VerticalAlignment="Center"/>
+            <Button Name="ResetViewButton"
+                    Text="{Loc 'shipyard-preview-reset'}"
+                    StyleClasses="LabelSubText"
+                    Margin="0 0 4 0"/>
             <Button Name="GuidebookButton"
                     Text="{Loc 'shipyard-console-guidebook'}"
                     StyleClasses="LabelSubText"/>

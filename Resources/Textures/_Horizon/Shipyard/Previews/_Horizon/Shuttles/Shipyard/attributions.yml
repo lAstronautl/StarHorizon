@@ -1,0 +1,4 @@
+- files: ["boiga.webp", "gnat.webp", "ikarus.webp", "incorporation.webp", "lightwork.webp", "reclaimer.webp", "salami-salami.webp", "velvet.webp"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Rendered from StarHorizon shuttle maps with Content.MapRenderer"
+  source: "https://github.com/StarHorizon14/StarHorizon"
