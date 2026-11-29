@@ -4,8 +4,9 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._Horizon.SpaceHazards;
 
 /// <summary>
-/// A planet in the sector map with exactly one expedition. The expedition map is generated only when a drop pod is
-/// dropped on the planet, runs for the normal expedition time for everybody, and a new task is rolled when it closes.
+/// A planet in the sector map with exactly one expedition. The expedition map is generated only when the first shuttle
+/// flies to it from an expedition console, runs for the normal expedition time for everybody (other shuttles can join),
+/// and a new task is rolled when it closes.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class ExpeditionPlanetComponent : Component
@@ -28,7 +29,7 @@ public sealed partial class ExpeditionPlanetComponent : Component
     [DataField]
     public float DebrisClearance = 2000f;
 
-    /// <summary>Distance from the planet center within which a console can start an expedition.</summary>
+    /// <summary>Distance from the planet center within which a shuttle's expedition console can fly to its expedition.</summary>
     [DataField, AutoNetworkedField]
     public float Range = 450f;
 
@@ -39,7 +40,7 @@ public sealed partial class ExpeditionPlanetComponent : Component
     [ViewVariables]
     public SalvageMissionParams? Mission;
 
-    /// <summary>The expedition map, once a drop pod has been dropped on this planet. Server-side only.</summary>
+    /// <summary>The expedition map, once a shuttle has flown to this planet. Server-side only.</summary>
     [ViewVariables]
     public EntityUid? ExpeditionMap;
 
@@ -48,7 +49,7 @@ public sealed partial class ExpeditionPlanetComponent : Component
     public TimeSpan EndTime;
 
     /// <summary>
-    /// Idle: the map does not exist (it is only generated when a pod is dropped). Generating: the map is being built.
+    /// Idle: the map does not exist (it is only generated when a shuttle flies there). Generating: the map is being built.
     /// Active: the expedition is running for everybody. Server-side only.
     /// </summary>
     [ViewVariables]

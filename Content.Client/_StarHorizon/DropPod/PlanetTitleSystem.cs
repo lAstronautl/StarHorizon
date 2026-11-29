@@ -8,8 +8,8 @@ using Robust.Shared.Containers;
 namespace Content.Client._StarHorizon.DropPod;
 
 /// <summary>
-/// Когда экран пассажира капсулы переключается на место посадки (капсула в состоянии Arriving), показывает название
-/// планеты: только имя, без фона, со звуком печати.
+/// Название планеты при прилёте на экспедицию: шаттл вышел из БСС на её карту (или экран пассажира капсулы
+/// переключился на место посадки). Только имя, без фона, со звуком печати.
 /// </summary>
 public sealed class PlanetTitleSystem : EntitySystem
 {
@@ -35,6 +35,7 @@ public sealed class PlanetTitleSystem : EntitySystem
             RemoveOverlay();
 
         WatchPod();
+        WatchMap();
 
         // Состояние капсулы и её перенос на карту посадки приходят вместе: карту проверяем уже в кадре, а не в событии.
         if (_pendingPod is { } pod)
@@ -79,11 +80,40 @@ public sealed class PlanetTitleSystem : EntitySystem
         _lastState = state;
     }
 
+    private EntityUid? _lastMap;
+
+    /// <summary>Игрок попал на карту экспедиции не в капсуле (прилетел на шаттле): показываем название.</summary>
+    private void WatchMap()
+    {
+        if (_player.LocalEntity is not { } player || !TryComp(player, out TransformComponent? xform))
+        {
+            _lastMap = null;
+            return;
+        }
+
+        var map = xform.MapUid;
+        if (map == _lastMap)
+            return;
+
+        _lastMap = map;
+
+        // В капсуле название показывает WatchPod, когда экран переключится на место посадки.
+        if (_container.TryGetContainingContainer((player, null, null), out var container)
+            && HasComp<DropPodComponent>(container.Owner))
+        {
+            return;
+        }
+
+        if (map != null)
+            TryShow(player);
+    }
+
     private EntityUid? _pendingPod;
     private float _pendingTime;
 
     private bool TryShow(EntityUid pod)
     {
+        // pod: капсула или сам игрок (прилёт на шаттле).
         if (Transform(pod).MapUid is not { } map || !HasComp<SalvageExpeditionComponent>(map))
             return false;
 

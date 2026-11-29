@@ -14,7 +14,8 @@ using Robust.Shared.Timing;
 namespace Content.Client._NF.Salvage.UI;
 
 /// <summary>
-/// Консоль экспедиций: на каких планетах какая экспедиция и сколько времени осталось. Экспедицию запускает дроп-под.
+/// Консоль экспедиций: на каких планетах какая экспедиция и сколько времени осталось. У планеты, рядом с которой стоит
+/// шаттл, кнопка «Лететь»: шаттл прыгает на её экспедицию.
 /// </summary>
 [GenerateTypedNameReferences]
 public sealed partial class SalvageExpeditionWindow : FancyWindow
@@ -28,6 +29,11 @@ public sealed partial class SalvageExpeditionWindow : FancyWindow
     private static readonly Color Good = Color.FromHex("#5FD35F");
 
     private readonly List<(Label Status, PlanetExpeditionInfo Info)> _statuses = new();
+    private readonly List<(Button Button, PlanetExpeditionInfo Info)> _flyButtons = new();
+    private SalvageExpeditionConsoleState? _state;
+
+    /// <summary>Нажали «Лететь» у планеты.</summary>
+    public event Action<NetEntity>? OnFly;
 
     public SalvageExpeditionWindow()
     {
@@ -39,12 +45,14 @@ public sealed partial class SalvageExpeditionWindow : FancyWindow
     }
 
     /// <summary>Перестраивает список: по строке на планету.</summary>
-    public void SetPlanets(List<PlanetExpeditionInfo> planets)
+    public void SetState(SalvageExpeditionConsoleState state)
     {
+        _state = state;
         Rows.DisposeAllChildren();
         _statuses.Clear();
+        _flyButtons.Clear();
 
-        foreach (var info in planets)
+        foreach (var info in state.Planets)
         {
             var type = Loc.GetString($"salvage-expedition-type-{info.Mission.MissionType}");
             var difficulty = Loc.GetString($"salvage-expedition-difficulty-{info.Mission.Difficulty}");
@@ -73,11 +81,28 @@ public sealed partial class SalvageExpeditionWindow : FancyWindow
             }
 
             var status = new Label { MinWidth = 220, HorizontalAlignment = Control.HAlignment.Right };
+            var right = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+                SeparationOverride = 4,
+                VerticalAlignment = Control.VAlignment.Center,
+            };
+            right.AddChild(status);
+
+            // «Лететь» только у планеты, рядом с которой стоит шаттл.
+            if (state.NearPlanet == info.Planet)
+            {
+                var planet = info.Planet;
+                var fly = new Button { Text = Loc.GetString("salvage-expedition-fly"), HorizontalAlignment = Control.HAlignment.Right };
+                fly.OnPressed += _ => OnFly?.Invoke(planet);
+                right.AddChild(fly);
+                _flyButtons.Add((fly, info));
+            }
 
             var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 12, Margin = new Thickness(8, 6) };
             row.AddChild(name);
             row.AddChild(mission);
-            row.AddChild(status);
+            row.AddChild(right);
 
             Rows.AddChild(new PanelContainer
             {
@@ -90,6 +115,7 @@ public sealed partial class SalvageExpeditionWindow : FancyWindow
         }
 
         UpdateStatuses();
+        UpdateFlyButtons();
     }
 
     private void UpdateStatuses()
@@ -122,9 +148,28 @@ public sealed partial class SalvageExpeditionWindow : FancyWindow
         }
     }
 
+    /// <summary>Лететь можно, пока шаттл готов к прыжку и до закрытия экспедиции не меньше 5 минут.</summary>
+    private void UpdateFlyButtons()
+    {
+        foreach (var (button, info) in _flyButtons)
+        {
+            if (_state is { Waiting: true })
+            {
+                button.Text = Loc.GetString("salvage-expedition-fly-waiting");
+                button.Disabled = true;
+                continue;
+            }
+
+            button.Text = Loc.GetString("salvage-expedition-fly");
+            button.Disabled = _state is not { ShuttleReady: true }
+                              || info.EndTime - _timing.CurTime < TimeSpan.FromMinutes(5);
+        }
+    }
+
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
         UpdateStatuses();
+        UpdateFlyButtons();
     }
 }

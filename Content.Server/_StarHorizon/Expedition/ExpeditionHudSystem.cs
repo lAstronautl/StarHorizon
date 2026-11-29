@@ -12,7 +12,7 @@ namespace Content.Server._StarHorizon.Expedition;
 
 /// <summary>
 /// Собирает данные интерфейса планетной экспедиции (<see cref="ExpeditionHudComponent"/>): задачи с прогрессом,
-/// время до эвакуации и до вылета шаттла, волну врагов и место посадки эвакуационного шаттла.
+/// время до эвакуации и до вылета шаттлов, волну врагов, шаттлы игроков и разбитый шаттл задания ремонта.
 /// </summary>
 public sealed class ExpeditionHudSystem : EntitySystem
 {
@@ -154,7 +154,7 @@ public sealed class ExpeditionHudSystem : EntitySystem
         Set(ref hud.WaveFighting, fighting);
         Set(ref hud.WaveTotal, total);
 
-        // Эвакуационный шаттл: сел ли на карту и где стоит.
+        // Разбитый шаттл задания ремонта: сел ли на карту и где стоит.
         NetEntity? shuttleNet = null;
         var landed = false;
         var position = hud.ShuttlePosition;
@@ -172,7 +172,25 @@ public sealed class ExpeditionHudSystem : EntitySystem
         Set(ref hud.ShuttleLanded, landed);
         Set(ref hud.ShuttlePosition, position);
 
-        // Компас: во время эвакуации на шаттл, иначе на место задания, если его не надо искать, иначе на данж.
+        // Шаттлы игроков, которые стоят на карте.
+        var shuttles = new List<ExpeditionHudShuttle>();
+        var playerShuttles = EntityQueryEnumerator<ExpeditionShuttleComponent, TransformComponent>();
+        while (playerShuttles.MoveNext(out var playerShuttle, out var expeditionShuttle, out var shuttleXform))
+        {
+            if (shuttleXform.MapUid != map)
+                continue;
+
+            shuttles.Add(new ExpeditionHudShuttle(GetNetEntity(playerShuttle), GridCenter(playerShuttle),
+                expeditionShuttle.Crew.Where(Exists).Select(c => GetNetEntity(c)).ToList()));
+        }
+
+        if (!shuttles.SequenceEqual(hud.PlayerShuttles))
+        {
+            hud.PlayerShuttles = shuttles;
+            dirty = true;
+        }
+
+        // Компас: во время эвакуации на свой шаттл, иначе на место задания, если его не надо искать, иначе на данж.
         var (kind, target) = ChooseCompassTarget(map, expedition, extraction, landed, position);
         Set(ref hud.CompassKind, kind);
         Set(ref hud.CompassTarget, target);
@@ -185,12 +203,12 @@ public sealed class ExpeditionHudSystem : EntitySystem
         SalvageExpeditionComponent expedition, ExpeditionExtractionComponent? extraction, bool shuttleLanded,
         System.Numerics.Vector2 shuttlePosition)
     {
-        // Где шаттл: сел (центр грида) или куда садится.
+        // Где разбитый шаттл: сел (центр грида) или куда садится.
         System.Numerics.Vector2? shuttleTarget = shuttleLanded ? shuttlePosition : extraction?.LandingPosition;
 
-        // Эвакуация объявлена: на эвакуационный шаттл.
-        if (extraction is { Called: true } && extraction.Shuttle != null && shuttleTarget is { } evac)
-            return (ExpeditionCompassTarget.Shuttle, evac);
+        // Эвакуация объявлена: на свой шаттл (какой именно, выбирает клиент).
+        if (extraction is { Called: true })
+            return (ExpeditionCompassTarget.Shuttle, System.Numerics.Vector2.Zero);
 
         // Ремонт: разбитый шаттл известно где.
         if (TryComp<SalvageRepairExpeditionComponent>(map, out var repair) && repair.Stage != ExpeditionRepairStage.Done

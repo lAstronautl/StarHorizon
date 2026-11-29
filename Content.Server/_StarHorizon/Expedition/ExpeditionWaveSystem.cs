@@ -140,7 +140,7 @@ public sealed class ExpeditionWaveSystem : EntitySystem
         if (_players.Count == 0)
             return;
 
-        // Первая эвакуационная волна тоже через 20-40 с после вызова шаттла.
+        // Первая эвакуационная волна тоже через 20-40 с после объявления эвакуации.
         if (ent.Comp.NextExtractionWave is not { } next)
         {
             ent.Comp.NextExtractionWave = now + Delay(ent.Comp.ExtractionIntervalMin, ent.Comp.ExtractionIntervalMax);

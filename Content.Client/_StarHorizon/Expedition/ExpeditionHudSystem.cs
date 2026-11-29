@@ -11,15 +11,13 @@ namespace Content.Client._StarHorizon.Expedition;
 /// <summary>Что сейчас показывает таймер интерфейса экспедиции.</summary>
 public enum ExpeditionHudPhase : byte
 {
-    /// <summary>Шаттл ещё не вызван: время до эвакуации.</summary>
+    /// <summary>Эвакуация ещё не объявлена: время до неё.</summary>
     Countdown,
-    /// <summary>Шаттл вызван и летит: время до вылета.</summary>
-    ShuttleIncoming,
-    /// <summary>Шаттл сел: время до вылета, расстояние и направление к нему.</summary>
+    /// <summary>Эвакуация: время до вылета шаттлов, компас ведёт к своему шаттлу.</summary>
     Return,
-    /// <summary>Игрок на борту шаттла.</summary>
+    /// <summary>Эвакуация, игрок на борту шаттла.</summary>
     Aboard,
-    /// <summary>Время вышло, шаттл улетел.</summary>
+    /// <summary>Время вышло, шаттлы улетели.</summary>
     Departed,
 }
 
@@ -139,42 +137,61 @@ public sealed class ExpeditionHudSystem : EntitySystem
             : null;
         view.ToShuttle = null;
 
-        var aboard = hud.Shuttle is { } shuttleNet && xform.GridUid is { } grid && GetNetEntity(grid) == shuttleNet;
+        // На борту шаттла игроков (своего или чужого).
+        var gridNet = xform.GridUid is { } grid ? GetNetEntity(grid) : NetEntity.Invalid;
+        var aboard = hud.PlayerShuttles.Exists(s => s.Grid == gridNet);
         if (now >= hud.EndTime)
         {
             view.Phase = aboard ? ExpeditionHudPhase.Aboard : ExpeditionHudPhase.Departed;
             view.Timer = TimeSpan.Zero;
-        }
-        else if (aboard)
-        {
-            view.Phase = ExpeditionHudPhase.Aboard;
-            view.Timer = hud.EndTime - now;
         }
         else if (now < hud.ExtractionAt)
         {
             view.Phase = ExpeditionHudPhase.Countdown;
             view.Timer = hud.ExtractionAt - now;
         }
-        else if (hud.ShuttleLanded)
+        else
         {
-            view.Phase = ExpeditionHudPhase.Return;
+            view.Phase = aboard ? ExpeditionHudPhase.Aboard : ExpeditionHudPhase.Return;
             view.Timer = hud.EndTime - now;
+        }
+
+        var position = _xform.GetWorldPosition(xform);
+        view.CompassKind = hud.CompassKind;
+        if (hud.CompassKind == ExpeditionCompassTarget.None || view.Phase == ExpeditionHudPhase.Aboard)
+        {
+            view.ToCompassTarget = null;
+        }
+        else if (hud.CompassKind == ExpeditionCompassTarget.Shuttle)
+        {
+            view.ToCompassTarget = OwnShuttle(hud, player, position) is { } shuttle ? shuttle - position : null;
         }
         else
         {
-            view.Phase = ExpeditionHudPhase.ShuttleIncoming;
-            view.Timer = hud.EndTime - now;
+            view.ToCompassTarget = hud.CompassTarget - position;
         }
 
-        view.CompassKind = hud.CompassKind;
-        view.ToCompassTarget = hud.CompassKind == ExpeditionCompassTarget.None || view.Phase == ExpeditionHudPhase.Aboard
-            ? null
-            : hud.CompassTarget - _xform.GetWorldPosition(xform);
-
-        // Шаттл на карте (эвакуационный или разбитый в задании ремонта): расстояние и стрелка к нему.
+        // Разбитый шаттл задания ремонта: расстояние и стрелка к нему.
         if (hud.ShuttleLanded && view.Phase != ExpeditionHudPhase.Aboard && now < hud.EndTime)
-            view.ToShuttle = hud.ShuttlePosition - _xform.GetWorldPosition(xform);
+            view.ToShuttle = hud.ShuttlePosition - position;
 
         return true;
+    }
+
+    /// <summary>Шаттл, на котором игрок прилетел; если такого нет, ближайший шаттл игроков.</summary>
+    private Vector2? OwnShuttle(ExpeditionHudComponent hud, EntityUid player, Vector2 position)
+    {
+        var playerNet = GetNetEntity(player);
+        Vector2? nearest = null;
+        foreach (var shuttle in hud.PlayerShuttles)
+        {
+            if (shuttle.Crew.Contains(playerNet))
+                return shuttle.Center;
+
+            if (nearest == null || (shuttle.Center - position).LengthSquared() < (nearest.Value - position).LengthSquared())
+                nearest = shuttle.Center;
+        }
+
+        return nearest;
     }
 }

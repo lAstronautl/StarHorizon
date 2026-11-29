@@ -4,22 +4,26 @@ using System.Numerics;
 using Content.Server._Horizon.SpaceHazards;
 using Content.Server.Salvage;
 using Content.Server.Salvage.Expeditions;
-using Content.Server.Storage.EntitySystems;
 using Content.Shared._Horizon.SpaceHazards;
-using Content.Shared._StarHorizon.DropPod;
+using Content.Shared._NF.CCVar;
+using Content.Shared._StarHorizon.Expedition;
 using Content.Shared.CCVar;
-using Content.Shared.DeviceLinking;
 using Content.Shared.Salvage.Expeditions;
-using Content.Shared.Storage.Components;
+using Content.Shared.Shuttles.Components;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._StarHorizon;
 
 /// <summary>
-/// Экспедиция планеты: одно задание, карта создаётся только когда капсулу сбросили, идёт общее время для всех,
-/// после закрытия планета получает новое задание.
+/// Экспедиция планеты: одно задание, карта создаётся, когда к планете летит первый шаттл, идёт общее время для всех,
+/// в конце шаттлы улетают сами, после закрытия планета получает новое задание.
 /// </summary>
 [TestFixture]
 public sealed class ExpeditionPlanetTest
@@ -29,6 +33,8 @@ public sealed class ExpeditionPlanetTest
 - type: entity
   id: ExpeditionTestPassenger
   components:
+  - type: HumanoidAppearance
+    species: Human
   - type: Eye
   - type: ContentEye
   - type: MobState
@@ -46,6 +52,8 @@ public sealed class ExpeditionPlanetTest
         layer:
         - MobLayer
 ";
+
+    private static readonly ResPath ShuttlePath = new("/Maps/_Horizon/Shuttles/Bus/expedition.yml");
 
     private static int CountExpeditionMaps(Robust.UnitTesting.RobustIntegrationTest.ServerIntegrationInstance server)
     {
@@ -65,15 +73,33 @@ public sealed class ExpeditionPlanetTest
             server.ProtoMan.Index<Content.Shared.Procedural.SalvageDifficultyPrototype>(mission.Difficulty), mission.Seed, mission.Biome).Duration;
     }
 
-    private static void Fast(DropPodComponent pod)
+    /// <summary>Шаттл с консолью экспедиций в точке <paramref name="position"/>.</summary>
+    private static (EntityUid Shuttle, EntityUid Console) SpawnShuttle(Robust.UnitTesting.RobustIntegrationTest.ServerIntegrationInstance server,
+        MapId mapId, Vector2 position)
     {
-        pod.CountdownTime = TimeSpan.FromSeconds(1);
-        pod.ZoomOutTime = TimeSpan.FromSeconds(1);
-        pod.FlightTime = TimeSpan.FromSeconds(1);
-        pod.ArrivalViewTime = TimeSpan.FromSeconds(1);
-        pod.VignetteDelay = TimeSpan.FromSeconds(0.3);
+        Assert.That(server.System<MapLoaderSystem>().TryLoadGrid(mapId, ShuttlePath, out var grid, offset: position), "шаттл загружен");
+        var shuttle = grid!.Value.Owner;
+        var console = server.EntMan.SpawnEntity("ComputerSalvageExpedition",
+            new EntityCoordinates(shuttle, grid.Value.Comp.LocalAABB.Center));
+        return (shuttle, console);
     }
 
+    private static Box2 WorldBox(Robust.UnitTesting.RobustIntegrationTest.ServerIntegrationInstance server, EntityUid grid)
+    {
+        return server.System<SharedTransformSystem>().GetWorldMatrix(grid)
+            .TransformBox(server.EntMan.GetComponent<MapGridComponent>(grid).LocalAABB);
+    }
+
+    private static void Fly(Robust.UnitTesting.RobustIntegrationTest.ServerIntegrationInstance server, EntityUid console, EntityUid planet)
+    {
+        server.EntMan.EventBus.RaiseLocalEvent(console, (object) new SalvageExpeditionFlyMessage(server.EntMan.GetNetEntity(planet)));
+    }
+
+    /// <summary>
+    /// Шаттл у планеты нажимает «Лететь»: экспедиция создаётся, шаттл ждёт её и прыгает. Второй шаттл летит на ту же
+    /// экспедицию и садится рядом, а не на первый. В конце оба улетают сами в космос у планеты, карта закрывается,
+    /// у планеты новое задание.
+    /// </summary>
     [Test]
     public async Task PlanetExpeditionLifecycle()
     {
@@ -82,28 +108,23 @@ public sealed class ExpeditionPlanetTest
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { FailureLogLevel = LogLevel.Fatal });
         var server = pair.Server;
         server.CfgMan.SetCVar(CCVars.FTLArrivalTime, 1f);
+        server.CfgMan.SetCVar(NFCCVars.SalvageExpeditionTravelTime, 2f);
         var map = await pair.CreateTestMap();
-        var storage = server.System<EntityStorageSystem>();
         var salvage = server.System<SalvageSystem>();
-        var xform = server.System<SharedTransformSystem>();
-        var links = server.System<SharedDeviceLinkSystem>();
+        var timing = server.Resolve<IGameTiming>();
 
-        // Планета вдали от станции, консоль и две капсулы на станции.
-        EntityUid planet = default, console = default, pod1 = default, pod2 = default, button = default;
+        EntityUid planet = default, shuttle1 = default, console1 = default, shuttle2 = default, console2 = default, crew = default;
         await server.WaitPost(() =>
         {
-            planet = server.EntMan.SpawnEntity("ExpeditionPlanet", new Robust.Shared.Map.MapCoordinates(new Vector2(3000, 0), map.MapId));
+            planet = server.EntMan.SpawnEntity("ExpeditionPlanet", new MapCoordinates(new Vector2(3000, 0), map.MapId));
             var planetComp = server.EntMan.GetComponent<ExpeditionPlanetComponent>(planet);
             server.System<ExpeditionPlanetSystem>().SetupPlanet(planet, planetComp, "Grasslands", 0.5f);
+            salvage.EnsurePlanetMission((planet, planetComp))!.MissionType = Content.Shared.Salvage.SalvageMissionType.Destruction;
 
-            console = server.EntMan.SpawnEntity("StarHorizonDropPodConsole", map.GridCoords);
-            pod1 = server.EntMan.SpawnEntity("StarHorizonDropPod", map.GridCoords);
-            pod2 = server.EntMan.SpawnEntity("StarHorizonDropPod", map.GridCoords);
-            Fast(server.EntMan.GetComponent<DropPodComponent>(pod1));
-            Fast(server.EntMan.GetComponent<DropPodComponent>(pod2));
-            storage.CloseStorage(pod1);
-            storage.CloseStorage(pod2);
-            button = server.EntMan.SpawnEntity("SignalButton", map.GridCoords);
+            (shuttle1, console1) = SpawnShuttle(server, map.MapId, new Vector2(3150, 0));
+            (shuttle2, console2) = SpawnShuttle(server, map.MapId, new Vector2(3150, 80));
+            var grid = server.EntMan.GetComponent<MapGridComponent>(shuttle1);
+            crew = server.EntMan.SpawnEntity("ExpeditionTestPassenger", new EntityCoordinates(shuttle1, grid.LocalAABB.Center));
         });
 
         // 1. У планеты одно задание, статус Idle, карты экспедиции нет.
@@ -111,102 +132,96 @@ public sealed class ExpeditionPlanetTest
         var infos = salvage.GetPlanetInfos();
         Assert.That(infos, Has.Count.EqualTo(1));
         Assert.That(infos[0].Status, Is.EqualTo(PlanetExpeditionStatus.Idle));
-        Assert.That(planetComp1.Mission, Is.Not.Null, "задание выбрано сразу");
         Assert.That(planetComp1.ExpeditionMap, Is.Null);
-        Assert.That(CountExpeditionMaps(server), Is.EqualTo(0), "карта не создаётся, пока не сбросили капсулу");
+        var baselineMaps = CountExpeditionMaps(server);
         var firstMission = planetComp1.Mission!;
 
-        // 2. Капсулы привязаны к консоли и к кнопке; консоль задаёт цель - планету.
-        await server.WaitPost(() =>
+        // Консоль у планеты видит её, шаттл готов.
+        await server.WaitAssertion(() =>
         {
-            links.LinkDefaults(null, console, pod1);
-            links.LinkDefaults(null, button, pod1);
-            server.EntMan.EventBus.RaiseLocalEvent(console, (object) new DropPodArmPlanetMessage(server.EntMan.GetNetEntity(planet)));
+            var state = salvage.BuildConsoleState(console1);
+            Assert.That(state.NearPlanet, Is.EqualTo(server.EntMan.GetNetEntity(planet)));
+            Assert.That(state.ShuttleReady);
         });
+
+        // 2. «Лететь»: экспедиция создаётся, шаттл ждёт её и прыгает.
+        await server.WaitPost(() => Fly(server, console1, planet));
         await pair.RunSeconds(0.3f);
-        Assert.That(server.EntMan.GetComponent<DropPodComponent>(pod1).Plan?.Planet, Is.EqualTo(planet), "цель - планета");
-        Assert.That(CountExpeditionMaps(server), Is.EqualTo(0), "выбор цели карту не создаёт");
+        Assert.That(planetComp1.ExpeditionMap, Is.Not.Null, "экспедиция запущена");
 
-        // 3. Триггер от кнопки: идёт обратный отсчёт, карты всё ещё нет.
-        await server.WaitPost(() => links.InvokePort(button, "Pressed"));
-        await pair.RunSeconds(0.4f);
-        Assert.That(server.EntMan.GetComponent<DropPodComponent>(pod1).State, Is.EqualTo(DropPodState.Countdown));
-        Assert.That(CountExpeditionMaps(server), Is.EqualTo(0), "пока капсула не взлетела, карты нет");
-
-        // 4. Капсула взлетела: экспедиция создаётся; ждём, пока job закончит.
-        await pair.RunSeconds(1.0f);
-        Assert.That(planetComp1.ExpeditionMap, Is.Not.Null, "карта создана при взлёте");
-
-        // Пока экспедиция генерируется, БСС удлиняется: капсула не прилетает на недостроенную карту.
-        var podState1 = server.EntMan.GetComponent<DropPodComponent>(pod1);
-        var generatingBeyondFlight = 0;
         for (var i = 0; i < 120 && planetComp1.Status != PlanetExpeditionStatus.Active; i++)
-        {
             await pair.RunSeconds(1f);
-            // Полёт (1 с) и прибытие (5 с) уже закончились бы, а карта ещё строится.
-            if (i >= 9 && planetComp1.Status == PlanetExpeditionStatus.Generating)
-            {
-                generatingBeyondFlight++;
-                Assert.That(podState1.State, Is.EqualTo(DropPodState.InBluespace), "карта строится: капсула ещё в БСС");
-            }
-        }
-
-        TestContext.WriteLine($"Ticks of extended bluespace while generating: {generatingBeyondFlight}");
         Assert.That(planetComp1.Status, Is.EqualTo(PlanetExpeditionStatus.Active), "экспедиция создана и идёт");
         var expeditionMap = planetComp1.ExpeditionMap!.Value;
-        Assert.That(CountExpeditionMaps(server), Is.EqualTo(1));
+        Assert.That(CountExpeditionMaps(server), Is.EqualTo(baselineMaps + 1));
 
-        var now = server.Resolve<IGameTiming>().CurTime;
         var duration = MissionDuration(server, salvage, planetComp1.Mission!);
-        Assert.That(planetComp1.EndTime - now, Is.GreaterThan(duration - TimeSpan.FromMinutes(5)).And.LessThanOrEqualTo(duration),
+        Assert.That(planetComp1.EndTime - timing.CurTime, Is.GreaterThan(duration - TimeSpan.FromMinutes(5)).And.LessThanOrEqualTo(duration),
             "идёт обычное время экспедиции");
 
-        // 5. Капсула садится на карту экспедиции.
-        var podComp1 = server.EntMan.GetComponent<DropPodComponent>(pod1);
-        for (var i = 0; i < 30 && !podComp1.Used; i++)
+        for (var i = 0; i < 60 && !server.EntMan.HasComponent<ExpeditionShuttleComponent>(shuttle1); i++)
+            await pair.RunSeconds(1f);
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(shuttle1).MapUid, Is.EqualTo(expeditionMap), "шаттл прилетел на экспедицию");
+        Assert.That(server.EntMan.GetComponent<ExpeditionShuttleComponent>(shuttle1).Crew, Does.Contain(crew), "экипаж запомнен");
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(crew).MapUid, Is.EqualTo(expeditionMap));
+
+        // 3. Второй шаттл на ту же экспедицию: новая карта не создаётся, садится рядом, а не на первый.
+        await server.WaitPost(() => Fly(server, console2, planet));
+        for (var i = 0; i < 60 && !server.EntMan.HasComponent<ExpeditionShuttleComponent>(shuttle2); i++)
+            await pair.RunSeconds(1f);
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(shuttle2).MapUid, Is.EqualTo(expeditionMap), "второй прилетел туда же");
+        Assert.That(CountExpeditionMaps(server), Is.EqualTo(baselineMaps + 1), "вторая карта не создана");
+        await server.WaitAssertion(() =>
+            Assert.That(WorldBox(server, shuttle1).Intersects(WorldBox(server, shuttle2)), Is.False, "шаттлы не друг на друге"));
+
+        // После прилёта у шаттлов перезарядка прыжка.
+        for (var i = 0; i < 30 && (server.EntMan.HasComponent<FTLComponent>(shuttle1) || server.EntMan.HasComponent<FTLComponent>(shuttle2)); i++)
             await pair.RunSeconds(1f);
 
-        Assert.That(podComp1.Used, "капсула приземлилась");
-        Assert.That(server.EntMan.GetComponent<TransformComponent>(pod1).MapUid, Is.EqualTo(expeditionMap), "на карте экспедиции");
-
-        // Приземлившаяся капсула сама открывается с задержкой.
-        Assert.That(server.EntMan.GetComponent<EntityStorageComponent>(pod1).Open, Is.False, "сразу после посадки закрыта");
-        await pair.RunSeconds(4f);
-        Assert.That(server.EntMan.GetComponent<EntityStorageComponent>(pod1).Open, Is.True, "через задержку открылась сама");
-
-        // 6. Вторая капсула присоединяется к той же экспедиции: новая карта не создаётся.
-        await server.WaitPost(() =>
+        // 4. Экипаж первого вышел погулять: первый шаттл с консоли без него не улетает, второй (без экипажа) может.
+        await server.WaitAssertion(() =>
         {
-            links.LinkDefaults(null, console, pod2);
-            server.EntMan.EventBus.RaiseLocalEvent(console, (object) new DropPodLaunchToPlanetMessage(server.EntMan.GetNetEntity(planet)));
+            var shuttles = server.System<Content.Server.Shuttles.Systems.ShuttleSystem>();
+            server.System<SharedTransformSystem>().SetCoordinates(crew, new EntityCoordinates(expeditionMap,
+                server.EntMan.GetComponent<SalvageExpeditionComponent>(expeditionMap).DungeonLocation));
+            Assert.That(shuttles.CanFTL(shuttle1, out _), Is.False, "свой экипаж не на борту");
+            Assert.That(shuttles.CanFTL(shuttle2, out _), "чужой экипаж не ждём");
+
+            var grid = server.EntMan.GetComponent<MapGridComponent>(shuttle1);
+            server.System<SharedTransformSystem>().SetCoordinates(crew, new EntityCoordinates(shuttle1, grid.LocalAABB.Center));
         });
-        var podComp2 = server.EntMan.GetComponent<DropPodComponent>(pod2);
-        for (var i = 0; i < 40 && !podComp2.Used; i++)
+
+        // 5. Эвакуация за 3 минуты до конца, в конце оба шаттла улетают сами в космос у планеты.
+        await server.WaitPost(() => server.EntMan.GetComponent<SalvageExpeditionComponent>(expeditionMap).EndTime = timing.CurTime + TimeSpan.FromSeconds(10));
+        await pair.RunSeconds(1.5f);
+        Assert.That(server.EntMan.GetComponent<ExpeditionExtractionStateComponent>(expeditionMap).Active, "эвакуация объявлена");
+
+        var planetMap = server.EntMan.GetComponent<TransformComponent>(planet).MapUid!.Value;
+        for (var i = 0; i < 40 && (server.EntMan.GetComponent<TransformComponent>(shuttle1).MapUid != planetMap
+                                   || server.EntMan.GetComponent<TransformComponent>(shuttle2).MapUid != planetMap); i++)
+        {
             await pair.RunSeconds(1f);
+        }
 
-        Assert.That(podComp2.Used, "вторая капсула приземлилась");
-        Assert.That(planetComp1.ExpeditionMap, Is.EqualTo(expeditionMap), "экспедиция та же");
-        Assert.That(CountExpeditionMaps(server), Is.EqualTo(1), "вторая карта не создана");
-        Assert.That(server.EntMan.GetComponent<TransformComponent>(pod2).MapUid, Is.EqualTo(expeditionMap));
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(shuttle1).MapUid, Is.EqualTo(planetMap), "первый вернулся к планете");
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(shuttle2).MapUid, Is.EqualTo(planetMap), "второй вернулся к планете");
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(crew).MapUid, Is.EqualTo(planetMap), "экипаж вернулся с шаттлом");
+        Assert.That(server.EntMan.HasComponent<ExpeditionShuttleComponent>(shuttle1), Is.False, "с экспедиции улетел");
+        Assert.That((server.System<SharedTransformSystem>().GetWorldPosition(shuttle1) - new Vector2(3000, 0)).Length(),
+            Is.LessThan(planetComp1.Range), "у планеты");
 
-        // 7. Экспедиция закрывается по таймеру: карты нет, у планеты НОВОЕ задание.
-        await server.WaitPost(() =>
-        {
-            var expedition = server.EntMan.GetComponent<SalvageExpeditionComponent>(expeditionMap);
-            expedition.EndTime = server.Resolve<IGameTiming>().CurTime - TimeSpan.FromSeconds(1);
-        });
-        await pair.RunSeconds(1.0f);
-
+        // 6. Экспедиция закрылась: карты нет, у планеты НОВОЕ задание.
+        for (var i = 0; i < 10 && planetComp1.Status != PlanetExpeditionStatus.Idle; i++)
+            await pair.RunSeconds(1f);
         Assert.That(planetComp1.Status, Is.EqualTo(PlanetExpeditionStatus.Idle), "экспедиция закрыта");
         Assert.That(planetComp1.ExpeditionMap, Is.Null);
-        Assert.That(CountExpeditionMaps(server), Is.EqualTo(0));
+        Assert.That(CountExpeditionMaps(server), Is.EqualTo(baselineMaps));
         Assert.That(planetComp1.Mission, Is.Not.Null.And.Not.EqualTo(firstMission), "после закрытия брошено новое задание");
-        Assert.That(salvage.GetPlanetInfos()[0].Mission.Index, Is.Not.EqualTo(firstMission.Index));
 
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Таймер планеты идёт всегда: без карты задание само меняется по его концу; в последние 5 минут капсулы не принимаются.</summary>
+    /// <summary>Таймер планеты идёт всегда: без карты задание само меняется по его концу; в последние 5 минут не летаем.</summary>
     [Test]
     public async Task PlanetTimerRunsAlways()
     {
@@ -216,16 +231,13 @@ public sealed class ExpeditionPlanetTest
         var salvage = server.System<SalvageSystem>();
         var timing = server.Resolve<IGameTiming>();
 
-        EntityUid planet = default, console = default, pod = default;
+        EntityUid planet = default, console = default;
         await server.WaitPost(() =>
         {
-            planet = server.EntMan.SpawnEntity("ExpeditionPlanet", new Robust.Shared.Map.MapCoordinates(new Vector2(3000, 0), map.MapId));
+            planet = server.EntMan.SpawnEntity("ExpeditionPlanet", new MapCoordinates(new Vector2(3000, 0), map.MapId));
             var planetComp = server.EntMan.GetComponent<ExpeditionPlanetComponent>(planet);
             server.System<ExpeditionPlanetSystem>().SetupPlanet(planet, planetComp, "Grasslands", 0.5f);
-            console = server.EntMan.SpawnEntity("StarHorizonDropPodConsole", map.GridCoords);
-            pod = server.EntMan.SpawnEntity("StarHorizonDropPod", map.GridCoords);
-            server.System<EntityStorageSystem>().CloseStorage(pod);
-            server.System<SharedDeviceLinkSystem>().LinkDefaults(null, console, pod);
+            (_, console) = SpawnShuttle(server, map.MapId, new Vector2(3150, 0));
         });
         await pair.RunSeconds(1f);
 
@@ -236,14 +248,15 @@ public sealed class ExpeditionPlanetTest
         Assert.That(comp.EndTime - timing.CurTime, Is.GreaterThan(duration - TimeSpan.FromMinutes(1)),
             "таймер идёт у задания без карты");
 
-        // Меньше 5 минут: капсулы не принимаются.
+        // Меньше 5 минут: лететь поздно, экспедиция не создаётся.
         await server.WaitPost(() =>
         {
             comp.EndTime = timing.CurTime + TimeSpan.FromMinutes(4);
-            server.EntMan.EventBus.RaiseLocalEvent(console, (object) new DropPodArmPlanetMessage(server.EntMan.GetNetEntity(planet)));
+            Fly(server, console, planet);
         });
         await pair.RunSeconds(0.3f);
-        Assert.That(server.EntMan.GetComponent<DropPodComponent>(pod).Plan?.Planet, Is.Null, "в последние 5 минут не пускаем");
+        Assert.That(comp.Status, Is.EqualTo(PlanetExpeditionStatus.Idle), "в последние 5 минут не летаем");
+        Assert.That(comp.ExpeditionMap, Is.Null);
 
         // Таймер кончился, карты нет: задание сменилось, время уже идёт.
         var first = comp.Mission!;
@@ -254,67 +267,6 @@ public sealed class ExpeditionPlanetTest
         Assert.That(comp.EndTime - timing.CurTime, Is.GreaterThan(newDuration - TimeSpan.FromMinutes(1)), "у нового задания время уже идёт");
         Assert.That(comp.Status, Is.EqualTo(PlanetExpeditionStatus.Idle));
         Assert.That(CountExpeditionMaps(server), Is.EqualTo(baselineMaps));
-
-        await pair.CleanReturnAsync();
-    }
-
-    /// <summary>
-    /// БСС капсулы полный (15 с полёта + 5 с прибытия), а пока экспедиция генерируется, он удлиняется: капсула не прилетает
-    /// на недостроенную карту и садится, только когда экспедиция идёт.
-    /// </summary>
-    [Test]
-    public async Task BluespaceExtendsWhileGenerating()
-    {
-        await using var pair = await PoolManager.GetServerClient(new PoolSettings { FailureLogLevel = LogLevel.Fatal });
-        var server = pair.Server;
-        server.CfgMan.SetCVar(CCVars.FTLArrivalTime, 1f);
-        var map = await pair.CreateTestMap();
-        var storage = server.System<EntityStorageSystem>();
-        var links = server.System<SharedDeviceLinkSystem>();
-
-        // Полный БСС по умолчанию, как у команды ftlentity: полёт не короче 15 с.
-        Assert.That(new DropPodComponent().FlightTime, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(15)));
-
-        EntityUid planet = default, console = default, pod = default;
-        await server.WaitPost(() =>
-        {
-            planet = server.EntMan.SpawnEntity("ExpeditionPlanet", new Robust.Shared.Map.MapCoordinates(new Vector2(3000, 0), map.MapId));
-            var planetComp = server.EntMan.GetComponent<ExpeditionPlanetComponent>(planet);
-            server.System<ExpeditionPlanetSystem>().SetupPlanet(planet, planetComp, "Grasslands", 0.5f);
-            console = server.EntMan.SpawnEntity("StarHorizonDropPodConsole", map.GridCoords);
-            pod = server.EntMan.SpawnEntity("StarHorizonDropPod", map.GridCoords);
-            var comp = server.EntMan.GetComponent<DropPodComponent>(pod);
-            Fast(comp);
-            comp.FlightTime = TimeSpan.FromSeconds(1);
-            storage.CloseStorage(pod);
-            links.LinkDefaults(null, console, pod);
-        });
-
-        // Планета бросает задание и запускает таймер цикла (иначе капсулы не принимаются).
-        await pair.RunSeconds(1.5f);
-        await server.WaitPost(() =>
-            server.EntMan.EventBus.RaiseLocalEvent(console, (object) new DropPodLaunchToPlanetMessage(server.EntMan.GetNetEntity(planet))));
-
-        var planetState = server.EntMan.GetComponent<ExpeditionPlanetComponent>(planet);
-        var podState = server.EntMan.GetComponent<DropPodComponent>(pod);
-
-        // Капсула в БСС: притворяемся, что генерация идёт всё время (настоящая успевает за пару секунд).
-        for (var i = 0; i < 40 && podState.State != DropPodState.InBluespace; i++)
-            await pair.RunSeconds(0.5f);
-        Assert.That(podState.State, Is.EqualTo(DropPodState.InBluespace));
-
-        for (var i = 0; i < 40; i++)
-        {
-            await server.WaitPost(() => planetState.Status = PlanetExpeditionStatus.Generating);
-            await pair.RunSeconds(0.5f);
-            Assert.That(podState.State, Is.EqualTo(DropPodState.InBluespace), $"генерация идёт ({i * 0.5f} с): БСС удлиняется");
-        }
-
-        // Экспедиция построена: капсула прилетает и садится.
-        await server.WaitPost(() => planetState.Status = PlanetExpeditionStatus.Active);
-        for (var i = 0; i < 60 && !podState.Used; i++)
-            await pair.RunSeconds(1f);
-        Assert.That(podState.Used, "экспедиция готова: капсула приземлилась");
 
         await pair.CleanReturnAsync();
     }

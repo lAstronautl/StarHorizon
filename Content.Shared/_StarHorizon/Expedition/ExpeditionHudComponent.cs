@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
@@ -11,11 +12,11 @@ namespace Content.Shared._StarHorizon.Expedition;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class ExpeditionHudComponent : Component
 {
-    /// <summary>Конец экспедиции: в этот момент эвакуационный шаттл уходит в БСС.</summary>
+    /// <summary>Конец экспедиции: в этот момент шаттлы игроков уходят в БСС.</summary>
     [DataField, AutoNetworkedField]
     public TimeSpan EndTime;
 
-    /// <summary>Когда вызывается эвакуационный шаттл (за несколько минут до конца).</summary>
+    /// <summary>Когда объявляется эвакуация (за несколько минут до конца): пора возвращаться на шаттлы.</summary>
     [DataField, AutoNetworkedField]
     public TimeSpan ExtractionAt;
 
@@ -33,17 +34,21 @@ public sealed partial class ExpeditionHudComponent : Component
     [DataField, AutoNetworkedField]
     public int WaveTotal;
 
-    /// <summary>Эвакуационный шаттл (грид), когда он есть.</summary>
+    /// <summary>Разбитый шаттл задания ремонта (грид), когда он есть.</summary>
     [DataField, AutoNetworkedField]
     public NetEntity? Shuttle;
 
-    /// <summary>Шаттл сел на карту экспедиции: к нему можно идти.</summary>
+    /// <summary>Разбитый шаттл сел на карту экспедиции.</summary>
     [DataField, AutoNetworkedField]
     public bool ShuttleLanded;
 
-    /// <summary>Центр шаттла в координатах карты (шаттл может быть вне PVS игрока, поэтому позиция передаётся явно).</summary>
+    /// <summary>Центр разбитого шаттла в координатах карты (шаттл может быть вне PVS игрока, поэтому позиция передаётся явно).</summary>
     [DataField, AutoNetworkedField]
     public Vector2 ShuttlePosition;
+
+    /// <summary>Шаттлы игроков на экспедиции: где стоят и кто на них прилетел (компас эвакуации ведёт к своему).</summary>
+    [DataField, AutoNetworkedField]
+    public List<ExpeditionHudShuttle> PlayerShuttles = new();
 
     /// <summary>Куда показывает компас (координаты карты экспедиции) и что там.</summary>
     [DataField, AutoNetworkedField]
@@ -69,7 +74,7 @@ public enum ExpeditionCompassTarget : byte
     /// <summary>Приёмник руды и образцов.</summary>
     Depot,
 
-    /// <summary>Эвакуационный шаттл (летит или сел).</summary>
+    /// <summary>Свой шаттл (эвакуация: пора возвращаться на борт). Куда именно, клиент выбирает сам.</summary>
     Shuttle,
 }
 
@@ -169,4 +174,19 @@ public enum ExpeditionBlackBoxState : byte
     Idle,
     Downloading,
     Done,
+}
+
+/// <summary>Шаттл игроков на карте экспедиции для интерфейса.</summary>
+[Serializable, NetSerializable]
+public sealed record ExpeditionHudShuttle(NetEntity Grid, Vector2 Center, List<NetEntity> Crew)
+{
+    public bool Equals(ExpeditionHudShuttle? other)
+    {
+        return other != null && Grid == other.Grid && Center == other.Center && Crew.SequenceEqual(other.Crew);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(Grid, Center, Crew.Count);
+    }
 }

@@ -17,6 +17,7 @@ using Content.Server.GameTicking; // Frontier
 using Content.Server._NF.Salvage.Expeditions.Structure; // Frontier
 using Content.Server._NF.Salvage.Expeditions;
 using Content.Shared.Salvage; // Frontier
+using Content.Shared._StarHorizon.Expedition; // StarHorizon
 
 namespace Content.Server.Salvage;
 
@@ -45,12 +46,25 @@ public sealed partial class SalvageSystem
             return;
         }
 
+        // StarHorizon: на планетную экспедицию летают несколько шаттлов. Шаттл ждёт только свой экипаж
+        // (тех, кто прилетел на нём), а чужих не ждёт.
+        HashSet<EntityUid>? crew = null;
+        if (salvage.Planet.IsValid())
+        {
+            if (!TryComp<ExpeditionShuttleComponent>(ev.Uid, out var expeditionShuttle))
+                return;
+            crew = expeditionShuttle.Crew;
+        }
+
         // TODO: This is terrible but need bluespace harnesses or something.
         var query = EntityQueryEnumerator<HumanoidAppearanceComponent, MobStateComponent, TransformComponent>();
 
         while (query.MoveNext(out var uid, out _, out var mobState, out var mobXform))
         {
             if (mobXform.MapUid != xform.MapUid)
+                continue;
+
+            if (crew != null && !crew.Contains(uid))
                 continue;
 
             // Don't count unidentified humans (loot) or anyone you murdered so you can still maroon them once dead.
@@ -70,13 +84,13 @@ public sealed partial class SalvageSystem
     /// <summary>
     /// Announces status updates to salvage crewmembers on the state of the expedition.
     /// </summary>
-    public void Announce(EntityUid mapUid, string text)
+    public void Announce(EntityUid mapUid, string text, Filter? filter = null)
     {
         var mapId = Comp<MapComponent>(mapUid).MapId;
 
         // I love TComms and chat!!!
         _chat.ChatMessageToManyFiltered(
-            Filter.BroadcastMap(mapId),
+            filter ?? Filter.BroadcastMap(mapId),
             ChatChannel.Radio,
             text,
             text,
@@ -104,18 +118,42 @@ public sealed partial class SalvageSystem
         if (!TryComp<SalvageExpeditionComponent>(args.MapUid, out var component))
             return;
 
+        // StarHorizon: на планетную экспедицию шаттлы прилетают в разное время. Каждому прилетевшему шаттлу игроков
+        // (не разбитому шаттлу задания) запоминаем экипаж и рассказываем о задании только его экипажу.
+        Filter? filter = null;
+        if (component.Planet.IsValid())
+        {
+            if (!HasComp<ShuttleComponent>(args.Entity) || HasComp<Content.Server._StarHorizon.Expedition.CrashedShuttleComponent>(args.Entity))
+                return;
+
+            var expeditionShuttle = EnsureComp<ExpeditionShuttleComponent>(args.Entity);
+            expeditionShuttle.Crew.Clear();
+            var crewQuery = EntityQueryEnumerator<HumanoidAppearanceComponent, MobStateComponent, TransformComponent>();
+            while (crewQuery.MoveNext(out var crewUid, out _, out _, out var crewXform))
+            {
+                if (crewXform.GridUid == args.Entity)
+                    expeditionShuttle.Crew.Add(crewUid);
+            }
+            Dirty(args.Entity, expeditionShuttle);
+
+            var arrived = args.Entity;
+            filter = Filter.Empty().AddWhere(session =>
+                session.AttachedEntity is { } attached && Transform(attached).GridUid == arrived);
+        }
         // Someone FTLd there so start announcement
-        if (component.Stage != ExpeditionStage.Added)
+        else if (component.Stage != ExpeditionStage.Added)
+        {
             return;
+        }
 
         var isInferno = component.MissionParams.Difficulty == "Inferno";
         var countdownMinutesKey = isInferno ? "salvage-expedition-inferno-countdown-minutes" : "salvage-expedition-announcement-countdown-minutes";
-        Announce(args.MapUid, Loc.GetString(countdownMinutesKey, ("duration", (component.EndTime - _timing.CurTime).Minutes)));
+        Announce(args.MapUid, Loc.GetString(countdownMinutesKey, ("duration", (component.EndTime - _timing.CurTime).Minutes)), filter);
 
         var directionLocalization = ContentLocalizationManager.FormatDirection(component.DungeonLocation.GetDir()).ToLower();
 
         if (component.DungeonLocation != Vector2.Zero)
-            Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-dungeon", ("direction", directionLocalization)));
+            Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-dungeon", ("direction", directionLocalization)), filter);
 
         // Frontier: type-specific announcement
         switch (component.MissionParams.MissionType)
@@ -130,7 +168,7 @@ public sealed partial class SalvageSystem
                     if (string.IsNullOrWhiteSpace(name))
                         name = Loc.GetString("salvage-expedition-announcement-destruction-entity-fallback");
                     // Assuming all structures are of the same type.
-                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-destruction", ("structure", name), ("count", destruction.Structures.Count)));
+                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-destruction", ("structure", name), ("count", destruction.Structures.Count)), filter);
                 }
                 break;
             case SalvageMissionType.Elimination:
@@ -143,7 +181,7 @@ public sealed partial class SalvageSystem
                     if (string.IsNullOrWhiteSpace(name))
                         name = Loc.GetString("salvage-expedition-announcement-elimination-entity-fallback");
                     // Assuming all megafauna are of the same type.
-                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-elimination", ("target", name), ("count", elimination.Megafauna.Count)));
+                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-elimination", ("target", name), ("count", elimination.Megafauna.Count)), filter);
                 }
                 break;
             case SalvageMissionType.Combined:
@@ -156,7 +194,7 @@ public sealed partial class SalvageSystem
                     var structName = combinedStructureMeta.EntityPrototype.Name;
                     if (string.IsNullOrWhiteSpace(structName))
                         structName = Loc.GetString("salvage-expedition-announcement-destruction-entity-fallback");
-                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-destruction", ("structure", structName), ("count", combinedDestruction.Structures.Count)));
+                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-destruction", ("structure", structName), ("count", combinedDestruction.Structures.Count)), filter);
                 }
                 if (TryComp<SalvageEliminationExpeditionComponent>(args.MapUid, out var combinedElimination)
                     && combinedElimination.Megafauna.Count > 0
@@ -166,30 +204,33 @@ public sealed partial class SalvageSystem
                     var targetName = combinedTargetMeta.EntityPrototype.Name;
                     if (string.IsNullOrWhiteSpace(targetName))
                         targetName = Loc.GetString("salvage-expedition-announcement-elimination-entity-fallback");
-                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-elimination", ("target", targetName), ("count", combinedElimination.Megafauna.Count)));
+                    Announce(args.MapUid, Loc.GetString("salvage-expedition-announcement-elimination", ("target", targetName), ("count", combinedElimination.Megafauna.Count)), filter);
                 }
                 break;
             case SalvageMissionType.Retrieval: // StarHorizon
-                Announce(args.MapUid, Loc.GetString("expedition-blackbox-announcement"));
+                Announce(args.MapUid, Loc.GetString("expedition-blackbox-announcement"), filter);
                 break;
             case SalvageMissionType.Mining: // StarHorizon
                 if (TryComp<Content.Server._StarHorizon.Expedition.SalvageMiningExpeditionComponent>(args.MapUid, out var miningObjective))
-                    Announce(args.MapUid, Loc.GetString("expedition-quota-announcement", ("count", miningObjective.Quota)));
+                    Announce(args.MapUid, Loc.GetString("expedition-quota-announcement", ("count", miningObjective.Quota)), filter);
                 break;
             case SalvageMissionType.Sampling: // StarHorizon
                 if (TryComp<Content.Server._StarHorizon.Expedition.SalvageSamplingExpeditionComponent>(args.MapUid, out var samplingObjective))
-                    Announce(args.MapUid, Loc.GetString("expedition-samples-announcement", ("count", samplingObjective.Required)));
+                    Announce(args.MapUid, Loc.GetString("expedition-samples-announcement", ("count", samplingObjective.Required)), filter);
                 break;
             case SalvageMissionType.Repair: // StarHorizon
-                Announce(args.MapUid, Loc.GetString("expedition-repair-announcement"));
+                Announce(args.MapUid, Loc.GetString("expedition-repair-announcement"), filter);
                 break;
             default:
                 break; // No announcement
         }
         // End Frontier
 
-        component.Stage = ExpeditionStage.Running;
-        Dirty(args.MapUid, component);
+        if (component.Stage == ExpeditionStage.Added)
+        {
+            component.Stage = ExpeditionStage.Running;
+            Dirty(args.MapUid, component);
+        }
     }
 
     private void OnFTLStarted(ref FTLStartedEvent ev)
@@ -213,6 +254,68 @@ public sealed partial class SalvageSystem
 
         // Last shuttle has left so finish the mission.
         QueueDel(ev.FromMapUid.Value);
+    }
+
+    /// <summary>
+    /// Куда шаттлы возвращаются с экспедиции: с планетной - в космос у планеты, иначе (Frontier) в случайное место
+    /// сектора подальше от других гридов.
+    /// </summary>
+    private EntityCoordinates? ReturnDestination(SalvageExpeditionComponent expedition)
+    {
+        var mapId = _gameTicker.DefaultMap;
+        Vector2 center = Vector2.Zero;
+        float minRange = 750f; // Minimum distance from sector centre, in meters
+        float maxRange = 3500f; // Maximum distance from sector centre, in meters
+
+        if (expedition.Planet.IsValid() && TryComp(expedition.Planet, out TransformComponent? planetXform)
+            && planetXform.MapUid != null)
+        {
+            mapId = planetXform.MapID;
+            center = _transform.GetWorldPosition(planetXform);
+            var range = TryComp<Content.Shared._Horizon.SpaceHazards.ExpeditionPlanetComponent>(expedition.Planet, out var planet)
+                ? planet.Range
+                : 450f;
+            minRange = range * 0.5f;
+            maxRange = range * 0.9f;
+        }
+
+        if (!_mapSystem.TryGetMap(mapId, out var mapUid))
+            return null;
+
+        // Frontier: try to find a potential destination for ship that doesn't collide with other grids.
+        const int numRetries = 20; // Maximum number of retries
+        const float minDistance = 200f; // Minimum distance from another object, in meters
+
+        // Get a list of all grid positions on the destination map
+        List<Vector2> gridCoords = new();
+        var gridQuery = EntityManager.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+        while (gridQuery.MoveNext(out var _, out _, out var xform))
+        {
+            if (xform.MapID == mapId)
+                gridCoords.Add(_transform.GetWorldPosition(xform));
+        }
+
+        var dropLocation = center + _random.NextVector2(minRange, maxRange);
+        for (var i = 0; i < numRetries; i++)
+        {
+            var positionIsValid = true;
+            foreach (var station in gridCoords)
+            {
+                if (Vector2.Distance(station, dropLocation) < minDistance)
+                {
+                    positionIsValid = false;
+                    break;
+                }
+            }
+
+            if (positionIsValid)
+                break;
+
+            // No good position yet, pick another random position.
+            dropLocation = center + _random.NextVector2(minRange, maxRange);
+        }
+
+        return new EntityCoordinates(mapUid.Value, dropLocation);
     }
 
     // Runs the expedition
@@ -259,67 +362,25 @@ public sealed partial class SalvageSystem
                 }
 
                 ftlTime = MathF.Min(ftlTime, _shuttle.DefaultStartupTime);
+
+                // StarHorizon: со станцией или без (планетная экспедиция) улетают все шаттлы на карте, кроме
+                // разбитого шаттла задания: он улетает сам.
                 var shuttleQuery = AllEntityQuery<ShuttleComponent, TransformComponent>();
-
-                if (TryComp<StationDataComponent>(comp.Station, out var data))
+                while (shuttleQuery.MoveNext(out var shuttleUid, out var shuttle, out var shuttleXform))
                 {
-                    foreach (var member in data.Grids)
+                    if (shuttleXform.MapUid != uid || HasComp<FTLComponent>(shuttleUid)
+                        || HasComp<Content.Server._StarHorizon.Expedition.CrashedShuttleComponent>(shuttleUid))
                     {
-                        while (shuttleQuery.MoveNext(out var shuttleUid, out var shuttle, out var shuttleXform))
-                        {
-                            if (shuttleXform.MapUid != uid || HasComp<FTLComponent>(shuttleUid))
-                                continue;
-
-                            // Frontier: try to find a potential destination for ship that doesn't collide with other grids.
-                            var mapId = _gameTicker.DefaultMap;
-                            if (!_mapSystem.TryGetMap(mapId, out var mapUid))
-                            {
-                                Log.Error($"Could not get DefaultMap EntityUID, shuttle {shuttleUid} may be stuck on expedition.");
-                                continue;
-                            }
-
-                            // Destination generator parameters (move to CVAR?)
-                            int numRetries = 20; // Maximum number of retries
-                            float minDistance = 200f; // Minimum distance from another object, in meters
-                            float minRange = 750f; // Minimum distance from sector centre, in meters
-                            float maxRange = 3500f; // Maximum distance from sector centre, in meters
-
-                            // Get a list of all grid positions on the destination map
-                            List<Vector2> gridCoords = new();
-                            var gridQuery = EntityManager.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
-                            while (gridQuery.MoveNext(out var _, out _, out var xform))
-                            {
-                                if (xform.MapID == mapId)
-                                    gridCoords.Add(_transform.GetWorldPosition(xform));
-                            }
-
-                            Vector2 dropLocation = _random.NextVector2(minRange, maxRange);
-                            for (int i = 0; i < numRetries; i++)
-                            {
-                                bool positionIsValid = true;
-                                foreach (var station in gridCoords)
-                                {
-                                    if (Vector2.Distance(station, dropLocation) < minDistance)
-                                    {
-                                        positionIsValid = false;
-                                        break;
-                                    }
-                                }
-
-                                if (positionIsValid)
-                                    break;
-
-                                // No good position yet, pick another random position.
-                                dropLocation = _random.NextVector2(minRange, maxRange);
-                            }
-
-                            _shuttle.FTLToCoordinates(shuttleUid, shuttle, new EntityCoordinates(mapUid.Value, dropLocation), 0f, ftlTime, TravelTime);
-                            // End Frontier:  try to find a potential destination for ship that doesn't collide with other grids.
-                            //_shuttle.FTLToDock(shuttleUid, shuttle, member, ftlTime); // Frontier: use above instead
-                        }
-
-                        break;
+                        continue;
                     }
+
+                    if (ReturnDestination(comp) is not { } destination)
+                    {
+                        Log.Error($"Could not find a return destination, shuttle {shuttleUid} may be stuck on expedition.");
+                        continue;
+                    }
+
+                    _shuttle.FTLToCoordinates(shuttleUid, shuttle, destination, 0f, ftlTime, TravelTime);
                 }
             }
 

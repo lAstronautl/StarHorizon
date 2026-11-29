@@ -5,7 +5,7 @@ using Robust.Client.UserInterface;
 
 namespace Content.Client.Salvage.UI;
 
-/// <summary>Консоль экспедиций: показывает экспедицию каждой планеты. Запускает экспедицию дроп-под, а не консоль.</summary>
+/// <summary>Консоль экспедиций: показывает экспедицию каждой планеты и отправляет шаттл на экспедицию планеты рядом.</summary>
 [UsedImplicitly]
 public sealed partial class SalvageExpeditionConsoleBoundUserInterface : BoundUserInterface
 {
@@ -21,6 +21,7 @@ public sealed partial class SalvageExpeditionConsoleBoundUserInterface : BoundUs
         base.Open();
         _window = this.CreateWindowCenteredLeft<SalvageExpeditionWindow>();
         _window.Title = Loc.GetString("salvage-expedition-window-title");
+        _window.OnFly += planet => SendMessage(new SalvageExpeditionFlyMessage(planet));
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -30,6 +31,6 @@ public sealed partial class SalvageExpeditionConsoleBoundUserInterface : BoundUs
         if (state is not SalvageExpeditionConsoleState current || _window == null)
             return;
 
-        _window.SetPlanets(current.Planets);
+        _window.SetState(current);
     }
 }

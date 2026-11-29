@@ -142,7 +142,6 @@ public sealed class ExpeditionHudOverlay : Overlay
         var (label, color) = view.Phase switch
         {
             ExpeditionHudPhase.Countdown => ("expedition-hud-extraction-in", Color.White),
-            ExpeditionHudPhase.ShuttleIncoming => ("expedition-hud-shuttle-incoming", Accent),
             ExpeditionHudPhase.Return => ("expedition-hud-return", Accent),
             ExpeditionHudPhase.Aboard => ("expedition-hud-aboard", Done),
             _ => ("expedition-hud-departed", Danger),
@@ -154,7 +153,7 @@ public sealed class ExpeditionHudOverlay : Overlay
 
         // Последние 30 секунд до вылета: таймер красный и мигает.
         var timerColor = Color.White;
-        if (view.Phase is ExpeditionHudPhase.ShuttleIncoming or ExpeditionHudPhase.Return && seconds <= 30)
+        if (view.Phase == ExpeditionHudPhase.Return && seconds <= 30)
         {
             var pulse = 0.6f + 0.4f * MathF.Sin((float) _timing.RealTime.TotalSeconds * 8f);
             timerColor = Danger.WithAlpha(pulse);
@@ -185,12 +184,12 @@ public sealed class ExpeditionHudOverlay : Overlay
     }
 
     /// <summary>
-    /// Компас слева от таймера: стороны света и стрелка к цели (данж, место задания, приёмник или шаттл) с расстоянием.
+    /// Компас слева от таймера: стороны света и стрелка к цели (данж, место задания, приёмник или свой шаттл) с расстоянием.
     /// Всё поворачивается вместе с камерой: «С» показывает туда, где на экране север.
     /// </summary>
     private static readonly string[] TimerLabels =
     {
-        "expedition-hud-extraction-in", "expedition-hud-shuttle-incoming", "expedition-hud-return",
+        "expedition-hud-extraction-in", "expedition-hud-return",
         "expedition-hud-aboard", "expedition-hud-departed",
     };
 

@@ -47,6 +47,7 @@ public sealed class ExpeditionObjectivesSystem : EntitySystem
     [Dependency] private readonly MapSystem _map = default!;
     [Dependency] private readonly TransformSystem _xform = default!;
     [Dependency] private readonly Robust.Server.Audio.AudioSystem _audio = default!;
+    [Dependency] private readonly ExpeditionExtractionSystem _extraction = default!;
 
     private static readonly Robust.Shared.Prototypes.ProtoId<TagPrototype> OreTag = "Ore";
     private static readonly TimeSpan DepotDelay = TimeSpan.FromSeconds(15);
@@ -320,6 +321,8 @@ public sealed class ExpeditionObjectivesSystem : EntitySystem
                     if (GetShuttle(ent.Owner) is { } shuttle)
                         RemComp<ExpeditionBrokenShuttleComponent>(shuttle);
                     _salvage.Announce(ent.Owner, Loc.GetString("expedition-repair-done"));
+                    // Шаттл уходит в БСС без людей и пропадает, игроки улетают на своих.
+                    _extraction.ReleaseCrashedShuttle(ent.Owner);
                 }
                 else if (now >= comp.NextDefenseWave)
                 {
@@ -330,7 +333,7 @@ public sealed class ExpeditionObjectivesSystem : EntitySystem
         }
     }
 
-    /// <summary>Разбитый шаттл (эвакуационный шаттл экспедиции, пока он разбит).</summary>
+    /// <summary>Разбитый шаттл задания ремонта, пока он разбит.</summary>
     public EntityUid? GetShuttle(EntityUid map)
     {
         return TryComp<ExpeditionExtractionComponent>(map, out var extraction) && extraction.Shuttle is { } shuttle

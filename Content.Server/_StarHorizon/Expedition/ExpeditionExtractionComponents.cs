@@ -1,56 +1,55 @@
 namespace Content.Server._StarHorizon.Expedition;
 
-public enum ExtractionStage : byte
-{
-    None,
-    ShuttleSent,
-    Departed,
-}
-
 /// <summary>
-/// Эвакуация с планетной экспедиции. Висит на карте экспедиции: за <see cref="ArriveBefore"/> до конца прилетает
-/// эвакуационный шаттл (Bus/expedition), за ~5 секунд до конца (как экспедиционный шаттл: старт FTL с запасом <see cref="DepartMargin"/>) он улетает в космос у планеты с теми, кто стоит на борту.
+/// Эвакуация с планетной экспедиции. Висит на карте экспедиции: за <see cref="ArriveBefore"/> до конца объявляется
+/// эвакуация (игроки возвращаются на свои шаттлы, идут маленькие волны, играет музыка эвакуации), в конце шаттлы
+/// игроков сами улетают. Здесь же разбитый шаттл задания «Ремонт шаттла».
 /// </summary>
 [RegisterComponent]
 public sealed partial class ExpeditionExtractionComponent : Component
 {
-    [ViewVariables] public ExtractionStage Stage;
+    /// <summary>Разбитый шаттл задания ремонта, если он есть.</summary>
     [ViewVariables] public EntityUid? Shuttle;
 
-    /// <summary>Куда садится текущий шаттл (координаты карты экспедиции): компас показывает сюда, пока он летит.</summary>
+    /// <summary>Разбитый шаттл уже отправлен (второй раз не отправляем).</summary>
+    [ViewVariables] public bool CrashedSent;
+
+    /// <summary>Куда садится разбитый шаттл (координаты карты экспедиции): компас показывает сюда, пока он летит.</summary>
     [ViewVariables] public System.Numerics.Vector2? LandingPosition;
 
     /// <summary>Эвакуация объявлена (за <see cref="ArriveBefore"/> до конца).</summary>
     [ViewVariables] public bool Called;
 
-    /// <summary>За сколько до конца экспедиции шаттл летит на карту.</summary>
+    /// <summary>За сколько до конца экспедиции объявляется эвакуация.</summary>
     [DataField] public TimeSpan ArriveBefore = TimeSpan.FromMinutes(3);
 
-    /// <summary>
-    /// Шаттл улетает как экспедиционный: когда до конца остаётся время старта FTL плюс этот запас, прыжок начинается
-    /// так, чтобы шаттл ушёл в БСС ровно в конец экспедиции.
-    /// </summary>
-    [DataField] public TimeSpan DepartMargin = TimeSpan.FromSeconds(0.5);
-
-    /// <summary>Через сколько после прилёта к планете шаттл удаляется.</summary>
-    [DataField] public TimeSpan DeleteAfter = TimeSpan.FromMinutes(10);
-
-    /// <summary>Смещение посадки от места приземления капсул, чтобы не раздавить людей.</summary>
-    [DataField] public float LandingOffset = 12f;
-
-    /// <summary>Расстояние до планеты, на котором шаттл выходит из БСС.</summary>
+    /// <summary>Расстояние до планеты, на котором разбитый шаттл выходит из БСС после ремонта.</summary>
     [DataField] public float PlanetDistance = 300f;
 }
 
-/// <summary>Эвакуационный шаттл (эвакуационный шаттл (Bus/expedition)).</summary>
+/// <summary>
+/// Разбитый шаттл задания «Ремонт шаттла». Никуда не прыгает с консоли; после обороны сам уходит в БСС без людей и
+/// удаляется.
+/// </summary>
 [RegisterComponent]
-public sealed partial class ExtractionShuttleComponent : Component
+public sealed partial class CrashedShuttleComponent : Component
 {
     [ViewVariables] public EntityUid Expedition;
     [ViewVariables] public bool Arrived;
-    [ViewVariables] public bool Departed;
-    [ViewVariables] public TimeSpan DeleteAfter;
 
-    /// <summary>Когда шаттл удаляется, оставляя людей в космосе. Ставится по прилёту к планете.</summary>
-    [ViewVariables] public TimeSpan? DeleteAt;
+    /// <summary>Уже улетает (после обороны).</summary>
+    [ViewVariables] public bool Departed;
+}
+
+/// <summary>
+/// Шаттл игроков улетел с экспедиции в её конце: пока висит, у тех, кто на борту, играет победная музыка
+/// (<see cref="Content.Shared._StarHorizon.Expedition.ExtractionShuttleMarkerComponent"/>). Снимается через
+/// <see cref="ClearAfter"/> после выхода из БСС.
+/// </summary>
+[RegisterComponent]
+public sealed partial class ReturningShuttleComponent : Component
+{
+    [ViewVariables] public TimeSpan? ClearAt;
+
+    [DataField] public TimeSpan ClearAfter = TimeSpan.FromMinutes(3);
 }

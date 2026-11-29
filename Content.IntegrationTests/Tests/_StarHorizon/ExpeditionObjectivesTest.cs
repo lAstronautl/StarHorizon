@@ -211,7 +211,7 @@ public sealed class ExpeditionObjectivesTest
     }
 
     [Test]
-    public async Task CrashedShuttleIsRepairedDefendedAndUsedForExtraction()
+    public async Task CrashedShuttleIsRepairedDefendedAndLeavesEmpty()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { FailureLogLevel = LogLevel.Fatal, Connected = true, Dirty = true });
         var server = pair.Server;
@@ -292,47 +292,48 @@ public sealed class ExpeditionObjectivesTest
         Assert.That(hud.Objectives.Select(o => o.Kind), Is.EqualTo(new[] { ExpeditionObjectiveKind.Repair, ExpeditionObjectiveKind.Defend }));
         Assert.That(hud.Objectives[0].Finished);
 
+        // Кто-то стоит на разбитом шаттле, когда оборона заканчивается.
+        await server.WaitPost(() =>
+        {
+            var shuttleGrid = server.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(shuttle);
+            server.System<SharedTransformSystem>().SetCoordinates(player, new EntityCoordinates(shuttle, shuttleGrid.LocalAABB.Center));
+        });
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(player).GridUid, Is.EqualTo(shuttle), "игрок на шаттле");
+
         await server.WaitPost(() => repair.DefenseEnd = timing.CurTime);
         await pair.RunSeconds(2f);
         Assert.That(repair.Stage, Is.EqualTo(ExpeditionRepairStage.Done));
         Assert.That(expedition.Completed, "задание выполнено");
         Assert.That(server.EntMan.HasComponent<ExpeditionBrokenShuttleComponent>(shuttle), Is.False, "шаттл исправен");
 
-        // 4. Эвакуация с этого же шаттла, резервный не нужен.
-        await server.WaitPost(() => expedition.EndTime = timing.CurTime + TimeSpan.FromSeconds(150));
-        await pair.RunSeconds(2f);
-        Assert.That(extraction.Called);
-        Assert.That(extraction.Shuttle, Is.EqualTo(shuttle), "эвакуация с починенного шаттла");
-        Assert.That(server.EntMan.GetComponent<ExpeditionExtractionStateComponent>(map).Active, "эвакуация объявлена");
+        // 4. Шаттл уходит в БСС без людей: игрока высадили рядом на планету, шаттл пропал.
+        var playerXform = server.EntMan.GetComponent<TransformComponent>(player);
+        Assert.That(playerXform.GridUid, Is.EqualTo(map), "игрока высадили на планету");
+        for (var i = 0; i < 30 && server.EntMan.EntityExists(shuttle); i++)
+            await pair.RunSeconds(1f);
+        Assert.That(server.EntMan.EntityExists(shuttle), Is.False, "шаттл ушёл в БСС и удалён");
+        Assert.That(server.EntMan.EntityExists(player), "игрок жив");
+        Assert.That(server.EntMan.GetComponent<TransformComponent>(player).MapUid, Is.EqualTo(map), "игрок остался на экспедиции");
 
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>Разбитый шаттл с консоли никуда не прыгает.</summary>
     [Test]
-    public async Task UnrepairedShuttleGetsABackup()
+    public async Task CrashedShuttleCannotFtl()
     {
-        await using var pair = await PoolManager.GetServerClient(new PoolSettings { FailureLogLevel = LogLevel.Fatal, Connected = true, Dirty = true });
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { FailureLogLevel = LogLevel.Fatal });
         var server = pair.Server;
-        var timing = server.Resolve<IGameTiming>();
-        var (map, expedition, _) = await StartExpedition(pair, SalvageMissionType.Repair);
-        var repair = server.EntMan.GetComponent<SalvageRepairExpeditionComponent>(map);
-        var extraction = server.EntMan.GetComponent<ExpeditionExtractionComponent>(map);
+        var map = await pair.CreateTestMap();
+        var shuttles = server.System<Content.Server.Shuttles.Systems.ShuttleSystem>();
 
-        for (var i = 0; i < 45 && !repair.CrashAnnounced; i++)
-            await pair.RunSeconds(1f);
-        var crashed = extraction.Shuttle!.Value;
-
-        await server.WaitPost(() => expedition.EndTime = timing.CurTime + TimeSpan.FromSeconds(150));
-        await pair.RunSeconds(2f);
-        Assert.That(extraction.Shuttle, Is.Not.EqualTo(crashed), "прислали резервный шаттл");
-        Assert.That(server.EntMan.HasComponent<ExpeditionBrokenShuttleComponent>(crashed), "разбитый остаётся");
-        Assert.That(server.EntMan.HasComponent<ExpeditionBrokenShuttleComponent>(extraction.Shuttle!.Value), Is.False);
-        Assert.That(expedition.Completed, Is.False, "задание провалено");
-
-        // Резервный садится и улетает в конце, разбитый остаётся.
-        for (var i = 0; i < 45 && !server.EntMan.GetComponent<ExtractionShuttleComponent>(extraction.Shuttle!.Value).Arrived; i++)
-            await pair.RunSeconds(1f);
-        Assert.That(server.EntMan.GetComponent<ExtractionShuttleComponent>(extraction.Shuttle!.Value).Arrived, "резервный сел");
+        await server.WaitAssertion(() =>
+        {
+            var grid = map.Grid.Owner;
+            Assert.That(shuttles.CanFTL(grid, out _), "обычный грид прыгать может");
+            server.EntMan.AddComponent<CrashedShuttleComponent>(grid);
+            Assert.That(shuttles.CanFTL(grid, out _), Is.False, "разбитый шаттл прыгать не может");
+        });
 
         await pair.CleanReturnAsync();
     }

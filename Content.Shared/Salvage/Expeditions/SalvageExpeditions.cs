@@ -12,17 +12,17 @@ namespace Content.Shared.Salvage.Expeditions;
 [Serializable, NetSerializable]
 public enum PlanetExpeditionStatus : byte
 {
-    /// <summary>Задание выбрано, карты ещё нет: она создастся, когда на планету сбросят дроп-под.</summary>
+    /// <summary>Задание выбрано, карты ещё нет: она создастся, когда к планете отправится первый шаттл.</summary>
     Idle,
 
-    /// <summary>Дроп-под сброшен, карта экспедиции создаётся.</summary>
+    /// <summary>Шаттл отправлен, карта экспедиции создаётся.</summary>
     Generating,
 
     /// <summary>Экспедиция идёт, до закрытия осталось время до <see cref="PlanetExpeditionInfo.EndTime"/>.</summary>
     Active,
 }
 
-/// <summary>Одна планета и её экспедиция для консоли экспедиций и консоли дроп-подов.</summary>
+/// <summary>Одна планета и её экспедиция для консоли экспедиций.</summary>
 [Serializable, NetSerializable]
 public sealed record PlanetExpeditionInfo(
     NetEntity Planet,
@@ -31,20 +31,43 @@ public sealed record PlanetExpeditionInfo(
     SalvageMissionParams Mission,
     TimeSpan EndTime);
 
-/// <summary>Консоль экспедиций информационная: показывает экспедицию каждой планеты и сколько времени осталось.</summary>
+/// <summary>
+/// Консоль экспедиций: экспедиция каждой планеты и сколько времени осталось. С консоли на шаттле у планеты можно
+/// улететь на её экспедицию (<see cref="SalvageExpeditionFlyMessage"/>).
+/// </summary>
 [Serializable, NetSerializable]
 public sealed class SalvageExpeditionConsoleState : BoundUserInterfaceState
 {
     public List<PlanetExpeditionInfo> Planets;
 
-    public SalvageExpeditionConsoleState(List<PlanetExpeditionInfo> planets)
+    /// <summary>Планета, рядом с которой стоит шаттл консоли (на её экспедицию можно улететь).</summary>
+    public NetEntity? NearPlanet;
+
+    /// <summary>Консоль на шаттле, который может прыгнуть прямо сейчас (не в БСС и не на перезарядке).</summary>
+    public bool ShuttleReady;
+
+    /// <summary>Шаттл уже ждёт, пока экспедиция построится, и прыгнет сам.</summary>
+    public bool Waiting;
+
+    public SalvageExpeditionConsoleState(List<PlanetExpeditionInfo> planets, NetEntity? nearPlanet = null,
+        bool shuttleReady = false, bool waiting = false)
     {
         Planets = planets;
+        NearPlanet = nearPlanet;
+        ShuttleReady = shuttleReady;
+        Waiting = waiting;
     }
 }
 
+/// <summary>Лететь шаттлом консоли на экспедицию планеты (запускает её, если она ещё не идёт).</summary>
+[Serializable, NetSerializable]
+public sealed class SalvageExpeditionFlyMessage(NetEntity planet) : BoundUserInterfaceMessage
+{
+    public NetEntity Planet = planet;
+}
+
 /// <summary>
-/// Показывает экспедиции планет. Экспедиции запускаются сбросом дроп-пода на планету, а не через консоль.
+/// Консоль экспедиций на шаттле: показывает экспедиции планет и отправляет шаттл на экспедицию планеты рядом.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class SalvageExpeditionConsoleComponent : Component

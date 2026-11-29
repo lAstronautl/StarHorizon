@@ -1,10 +1,8 @@
 using System.Linq;
 using System.Numerics;
-using Content.Server.Salvage;
 using Content.Server.Stunnable;
 using Content.Server._NF.Shuttles.Components;
 using Robust.Shared.Configuration;
-using Content.Server.Salvage.Expeditions;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
 using Content.Server.Shuttles.Systems;
@@ -16,7 +14,6 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared._Horizon.SpaceHazards;
 using Content.Shared.DeviceLinking;
-using Content.Shared.Salvage.Expeditions;
 using Content.Shared.Popups;
 using Content.Shared.Trigger;
 using Content.Shared.Storage.Components;
@@ -54,15 +51,11 @@ public sealed class DropPodSystem : EntitySystem
     [Dependency] private readonly ShuttleSystem _shuttle = default!;
     [Dependency] private readonly SharedPointLightSystem _light = default!;
     [Dependency] private readonly SharedDeviceLinkSystem _deviceLink = default!;
-    [Dependency] private readonly SalvageSystem _salvage = default!;
     [Dependency] private readonly SharedEntityStorageSystem _storage = default!;
     [Dependency] private readonly StunSystem _stuns = default!;
     [Dependency] private readonly IConfigurationManager _cfg = default!;
     [Dependency] private readonly SharedMoverController _mover = default!;
-    [Dependency] private readonly Content.Server._StarHorizon.Expedition.ExpeditionTileSystem _tiles = default!;
 
-    /// <summary>Меньше этого времени до закрытия экспедиции сбрасываться на неё уже поздно.</summary>
-    private static readonly TimeSpan PlanetMinTimeLeft = TimeSpan.FromMinutes(5);
     [Dependency] private readonly DamageableSystem _damageable = default!;
 
     public override void Initialize()
@@ -79,8 +72,6 @@ public sealed class DropPodSystem : EntitySystem
         SubscribeLocalEvent<DropPodConsoleComponent, DropPodLaunchMessage>(OnLaunchMessage);
         SubscribeLocalEvent<DropPodConsoleComponent, DropPodAbortMessage>(OnAbortMessage);
         SubscribeLocalEvent<DropPodConsoleComponent, DropPodArmMessage>(OnArmMessage);
-        SubscribeLocalEvent<DropPodConsoleComponent, DropPodArmPlanetMessage>(OnArmPlanetMessage);
-        SubscribeLocalEvent<DropPodConsoleComponent, DropPodLaunchToPlanetMessage>(OnLaunchToPlanetMessage);
         SubscribeLocalEvent<DropPodConsoleComponent, DropPodLaunchToCapturedMessage>(OnLaunchToCapturedMessage);
         SubscribeLocalEvent<DropPodConsoleComponent, DropPodCaptureMessage>(OnCaptureMessage);
         SubscribeLocalEvent<DropPodConsoleComponent, DropPodReleaseMessage>(OnReleaseMessage);
@@ -121,65 +112,6 @@ public sealed class DropPodSystem : EntitySystem
     private void OnArmMessage(Entity<DropPodConsoleComponent> ent, ref DropPodArmMessage args)
     {
         ArmPoint(ent, args.Target);
-    }
-
-    /// <summary>Только цель-планета: взлёт позже, от триггера любого привязанного устройства.</summary>
-    private void OnArmPlanetMessage(Entity<DropPodConsoleComponent> ent, ref DropPodArmPlanetMessage args)
-    {
-        ArmPlanet(ent, args.Planet);
-    }
-
-    /// <summary>Цель-планета + сигнал.</summary>
-    private void OnLaunchToPlanetMessage(Entity<DropPodConsoleComponent> ent, ref DropPodLaunchToPlanetMessage args)
-    {
-        if (ArmPlanet(ent, args.Planet))
-            SendLaunchSignal(ent);
-    }
-
-    /// <summary>
-    /// Записывает привязанным готовым капсулам план сброса на планету. Карта экспедиции при этом не создаётся:
-    /// она появится, только когда капсула действительно взлетит (<see cref="FinishCountdown"/>).
-    /// </summary>
-    private bool ArmPlanet(Entity<DropPodConsoleComponent> console, NetEntity netPlanet)
-    {
-        var pods = ReadyPods(console, out var error);
-        if (pods.Count == 0)
-        {
-            UpdateConsole(console, error);
-            return false;
-        }
-
-        if (!TryGetEntity(netPlanet, out var planetUid) || !TryComp(planetUid, out ExpeditionPlanetComponent? planet))
-        {
-            UpdateConsole(console, "droppod-error-no-planet");
-            return false;
-        }
-
-        // На идущую экспедицию нужно успеть: капсулам лететь около 20 секунд.
-        if (!PlanetAcceptsPods(planet))
-        {
-            UpdateConsole(console, "droppod-error-planet-closing");
-            return false;
-        }
-
-        for (var i = 0; i < pods.Count; i++)
-        {
-            pods[i].Comp.Plan = new DropPodLaunchPlan
-            {
-                Target = new MapCoordinates(_xform.GetWorldPosition(planetUid.Value), Transform(console).MapID),
-                Planet = planetUid,
-                Delay = console.Comp.LaunchInterval * i,
-            };
-        }
-
-        UpdateConsole(console);
-        return true;
-    }
-
-    /// <summary>Планета принимает капсулы, пока до смены задания (закрытия экспедиции) осталось не меньше 5 минут.</summary>
-    private bool PlanetAcceptsPods(ExpeditionPlanetComponent planet)
-    {
-        return planet.EndTime - _timing.CurTime >= PlanetMinTimeLeft;
     }
 
     /// <summary>Цель-шаттл + сигнал.</summary>
@@ -312,7 +244,6 @@ public sealed class DropPodSystem : EntitySystem
 
         ent.Comp.Plan = null;
         ent.Comp.TargetGrid = plan.Grid;
-        ent.Comp.TargetPlanet = plan.Planet;
         StartCountdown(ent, plan.Target, plan.Coords, plan.Delay);
         args.Handled = true;
     }
@@ -498,8 +429,7 @@ public sealed class DropPodSystem : EntitySystem
             console.Comp.CaptureEnd,
             console.Comp.CaptureTime,
             consoleMap.GetHashCode(),
-            console.Comp.CaptureRange,
-            _salvage.GetPlanetInfos());
+            console.Comp.CaptureRange);
 
         _ui.SetUiState(console.Owner, DropPodUiKey.Key, state);
     }
@@ -572,9 +502,7 @@ public sealed class DropPodSystem : EntitySystem
         QueueDel(ent.Comp.Marker);
         ent.Comp.Marker = null;
 
-        // На планете карты экспедиции ещё нет (она создаётся при взлёте), поэтому метки до прилёта нет.
-        if (ent.Comp.TargetPlanet == null)
-            ent.Comp.Marker = Spawn(ent.Comp.MarkerPrototype, coords ?? _xform.ToCoordinates(target));
+        ent.Comp.Marker = Spawn(ent.Comp.MarkerPrototype, coords ?? _xform.ToCoordinates(target));
 
         // delay - очередь запуска: капсула стартует через i * интервал после предыдущей.
         SetState(ent, DropPodState.Countdown, ent.Comp.CountdownTime + delay);
@@ -584,7 +512,6 @@ public sealed class DropPodSystem : EntitySystem
     {
         QueueDel(ent.Comp.Marker);
         ent.Comp.Marker = null;
-        ent.Comp.TargetPlanet = null;
         ent.Comp.TargetGrid = null;
         SetState(ent, DropPodState.Idle, TimeSpan.Zero);
     }
@@ -637,13 +564,6 @@ public sealed class DropPodSystem : EntitySystem
                 case DropPodState.InBluespace:
                     // Выход из БСС приходит событием FTLCompletedEvent.
                     SetZoom(ent, comp.PeakZoom);
-
-                    // Карта экспедиции ещё строится, а БСС подходит к концу: удлиняем БСС, чтобы капсула прилетела на готовую карту.
-                    ExtendBluespaceWhileGenerating(ent);
-
-                    // Прилетели, но карта экспедиции ещё строится: проверяем готовность каждый тик.
-                    if (comp.WaitingForExpedition)
-                        Arrive(ent);
                     break;
 
                 case DropPodState.Arriving:
@@ -661,31 +581,6 @@ public sealed class DropPodSystem : EntitySystem
                     break;
             }
         }
-    }
-
-    /// <summary>
-    /// Пока экспедиция планеты генерируется, не даём БСС закончиться: продлеваем фазу полёта на
-    /// <see cref="DropPodComponent.FlightExtension"/>, но не дольше <see cref="DropPodComponent.ExpeditionWaitTime"/>.
-    /// </summary>
-    private void ExtendBluespaceWhileGenerating(Entity<DropPodComponent> ent)
-    {
-        if (ent.Comp.TargetPlanet is not { } planetUid
-            || !TryComp(planetUid, out ExpeditionPlanetComponent? planet)
-            || planet.Status != PlanetExpeditionStatus.Generating
-            || !TryComp(ent, out FTLComponent? ftl)
-            || ftl.State != FTLState.Travelling)
-        {
-            return;
-        }
-
-        var now = _timing.CurTime;
-        ent.Comp.ExtendUntil ??= now + ent.Comp.ExpeditionWaitTime;
-        if (now >= ent.Comp.ExtendUntil)
-            return;
-
-        // Продлеваем, когда до конца фазы полёта остаётся мало.
-        if (ftl.StateTime.End - now < TimeSpan.FromSeconds(1.5))
-            ftl.StateTime = new Content.Shared.Timing.StartEndTime(ftl.StateTime.Start, now + ent.Comp.FlightExtension);
     }
 
     /// <summary>Снимает затемнение с тех, кто больше не в капсуле, или если капсула уничтожена / не летит.</summary>
@@ -755,10 +650,6 @@ public sealed class DropPodSystem : EntitySystem
             if (pod.Comp.Plan is not { } plan)
                 continue;
 
-            // Цель-планета лежит за радиусом радара и от расстояния не зависит.
-            if (plan.Planet != null)
-                continue;
-
             var inRange = plan.Grid is { } planGrid
                 ? !TerminatingOrDeleted(planGrid) && InCaptureRange(console, planGrid)
                 : plan.Target.MapId == consoleMap && (plan.Target.Position - consolePos).Length() <= console.Comp.CaptureRange;
@@ -795,38 +686,18 @@ public sealed class DropPodSystem : EntitySystem
 
         // Настоящий БСС, как у команды ftlentity: старт, FTL-карта, фаза прибытия, телепорт.
         // Летим на координаты метки; точное место (в т.ч. тайл захваченного шаттла) определяется при посадке.
-        EntityCoordinates ftlTarget;
-        if (ent.Comp.TargetPlanet is { } planetUid)
+        var target = ent.Comp.Target;
+        if (ent.Comp.Marker is { } marker && !TerminatingOrDeleted(marker))
+            target = _xform.GetMapCoordinates(marker);
+
+        var mapUid = _map.GetMap(target.MapId);
+        if (mapUid == EntityUid.Invalid)
         {
-            // Сброс на планету: экспедиция создаётся именно сейчас, когда капсула взлетает (а не при выборе цели).
-            // Если она уже идёт - летим на её карту, ничего не создавая.
-            if (!TryComp(planetUid, out ExpeditionPlanetComponent? planet)
-                || !PlanetAcceptsPods(planet)
-                || !_salvage.StartPlanetExpedition((planetUid, planet))
-                || planet.ExpeditionMap is not { } expeditionMap)
-            {
-                _popup.PopupEntity(Loc.GetString("droppod-error-planet-closing"), ent, PopupType.MediumCaution);
-                Abort(ent);
-                return;
-            }
-
-            ftlTarget = new EntityCoordinates(expeditionMap, Vector2.Zero);
+            Abort(ent);
+            return;
         }
-        else
-        {
-            var target = ent.Comp.Target;
-            if (ent.Comp.Marker is { } marker && !TerminatingOrDeleted(marker))
-                target = _xform.GetMapCoordinates(marker);
 
-            var mapUid = _map.GetMap(target.MapId);
-            if (mapUid == EntityUid.Invalid)
-            {
-                Abort(ent);
-                return;
-            }
-
-            ftlTarget = new EntityCoordinates(mapUid, target.Position);
-        }
+        var ftlTarget = new EntityCoordinates(mapUid, target.Position);
 
         _shuttle.FTLToCoordinates(
             ent.Owner,
@@ -916,13 +787,7 @@ public sealed class DropPodSystem : EntitySystem
     private void Arrive(Entity<DropPodComponent> ent)
     {
         EntityCoordinates coords;
-        if (ent.Comp.TargetPlanet is { } planetUid)
-        {
-            // Сброс на планету: ждём, пока построится карта экспедиции, и садимся на её точку посадки.
-            if (!TryGetExpeditionLanding(ent, planetUid, out coords))
-                return;
-        }
-        else if (ent.Comp.TargetGrid is { } grid && !TerminatingOrDeleted(grid) && HasComp<MapGridComponent>(grid))
+        if (ent.Comp.TargetGrid is { } grid && !TerminatingOrDeleted(grid) && HasComp<MapGridComponent>(grid))
         {
             // Шаттл мог улететь куда угодно - приземляемся на него. Метка едет вместе с гридом,
             // но если под ней успели что-то построить или поставить, выбираем новый свободный тайл.
@@ -970,97 +835,6 @@ public sealed class DropPodSystem : EntitySystem
             (_timing.CurTime + ent.Comp.ArrivalViewTime + ent.Comp.FallTime).TotalSeconds);
     }
 
-    /// <summary>Загрузчик биома на площадке посадки экспедиции (один на карту).</summary>
-    private void EnsureLandingLoader(EntityUid map, Vector2 landing)
-    {
-        if (HasComp<DropPodLandingLoaderComponent>(map))
-            return;
-
-        var loader = Spawn(null, new EntityCoordinates(map, landing));
-        AddComp<Content.Server.Parallax.BiomeForceLoadComponent>(loader);
-        EnsureComp<DropPodLandingLoaderComponent>(map).Loader = loader;
-    }
-
-    /// <summary>Земля вокруг площадки посадки подгружена (клетки на площадке и вокруг неё уже есть).</summary>
-    private bool LandingLoaded(EntityUid map, Vector2 landing)
-    {
-        if (!TryComp<MapGridComponent>(map, out var grid) || !HasComp<Content.Shared.Parallax.Biomes.BiomeComponent>(map))
-            return true;
-
-        foreach (var offset in new[] { Vector2.Zero, new Vector2(6, 0), new Vector2(-6, 0), new Vector2(0, 6), new Vector2(0, -6) })
-        {
-            var tile = _map.TileIndicesFor(map, grid, new EntityCoordinates(map, landing + offset));
-            if (_map.GetTileRef(map, grid, tile).Tile.IsEmpty)
-                return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Точка посадки на карте экспедиции планеты. Если карта ещё строится (job работает несколько секунд),
-    /// возвращает false: капсула остаётся в БСС и повторит попытку, но не дольше <see cref="DropPodComponent.ExpeditionWaitTime"/>.
-    /// </summary>
-    private bool TryGetExpeditionLanding(Entity<DropPodComponent> ent, EntityUid planetUid, out EntityCoordinates coords)
-    {
-        coords = default;
-
-        if (!TryComp(planetUid, out ExpeditionPlanetComponent? planet)
-            || planet.ExpeditionMap is not { } map
-            || TerminatingOrDeleted(map))
-        {
-            // Экспедиция закрылась по пути: садимся там, куда капсулу привёз FTL.
-            ent.Comp.WaitingForExpedition = false;
-            coords = Transform(ent).Coordinates;
-            return true;
-        }
-
-        if (planet.Status != PlanetExpeditionStatus.Active || !TryComp(map, out SalvageExpeditionComponent? expedition))
-        {
-            if (!ent.Comp.WaitingForExpedition)
-            {
-                ent.Comp.WaitingForExpedition = true;
-                ent.Comp.ExpeditionWaitEnd = _timing.CurTime + ent.Comp.ExpeditionWaitTime;
-            }
-
-            if (_timing.CurTime < ent.Comp.ExpeditionWaitEnd)
-                return false;
-
-            // Карта так и не построилась: садимся в начале координат.
-            ent.Comp.WaitingForExpedition = false;
-            coords = new EntityCoordinates(map, Vector2.Zero);
-            return true;
-        }
-
-        // Карта экспедиции создаётся на паузе; с прилётом капсулы она оживает для всех.
-        _map.SetPaused(map, false);
-
-        // Земля у площадки посадки подгружается только рядом с игроками; пока она не подгружена, клетки пусты, и
-        // проверка на породу ничего не видит (капсула садилась прямо в камень, который появлялся потом). Ставим
-        // загрузчик на площадку и ждём в БСС, пока земля не появится.
-        EnsureLandingLoader(map, expedition.LandingCoordinates);
-        if (!LandingLoaded(map, expedition.LandingCoordinates))
-        {
-            if (!ent.Comp.WaitingForExpedition)
-            {
-                ent.Comp.WaitingForExpedition = true;
-                ent.Comp.ExpeditionWaitEnd = _timing.CurTime + ent.Comp.ExpeditionWaitTime;
-            }
-
-            if (_timing.CurTime < ent.Comp.ExpeditionWaitEnd)
-                return false;
-        }
-
-        ent.Comp.WaitingForExpedition = false;
-
-        // Каждой капсуле своя точка рядом с площадкой посадки, чтобы не садились друг на друга; не в камень и не в
-        // замурованную щель. Нет места рядом: ищем дальше, и только потом садимся как раньше.
-        coords = _tiles.FindLandingTile(map, expedition.LandingCoordinates, 6f, 25)
-                 ?? _tiles.FindLandingTile(map, expedition.LandingCoordinates, 14f, 12)
-                 ?? new EntityCoordinates(map, expedition.LandingCoordinates + _random.NextVector2(0.5f, 3f));
-        return true;
-    }
-
     /// <summary>
     /// Виньетка снята: начинается падение. Настоящая капсула остаётся скрытой, вместо неё летит анимированная
     /// сущность (вертикальное падение, спрайт landingpod.rsi), а за ней по траектории остаётся шлейф и клубы дыма.
@@ -1105,7 +879,6 @@ public sealed class DropPodSystem : EntitySystem
         QueueDel(ent.Comp.Marker);
         ent.Comp.Marker = null;
         ent.Comp.TargetGrid = null;
-        ent.Comp.TargetPlanet = null;
 
         if (TryComp(ent, out PhysicsComponent? physics))
             _physics.SetCanCollide(ent, true, body: physics);

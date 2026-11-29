@@ -64,7 +64,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
     /// <summary>Expedition planet this job builds the map for (planet expeditions have no station and no shuttle).</summary>
     public readonly EntityUid Planet;
 
-    /// <summary>Map entity created in advance by the caller, so drop pods have a valid destination at once.</summary>
+    /// <summary>Map entity created in advance by the caller, so the planet has its expedition map at once.</summary>
     private readonly EntityUid _presetMap;
     public readonly EntityUid? CoordinatesDisk;
     private readonly SalvageMissionParams _missionParams;
@@ -177,7 +177,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
         MetaDataComponent? metadata = null;
         var grid = _entManager.EnsureComponent<MapGridComponent>(mapUid);
         var random = new Random(_missionParams.Seed);
-        // Planet expeditions are reached only by drop pods: no FTL destination and no beacon for ships.
+        // Planet expeditions are reached only through the expedition console (SalvageSystem.FlyToExpedition): no FTL destination and no beacon for ships.
         if (!Planet.IsValid())
         {
             var destComp = _entManager.AddComponent<FTLDestinationComponent>(mapUid);
@@ -185,7 +185,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
             destComp.RequireCoordinateDisk = true;
             destComp.Enabled = true;
         }
-        // Карта планетной экспедиции носит имя планеты: его показывает название при посадке капсулы.
+        // Карта планетной экспедиции носит имя планеты: его показывают при прилёте на неё.
         _metaData.SetEntityName(
             mapUid,
             Planet.IsValid() && _entManager.TryGetComponent(Planet, out MetaDataComponent? planetMeta)

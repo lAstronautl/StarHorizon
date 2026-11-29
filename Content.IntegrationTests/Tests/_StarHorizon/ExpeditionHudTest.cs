@@ -18,7 +18,7 @@ namespace Content.IntegrationTests.Tests._StarHorizon;
 
 /// <summary>
 /// Интерфейс экспедиции в стиле DRG: виден на карте экспедиции, показывает задачи и их прогресс, время до эвакуации,
-/// затем время до вылета, расстояние до севшего шаттла и «на борту».
+/// затем время до вылета шаттлов, компас на свой шаттл и «на борту».
 /// </summary>
 [TestFixture]
 public sealed class ExpeditionHudTest
@@ -127,35 +127,39 @@ public sealed class ExpeditionHudTest
             Assert.That(view.Objectives[0].Done, Is.EqualTo(1), "одна цель выполнена");
         });
 
-        // 3. Шаттл вызван: время до вылета; сел: расстояние до шаттла.
-        await server.WaitPost(() => expedition.EndTime = timing.CurTime + TimeSpan.FromSeconds(150));
-        await pair.RunSeconds(2f);
-        await client.WaitAssertion(() =>
+        // 3. Шаттл игрока стоит на экспедиции, игрок прилетел на нём.
+        EntityUid shuttle = default;
+        await server.WaitPost(() =>
         {
-            Assert.That(hudSystem.TryGetView(out var view));
-            Assert.That(view.Phase, Is.EqualTo(ExpeditionHudPhase.ShuttleIncoming).Or.EqualTo(ExpeditionHudPhase.Return));
-            Assert.That(view.CompassKind, Is.EqualTo(ExpeditionCompassTarget.Shuttle), "эвакуация: компас на шаттл");
+            var mapId = server.EntMan.GetComponent<Robust.Shared.Map.Components.MapComponent>(expeditionMap).MapId;
+            Assert.That(server.System<Robust.Shared.EntitySerialization.Systems.MapLoaderSystem>().TryLoadGrid(mapId,
+                new Robust.Shared.Utility.ResPath("/Maps/_Horizon/Shuttles/Bus/expedition.yml"), out var grid,
+                offset: expedition.LandingCoordinates + new Vector2(0, -40)));
+            shuttle = grid!.Value.Owner;
+            server.EntMan.AddComponent<ExpeditionShuttleComponent>(shuttle).Crew.Add(player);
         });
 
-        for (var i = 0; i < 40 && !hud.ShuttleLanded; i++)
-            await pair.RunSeconds(1f);
-        Assert.That(hud.ShuttleLanded, "эвакуационный шаттл сел");
-        await pair.RunSeconds(1f);
+        // Эвакуация: время до вылета, компас на свой шаттл.
+        await server.WaitPost(() => expedition.EndTime = timing.CurTime + TimeSpan.FromSeconds(150));
+        await pair.RunSeconds(2f);
+        Assert.That(hud.PlayerShuttles, Has.Count.EqualTo(1), "шаттл игрока в интерфейсе");
+        var shuttleCenter = hud.PlayerShuttles[0].Center;
         await client.WaitAssertion(() =>
         {
             Assert.That(hudSystem.TryGetView(out var view));
             Assert.That(view.Phase, Is.EqualTo(ExpeditionHudPhase.Return));
-            Assert.That(view.ToShuttle, Is.Not.Null, "известно, где шаттл");
-            Assert.That(view.ToShuttle!.Value.Length(), Is.GreaterThan(3f));
-            Assert.That(view.CompassKind, Is.EqualTo(ExpeditionCompassTarget.Shuttle));
-            Assert.That((view.ToCompassTarget!.Value - view.ToShuttle!.Value).Length(), Is.LessThan(0.5f), "компас на севший шаттл");
+            Assert.That(view.Timer.TotalSeconds, Is.InRange(140, 150), "до вылета");
+            Assert.That(view.CompassKind, Is.EqualTo(ExpeditionCompassTarget.Shuttle), "эвакуация: компас на шаттл");
+            Assert.That(view.ToCompassTarget, Is.Not.Null);
+            var playerPos = client.System<SharedTransformSystem>().GetWorldPosition(client.EntMan.GetEntity(server.EntMan.GetNetEntity(player)));
+            Assert.That((view.ToCompassTarget!.Value - (shuttleCenter - playerPos)).Length(), Is.LessThan(0.5f), "компас на свой шаттл");
         });
 
         // 4. Игрок на борту.
         await server.WaitPost(() =>
         {
-            var shuttle = server.EntMan.GetEntity(hud.Shuttle!.Value);
-            server.System<SharedTransformSystem>().SetCoordinates(player, new EntityCoordinates(shuttle, Vector2.Zero));
+            var grid = server.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(shuttle);
+            server.System<SharedTransformSystem>().SetCoordinates(player, new EntityCoordinates(shuttle, grid.LocalAABB.Center));
         });
         await pair.RunSeconds(1f);
         await client.WaitAssertion(() =>

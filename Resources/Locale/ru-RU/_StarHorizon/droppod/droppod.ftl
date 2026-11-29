@@ -76,11 +76,6 @@ droppod-ui-armed = Цель задана: { $count }
 droppod-ui-out-of-range = Вне зоны радара
 droppod-error-target-too-far = Цель вне зоны радара
 droppod-error-target-lost = Цель потеряна: ушла из зоны
-droppod-error-no-planet = Планета не найдена
-droppod-error-planet-closing = Экспедиция на планете скоро закроется
-droppod-ui-mode-planet = Сброс на планету
-droppod-ui-section-planets = Планеты с экспедициями
-droppod-ui-launch-planet = Запуск на планету
 
 ent-ExpeditionCargoPod = капсула Синдиката
     .desc = Отработанная капсула. Что бы в ней ни было, оно уже снаружи.

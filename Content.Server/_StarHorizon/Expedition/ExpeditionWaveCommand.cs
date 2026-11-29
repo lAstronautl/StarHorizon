@@ -59,7 +59,7 @@ public sealed class ExpeditionWaveCommand : LocalizedEntityCommands
         {
             if (EntityManager.GetComponent<MetaDataComponent>(map).EntityPaused)
             {
-                shell.WriteLine($"{map}: карта на паузе (на неё ещё не прилетела капсула), волна не выйдет.");
+                shell.WriteLine($"{map}: карта на паузе, волна не выйдет.");
                 continue;
             }
 

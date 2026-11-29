@@ -45,21 +45,6 @@ public sealed partial class DropPodComponent : Component
     [ViewVariables]
     public DropPodLaunchPlan? Plan;
 
-    /// <summary>Планета, на которую сбрасывается капсула (экспедиция планеты). Только сервер.</summary>
-    [ViewVariables]
-    public EntityUid? TargetPlanet;
-
-    /// <summary>Капсула уже в пути, но экспедиция на планете ещё создаётся: ждём готовности карты.</summary>
-    [ViewVariables]
-    public bool WaitingForExpedition;
-
-    [ViewVariables]
-    public TimeSpan ExpeditionWaitEnd;
-
-    /// <summary>Сколько максимум ждать, пока построится карта экспедиции, прежде чем сесть где придётся.</summary>
-    [DataField]
-    public TimeSpan ExpeditionWaitTime = TimeSpan.FromSeconds(90);
-
     /// <summary>Запасная точка приземления, если метка пропала.</summary>
     [ViewVariables]
     public MapCoordinates Target;
@@ -86,7 +71,7 @@ public sealed partial class DropPodComponent : Component
 
     /// <summary>
     /// Время в гиперпространстве (без фазы прибытия, её длину задаёт FTL). По умолчанию как у полного БСС
-    /// (shuttle.travel_time 20 с = 15 с полёта + 5 с прибытия). Если карта экспедиции ещё строится, БСС удлиняется.
+    /// (shuttle.travel_time 20 с = 15 с полёта + 5 с прибытия).
     /// </summary>
     [DataField]
     public TimeSpan FlightTime = TimeSpan.FromSeconds(15);
@@ -94,14 +79,6 @@ public sealed partial class DropPodComponent : Component
     /// <summary>Линейное демпфирование тела до полёта (в БСС оно снимается, чтобы капсула летела с постоянной скоростью).</summary>
     [ViewVariables]
     public float SavedLinearDamping = 0.2f;
-
-    /// <summary>На сколько секунд за раз удлиняется БСС, пока строится карта экспедиции.</summary>
-    [DataField]
-    public TimeSpan FlightExtension = TimeSpan.FromSeconds(3);
-
-    /// <summary>Когда БСС перестаёт удлиняться (карта так и не построилась): по <see cref="ExpeditionWaitTime"/> от начала удлинения.</summary>
-    [ViewVariables]
-    public TimeSpan? ExtendUntil;
 
     /// <summary>
     /// Камера уже на месте посадки (капсулы ещё нет): за это время виньетка снимается и зум возвращается,
@@ -225,9 +202,6 @@ public sealed class DropPodLaunchPlan
 
     /// <summary>Захваченный шаттл, если летим на него.</summary>
     public EntityUid? Grid;
-
-    /// <summary>Планета с экспедицией, если сбрасываемся на неё (карта экспедиции создаётся при взлёте).</summary>
-    public EntityUid? Planet;
 
     /// <summary>Очередь запуска: на сколько позже обычного отсчёта стартует эта капсула.</summary>
     public TimeSpan Delay;
