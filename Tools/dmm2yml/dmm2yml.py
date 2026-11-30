@@ -826,6 +826,85 @@ def command_scan(args) -> int:
     return 0
 
 
+def describe_rule(rule) -> str:
+    """The SS14 ids a rule places, as one short string for the audit table."""
+    ids: list[str] = []
+    tile = getattr(rule, "tile", None)
+    if tile:
+        ids.append(f"tile {tile}")
+    if isinstance(rule, mapping_rules.DecalRule):
+        ids += list(rule.ids)
+        if rule.decal_id:
+            ids.append(rule.decal_id)
+        if rule.dirs:
+            ids.append("/".join(dict.fromkeys(rule.dirs.values())))
+    else:
+        ids += list(getattr(rule, "entities", ()) or ())
+    return " + ".join(ids) or "(nothing)"
+
+
+def audit_map(
+    dmm: dmmparser.DmmMap,
+    mapping_set: mapping_rules.MappingSet,
+    z_levels: list[int],
+    kinds: set[str],
+) -> list[tuple[int, str, str, str, str]]:
+    """(count, status, path, target, parent) per distinct path of the given kinds.
+
+    status is exact / inherited / ignored / unresolved. Inherited is the one to
+    read closely: the path has no rule of its own and silently reuses its
+    parent's, which is right for a recolour but wrong for a sibling with a
+    different sprite (neon's floorguide arrows drew as hazard stripes that way).
+    """
+    counts: Counter = Counter()
+    for (x, y, z), key in dmm.grid.items():
+        if z not in z_levels:
+            continue
+        for atom in dmm.definitions[key]:
+            if atom.kind in kinds:
+                counts[(atom.path, atom.kind)] += 1
+
+    rows = []
+    for (path, kind), count in counts.items():
+        resolution = mapping_set.resolve(path, kind if kind in ("turf", "decal") else "entity")
+        if resolution.skipped:
+            rows.append((count, "ignored", path, "", ""))
+        elif resolution.rule is None:
+            rows.append((count, "unresolved", path, "", ""))
+        elif resolution.exact:
+            rows.append((count, "exact", path, describe_rule(resolution.rule), ""))
+        else:
+            rows.append((count, "inherited", path, describe_rule(resolution.rule), resolution.matched_path or ""))
+    order = {"inherited": 0, "unresolved": 1, "exact": 2, "ignored": 3}
+    rows.sort(key=lambda row: (order[row[1]], -row[0], row[2]))
+    return rows
+
+
+def command_audit(args) -> int:
+    dmm = dmmparser.parse(args.dmm)
+    mapping_set, _ = load_context(args)
+    z_levels = dmm.z_levels if args.all_z else [args.z if args.z is not None else dmm.z_levels[0]]
+    kinds = set(args.kind)
+    rows = audit_map(dmm, mapping_set, z_levels, kinds)
+    if args.only:
+        rows = [row for row in rows if row[1] in args.only]
+
+    print(f"{args.dmm}: z-levels {z_levels}, kinds {', '.join(sorted(kinds))}")
+    for count, status, path, target, parent in rows:
+        detail = f"-> {target}" if target else ""
+        if parent:
+            detail += f"   (via parent {parent})"
+        print(f"{count:6d}  {status:<10}  {path}  {detail}".rstrip())
+
+    totals = Counter()
+    for count, status, *_ in rows:
+        totals[status] += count
+    print("\n" + ", ".join(f"{status} {totals[status]}" for status in ("exact", "inherited", "ignored", "unresolved")))
+    if totals["inherited"]:
+        print("inherited rows reuse a parent's rule -- check each one really draws the same thing.")
+    return 0
+
+
 def collect_problems(survey: Survey) -> list[tuple[str, str]]:
     """(path, reason) for every path that still has no decision, worst first."""
     return [
@@ -1196,6 +1275,17 @@ def main(argv: list[str] | None = None) -> int:
     add_common(scan)
     scan.add_argument("-o", "--output", required=True, help="CSV file to write")
     scan.set_defaults(func=command_scan)
+
+    audit = subparsers.add_parser(
+        "audit",
+        help="list every path of the chosen kinds and how it resolved (exact / inherited / ignored / unresolved)",
+    )
+    add_common(audit)
+    audit.add_argument("--kind", nargs="+", default=["decal"],
+                       choices=("turf", "decal", "entity", "mob", "area"), help="atom kinds to list (default: decal)")
+    audit.add_argument("--only", nargs="+", choices=("exact", "inherited", "ignored", "unresolved"),
+                       help="show only these statuses")
+    audit.set_defaults(func=command_audit)
 
     catalog = subparsers.add_parser(
         "catalog", help="scan several .dmm files (or whole directories of them) at once"

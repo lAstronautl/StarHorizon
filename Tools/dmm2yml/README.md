@@ -348,6 +348,20 @@ SS13 прячет ориентацию части объектов в самом
 `FireAlarm` на той же карте — 0 из 11. Перепутать `dir`/`wall` для любого из
 этих приборов — значит развернуть половину карты на 180°.
 
+## Проверка декалей и наследования правил (`audit`)
+
+```
+python3 Tools/dmm2yml/dmm2yml.py audit maps/neon.dmm --mapping-dir Tools/dmm2yml/mapping_goon
+python3 Tools/dmm2yml/dmm2yml.py audit maps/neon.dmm --mapping-dir Tools/dmm2yml/mapping_goon --only inherited
+```
+
+Для каждого пути выбранного типа (`--kind decal` по умолчанию; можно `turf entity mob`)
+печатает, сколько раз он встречается и как разрешился: `exact` (своё правило),
+`inherited` (своего правила нет, взято родительское), `ignored`, `unresolved`.
+Строки `inherited` читать внимательно: потомок с другой иконкой молча
+рисуется родительским спрайтом (так напольные указатели neon рисовались
+жёлто-чёрными полосами). Лишнее закрывается явным правилом или записью в `ignore.yml`.
+
 ## Что стоит проверить глазами после конвертации
 
 * **Повороты угловых декалей семейства `Quarter/ThreeQuarter/HalfTileOverlay`

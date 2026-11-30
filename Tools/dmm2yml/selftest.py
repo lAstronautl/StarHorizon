@@ -217,6 +217,27 @@ def check_rules(mapping_set) -> Result:
     return Result("rules: exact, inherited, ignored", not problems, "; ".join(problems) or "all four behave")
 
 
+def check_audit(mapping_set) -> Result:
+    """The audit table must tell an exact decal rule from one borrowed off a parent."""
+    fixture = (
+        '"aa" = (\n/obj/effect/turf_decal/stripes/line{\n\tdir = 1\n\t},\n'
+        '/obj/effect/turf_decal/stripes/line/not_a_real_subtype,\n/turf/open/floor/iron,\n/area/station)\n\n'
+        '(1,1,1) = {"\naa\n"}\n'
+    )
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "fixture.dmm")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(fixture)
+        dmm = dmmparser.parse(path)
+    status = {row[2]: row[1] for row in dmm2yml_module().audit_map(dmm, mapping_set, [1], {"decal"})}
+    problems = []
+    if status.get("/obj/effect/turf_decal/stripes/line") != "exact":
+        problems.append(f"exact decal reported as {status.get('/obj/effect/turf_decal/stripes/line')!r}")
+    if status.get("/obj/effect/turf_decal/stripes/line/not_a_real_subtype") != "inherited":
+        problems.append("a decal reusing its parent's rule was not flagged inherited")
+    return Result("audit: exact vs inherited decal rules", not problems, "; ".join(problems) or "exact and inherited told apart")
+
+
 def check_orientation(mapping_set) -> Result:
     """`wall` and `dir` must not be confused -- they are 180 degrees apart."""
     problems = []
@@ -1370,6 +1391,7 @@ def run(repo_root: str, mapping_dir: str, prototypes_dir: str) -> list[Result]:
         ("parser: geometry and vars", lambda: check_parser()),
         ("rules: exact, inherited, ignored", lambda: check_rules(mapping_set)),
         ("problems: one line per path", lambda: check_problem_reporting(mapping_set, index)),
+        ("audit: exact vs inherited decal rules", lambda: check_audit(mapping_set)),
         ("orientation: wall vs dir", lambda: check_orientation(mapping_set)),
         ("orientation: wall: auto derives the wall side from pixel_x/pixel_y", lambda: check_pixel_direction()),
         ("turfs: a skipped turf is covered with a stopgap tile, not left as a hole", lambda: check_stopgap_tile(index)),
