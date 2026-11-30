@@ -1,0 +1,235 @@
+# Horizon factory machines: built from the construction menu, taken apart with a crowbar.
+
+- type: constructionGraph
+  id: FactoryDrillGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+          steps:
+            - material: Steel
+              amount: 10
+              doAfter: 2
+            - material: Cable
+              amount: 5
+              doAfter: 2
+            - material: Plasteel
+              amount: 2
+              doAfter: 2
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: FactoryDrill
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: SheetSteel1
+              amount: 10
+            - !type:SpawnPrototype
+              prototype: CableApcStack1
+              amount: 5
+            - !type:SpawnPrototype
+              prototype: SheetPlasteel1
+              amount: 2
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: FactorySmelterGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+          steps:
+            - material: Steel
+              amount: 10
+              doAfter: 2
+            - material: Cable
+              amount: 5
+              doAfter: 2
+            - material: Glass
+              amount: 2
+              doAfter: 2
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: FactorySmelter
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: SheetSteel1
+              amount: 10
+            - !type:SpawnPrototype
+              prototype: CableApcStack1
+              amount: 5
+            - !type:SpawnPrototype
+              prototype: SheetGlass1
+              amount: 2
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: FactoryAlloyFurnaceGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+          steps:
+            - material: Steel
+              amount: 10
+              doAfter: 2
+            - material: Cable
+              amount: 5
+              doAfter: 2
+            - material: Plasma
+              amount: 2
+              doAfter: 2
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: FactoryAlloyFurnace
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: SheetSteel1
+              amount: 10
+            - !type:SpawnPrototype
+              prototype: CableApcStack1
+              amount: 5
+            - !type:SpawnPrototype
+              prototype: SheetPlasma1
+              amount: 2
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: FactoryPressGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+          steps:
+            - material: Steel
+              amount: 10
+              doAfter: 2
+            - material: Cable
+              amount: 5
+              doAfter: 2
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: FactoryPress
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: SheetSteel1
+              amount: 10
+            - !type:SpawnPrototype
+              prototype: CableApcStack1
+              amount: 5
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: FactoryUnloaderGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+          steps:
+            - material: Steel
+              amount: 5
+              doAfter: 2
+            - material: Cable
+              amount: 2
+              doAfter: 2
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: FactoryUnloader
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: SheetSteel1
+              amount: 5
+            - !type:SpawnPrototype
+              prototype: CableApcStack1
+              amount: 2
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: FactoryCollectorGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+          steps:
+            - material: Steel
+              amount: 5
+              doAfter: 2
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: FactoryCollector
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: SheetSteel1
+              amount: 5
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4

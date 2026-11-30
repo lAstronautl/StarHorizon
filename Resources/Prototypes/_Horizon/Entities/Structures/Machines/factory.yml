@@ -1,0 +1,200 @@
+# Horizon factory: Mindustry-style production lines on top of conveyor belts.
+# Every machine outputs onto the tile its arrow points to; crafters and collectors take
+# whatever a conveyor (or a player) puts onto their own tile.
+
+- type: entity
+  abstract: true
+  parent: BaseMachinePowered
+  id: FactoryMachineBase
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+    noRot: false
+  - type: Rotatable
+    rotateWhileAnchored: true
+  - type: Clickable
+  - type: Appearance
+  - type: Sprite
+    drawdepth: Objects
+    layers:
+    - state: base
+    - state: working
+      shader: unshaded
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+  - type: GenericVisualizer
+    visuals:
+      enum.FactoryVisuals.Working:
+        enum.FactoryVisualLayers.Working:
+          True: { visible: true }
+          False: { visible: false }
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: FactoryMachineBase
+  id: FactoryDrill
+  name: factory drill
+  description: Mines the ore veins in the rock around it without breaking the rock, and drops the ore where its arrow points. The more vein tiles of one ore around it, the faster it works.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/drill.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 1500
+  - type: FactoryDrill
+  - type: AmbientSound
+    enabled: false
+    volume: -9
+    range: 4
+    sound:
+      path: /Audio/_Horizon/Effects/electric-mining-drill.ogg
+  - type: Construction
+    graph: FactoryDrillGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: FactorySmelter
+  name: factory smelter
+  description: Smelts the ore delivered onto it into sheets and ingots, and pushes them out where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/smelter.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 2000
+  - type: PointLight
+    radius: 1.5
+    energy: 1.2
+    color: "#ff9a3c"
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { SteelOre: 1 }
+      output: SheetSteel1
+      time: 1.5
+    - inputs: { SpaceQuartz: 1 }
+      output: SheetGlass1
+      time: 1.5
+    - inputs: { GoldOre: 1 }
+      output: IngotGold1
+      time: 2
+    - inputs: { SilverOre: 1 }
+      output: IngotSilver1
+      time: 2
+    - inputs: { PlasmaOre: 1 }
+      output: SheetPlasma1
+      time: 2
+    - inputs: { UraniumOre: 1 }
+      output: SheetUranium1
+      time: 2.5
+    - inputs: { BananiumOre: 1 }
+      output: MaterialBananium1
+      time: 2.5
+    - inputs: { DiamondOre: 1 }
+      output: MaterialDiamond1
+      time: 4
+  - type: Construction
+    graph: FactorySmelterGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: FactoryAlloyFurnace
+  name: alloy furnace
+  description: Fuses two materials into an alloy - plasteel and reinforced glasses.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/alloy_furnace.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 3000
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { Steel: 1, Plasma: 1 }
+      output: SheetPlasteel1
+      time: 3
+    - inputs: { Glass: 1, MetalRod: 1 }
+      output: SheetRGlass1
+      time: 2
+    - inputs: { Glass: 1, Plasma: 1 }
+      output: SheetPGlass1
+      time: 2
+    - inputs: { Glass: 1, Uranium: 1 }
+      output: SheetUGlass1
+      time: 2
+  - type: Construction
+    graph: FactoryAlloyFurnaceGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: FactoryPress
+  name: factory press
+  description: Presses steel sheets into rods and draws wire. Lock it to one recipe with alt-click.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/press.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 1000
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { Steel: 1 }
+      output: PartRodMetal1
+      amount: 2
+      time: 1
+    - inputs: { Steel: 1, Glass: 1 }
+      output: CableApcStack1
+      amount: 5
+      time: 2
+  - type: Construction
+    graph: FactoryPressGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: FactoryUnloader
+  name: unloader
+  description: Pulls items out of the crate, locker, drill hopper or collector behind it and drops them where its arrow points. Alt-click to only pull one kind of item.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/unloader.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 300
+  - type: FactoryUnloader
+  - type: Construction
+    graph: FactoryUnloaderGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: FactoryCollector
+  name: collector
+  description: The end of a production line. Stores everything delivered onto it; open it to take the goods.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/collector.rsi
+    layers:
+    - state: base
+  - type: ApcPowerReceiver
+    powerLoad: 0
+    needsPower: false
+  - type: FactoryCollector
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+        ents: []
+  - type: UserInterface
+    interfaces:
+      enum.StorageUiKey.Key:
+        type: StorageBoundUserInterface
+  - type: Storage
+    maxItemSize: Huge
+    grid:
+    - 0,0,9,5
+    quickInsert: false
+    areaInsert: false
+    openOnActivate: true
+    storageInsertSound: null
+  - type: Construction
+    graph: FactoryCollectorGraph
+    node: machine
