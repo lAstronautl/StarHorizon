@@ -1221,7 +1221,7 @@ function updateCsMeta() {
     const p = doc.path || "";
     const parts = p.replace(/\.xaml$/, "").split("/");
     const cls = parts.length > 1 ? parts.pop() : "MyWindow";
-    const ns = parts.length ? parts.join(".").replace(/[^A-Za-z0-9_.]/g, "") : "Content.Client._Horizon.UI";
+    const ns = parts.length ? parts.join(".").replace(/[^A-Za-z0-9_.]/g, "") : `Content.Client.${buildPrefix()}.UI`;
     $("#csNamespace").value = ns;
     $("#csClass").value = cls;
 }
@@ -1478,7 +1478,7 @@ async function save(asNew) {
     if (!doc.root) return;
     if (!serverMode) { download(); return; }
     if (!doc.path || asNew) {
-        $("#savePath").value = doc.path || `Content.Client/_Horizon/${$("#csClass").value || "MyWindow"}/UI/${$("#csClass").value || "MyWindow"}.xaml`;
+        $("#savePath").value = doc.path || `Content.Client/${buildPrefix()}/${$("#csClass").value || "MyWindow"}/UI/${$("#csClass").value || "MyWindow"}.xaml`;
         $("#saveCs").checked = true;
         const dlg = $("#saveDlg");
         dlg.showModal();
@@ -1515,6 +1515,7 @@ function blocksMeta() {
         cls: ci.className || $("#csClass").value.trim() || "MyWindow",
         isWindow: !!(s && s.root),
         dir: doc.path ? doc.path.replace(/\/[^/]*$/, "") : "Content.Client",
+        prefix: buildPrefix(),
     };
 }
 const post = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -1571,12 +1572,17 @@ function download() {
 }
 
 function saveDraft() {
-    try { localStorage.setItem("ss14-ui-editor-draft", JSON.stringify({ xaml: serializeDoc(), path: doc.path, blocks: UIBlocks.root })); } catch (e) { /* нет хранилища */ }
+    try { localStorage.setItem("ss14-ui-editor-draft", JSON.stringify({ xaml: serializeDoc(), path: doc.path, blocks: UIBlocks.root, build: activeBuildPath() })); } catch (e) { /* нет хранилища */ }
 }
 function loadDraft() {
     try {
         const d = JSON.parse(localStorage.getItem("ss14-ui-editor-draft") || "null");
-        if (d && d.xaml) { loadDocument(d.xaml, d.path, { blocks: d.blocks && d.blocks.scripts ? d.blocks : null }); return true; }
+        if (d && d.xaml) {
+            // черновик другой сборки — открываем без привязки к файлу
+            const path = d.build && d.build !== activeBuildPath() ? null : d.path;
+            loadDocument(d.xaml, path, { blocks: d.blocks && d.blocks.scripts ? d.blocks : null });
+            return true;
+        }
     } catch (e) { /* ignore */ }
     return false;
 }
@@ -1746,6 +1752,51 @@ async function loadBlockModules() {
 }
 
 // ===================================================================
+//  Сборка SS14
+// ===================================================================
+let serverInfo = {};
+const buildPrefix = () => (serverInfo.build && serverInfo.build.prefix) || "_UIEditor";
+const activeBuildPath = () => (serverInfo.build ? serverInfo.build.path : null);
+
+async function refreshInfo() {
+    try { serverInfo = await api("/api/info"); } catch (e) { serverInfo = {}; }
+    const b = serverInfo.build;
+    document.title = b ? `SS14 UI Editor — ${b.name}` : "SS14 UI Editor";
+    // языки локализации из сборки
+    const sel = $("#lang"), prev = sel.value;
+    sel.innerHTML = "";
+    for (const l of serverInfo.langs || []) { const o = h("option", "", l); o.value = l; sel.appendChild(o); }
+    const keys = h("option", "", "ключи"); keys.value = ""; sel.appendChild(keys);
+    const langs = serverInfo.langs || [];
+    sel.value = langs.includes(prev) ? prev : langs.includes("ru-RU") ? "ru-RU" : langs.includes("en-US") ? "en-US" : (langs[0] || "");
+    // совместимость API сборки с генерируемым кодом
+    const c = serverInfo.compat || {};
+    const problems = [];
+    if (c.createWindow === false) problems.push("нет BoundUserInterface.CreateWindow<T>()");
+    if (c.buiEvents === false) problems.push("нет Subs.BuiEvents");
+    if (c.fancyWindow === false) problems.push("нет FancyWindow");
+    const w = $("#buildWarn");
+    w.hidden = !problems.length;
+    w.title = "Сборка старее, чем рассчитан генератор: " + problems.join(", ") +
+        ". Окна и XAML работают, но код предметов (и FancyWindow) может не собраться.";
+}
+
+async function onBuildChanged(keepDoc) {
+    fileListCache = null;
+    $("#openFilter").value = "";
+    await refreshInfo();
+    if (!keepDoc && doc.path) {
+        // файл был из другой сборки — отвязываем, чтобы случайно не сохранить не туда
+        doc.path = null; doc.csInfo = null; doc.hadLogic = false;
+        $("#fileName").textContent = "без имени (открыта другая сборка)";
+    }
+    updateCsMeta();
+    await loadLocale();
+    saveDraft();
+    if (serverInfo.build) toast("Сборка: " + serverInfo.build.name);
+}
+
+// ===================================================================
 //  Старт
 // ===================================================================
 (async function init() {
@@ -1788,6 +1839,13 @@ async function loadBlockModules() {
         serverMode: () => serverMode,
         toast,
     });
+    if (serverMode) {
+        await UIBuilds.init({ onBuildChanged, toast });
+        await refreshInfo();
+    } else {
+        $("#buildSel").closest(".group").hidden = true;
+    }
     if (!loadDraft()) loadDocument(TEMPLATES[1].xaml, null);
+    if (serverMode && !serverInfo.build) UIBuilds.open();
     if (serverMode) await loadLocale();
 })();

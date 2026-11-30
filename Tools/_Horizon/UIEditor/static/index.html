@@ -9,6 +9,11 @@
 <body>
 <header id="toolbar">
     <div class="brand">SS14 UI Editor</div>
+    <div class="group build-group">
+        <label>Сборка <select id="buildSel" title="Сборка SS14, с которой работает редактор"></select></label>
+        <button id="btnBuilds" title="Сборки SS14: добавить, переключить, настроить">⚙</button>
+        <span id="buildWarn" class="warn" hidden>⚠</span>
+    </div>
     <div class="group">
         <button id="btnNew" title="Новый интерфейс (Ctrl+N)">Новый</button>
         <button id="btnOpen" title="Открыть XAML из репозитория (Ctrl+O)">Открыть</button>
@@ -125,7 +130,7 @@
 <dialog id="openDlg">
     <form method="dialog" class="dlg">
         <h3>Открыть XAML из репозитория</h3>
-        <input id="openFilter" placeholder="фильтр, например: _Horizon или Shipyard" autofocus>
+        <input id="openFilter" placeholder="фильтр по пути, например: Shipyard или Kitchen" autofocus>
         <ul id="openList"></ul>
         <menu><button value="cancel">Отмена</button></menu>
     </form>
@@ -143,10 +148,39 @@
     <form method="dialog" class="dlg">
         <h3>Сохранить как</h3>
         <label>Путь к .xaml относительно репозитория
-            <input id="savePath" size="70" placeholder="Content.Client/_Horizon/MyFeature/UI/MyWindow.xaml">
+            <input id="savePath" size="70" placeholder="Content.Client/_Проект/MyFeature/UI/MyWindow.xaml">
         </label>
         <label class="chk"><input type="checkbox" id="saveCs" checked> Создать .xaml.cs, если его ещё нет</label>
         <menu><button value="cancel">Отмена</button><button value="ok" id="saveOk">Сохранить</button></menu>
+    </form>
+</dialog>
+
+<dialog id="buildsDlg">
+    <form method="dialog" class="dlg builds-dlg">
+        <h3>Сборки SS14</h3>
+        <p class="dim">Сборка — папка репозитория SS14 (в ней есть Content.Client, Content.Server, Resources).
+            Добавьте одну или несколько и переключайтесь между ними. <b>Папка проекта</b> — подпапка вашего форка
+            (например <code>_Horizon</code>, <code>_NF</code>): в неё редактор кладёт файлы предметов.</p>
+        <div id="buildList"></div>
+        <h4>Добавить сборку</h4>
+        <div class="fs-bar">
+            <select id="fsRoots" title="Диск"></select>
+            <button type="button" id="fsUp" title="Папка выше">↑</button>
+            <button type="button" id="fsHome" title="Домашняя папка">⌂</button>
+            <input id="fsPath" title="Путь — можно вставить и нажать Enter">
+        </div>
+        <ul id="fsList"></ul>
+        <div id="fsDetect" class="dim"></div>
+        <div class="fs-new">
+            <label>Название <input id="newBuildName" placeholder="например StarHorizon"></label>
+            <label>Папка проекта <input id="newBuildPrefix" list="prefixList" placeholder="_Horizon"></label>
+            <datalist id="prefixList"></datalist>
+        </div>
+        <span id="buildErr" class="err"></span>
+        <menu>
+            <button value="close" formnovalidate>Закрыть</button>
+            <button type="button" id="addBuild" disabled>Добавить эту папку</button>
+        </menu>
     </form>
 </dialog>
 
@@ -182,6 +216,7 @@
 <div id="toast"></div>
 
 <script src="schema.js"></script>
+<script src="builds.js"></script>
 <script src="blocks/engine.js"></script>
 <script src="blocks/nodes.js"></script>
 <script src="blocks/item.js"></script>

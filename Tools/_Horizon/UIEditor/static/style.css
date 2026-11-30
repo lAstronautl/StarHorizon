@@ -364,3 +364,22 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 #itemPreview { width: 64px; height: 64px; object-fit: cover; object-position: left top; image-rendering: pixelated; background: #111; border: 1px solid var(--border); }
 #itemDlg p { margin: 0; font-size: 12px; }
 #itemDlg .dlg { max-width: 760px; }
+
+/* --- сборки --- */
+.build-group select { max-width: 180px; }
+.warn { color: #e0b040; cursor: help; }
+.builds-dlg { min-width: min(820px, 90vw); }
+.builds-dlg h4 { margin: 10px 0 2px; color: var(--accent); }
+.builds-dlg code, .mono { font-family: Consolas, monospace; font-size: 12px; }
+.build-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 4px; }
+.build-row.active { border-color: var(--accent); }
+.build-row .bprefix { flex-direction: row; align-items: center; gap: 4px; font-size: 12px; }
+.tag { font-size: 10px; padding: 1px 5px; border-radius: 8px; background: var(--accent); color: #111; }
+.tag.ss14 { background: #3e6c45; color: #fff; }
+.fs-bar { display: flex; gap: 4px; }
+.fs-bar #fsPath { flex: 1; font-family: Consolas, monospace; font-size: 12px; }
+#fsList { list-style: none; margin: 0; padding: 0; height: 220px; overflow: auto; border: 1px solid var(--border); }
+#fsList li { padding: 3px 8px; cursor: pointer; }
+#fsList li:hover { background: #2b4058; }
+.fs-new { display: flex; gap: 10px; }
+.fs-new label { flex: 1; }

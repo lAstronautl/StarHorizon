@@ -215,7 +215,8 @@ const UIBlocks = (() => {
             if (palette) inp.tabIndex = -1;
             inp.addEventListener("pointerdown", stop);
             inp.addEventListener("mousedown", stop);
-            inp.addEventListener("keydown", stop);
+            // Delete/Backspace и т.п. не должны уходить в редактор, а Ctrl+S, Ctrl+O… — должны
+            inp.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey)) e.stopPropagation(); });
             slot.appendChild(inp);
         }
         return slot;
@@ -829,6 +830,7 @@ public void ApplyServerState(Dictionary<string, string> vars)
         const it = root.item;
         if (!it) return null;
         const N = it.id;
+        const P = meta.prefix || "_UIEditor"; // папка проекта в выбранной сборке
         const comp = `${N}ItemComponent`;
         const sp = it.server;
         const c = compile(sp, "server", meta);
@@ -837,7 +839,7 @@ public void ApplyServerState(Dictionary<string, string> vars)
         // --- Shared: ключ, сообщение, состояние, компонент
         let sh = `// ${GEN_MARK} (предмет «${it.name}»). Не редактируйте вручную.\n`;
         sh += "using System;\nusing System.Collections.Generic;\nusing Robust.Shared.GameObjects;\nusing Robust.Shared.Serialization;\nusing Robust.Shared.Serialization.Manager.Attributes;\n\n";
-        sh += "namespace Content.Shared._Horizon.UIItems;\n\n";
+        sh += `namespace Content.Shared.${P}.UIItems;\n\n`;
         sh += `[Serializable, NetSerializable]\npublic enum ${N}UiKey : byte\n{\n    Key,\n}\n\n`;
         sh += `/// <summary>Действие из окна: имя действия и значение.</summary>\n[Serializable, NetSerializable]\npublic sealed class ${N}UiMessage : BoundUserInterfaceMessage\n{\n    public readonly string Action;\n    public readonly string Value;\n\n    public ${N}UiMessage(string action, string value)\n    {\n        Action = action;\n        Value = value;\n    }\n}\n\n`;
         sh += `/// <summary>Переменные предмета, которые сервер отправляет окну.</summary>\n[Serializable, NetSerializable]\npublic sealed class ${N}UiState : BoundUserInterfaceState\n{\n    public readonly Dictionary<string, string> Values;\n\n    public ${N}UiState(Dictionary<string, string> values)\n    {\n        Values = values;\n    }\n}\n\n`;
@@ -875,10 +877,10 @@ public void ApplyServerState(Dictionary<string, string> vars)
         const dict = sp.vars.map(v => `["${v.name.replace(/"/g, '\\"')}"] = ${v.type === "text" ? "ent.Comp." + svField(v.name) : "UiText(ent.Comp." + svField(v.name) + ")"},`);
         let sv = `// ${GEN_MARK} (предмет «${it.name}»). Не редактируйте вручную: файл перезаписывается при сохранении.\n`;
         sv += "#pragma warning disable CS0414\n";
-        sv += ["System", "System.Collections.Generic", "System.Globalization", "Content.Shared._Horizon.UIItems",
+        sv += ["System", "System.Collections.Generic", "System.Globalization", `Content.Shared.${P}.UIItems`,
             "Content.Shared.Hands.EntitySystems", "Content.Shared.Popups", "Robust.Server.GameObjects",
             "Robust.Shared.Audio", "Robust.Shared.Audio.Systems", "Robust.Shared.GameObjects", "Robust.Shared.IoC"].map(u => `using ${u};`).join("\n") + "\n\n";
-        sv += "namespace Content.Server._Horizon.UIItems;\n\n";
+        sv += `namespace Content.Server.${P}.UIItems;\n\n`;
         sv += `/// <summary>Серверная логика предмета «${it.name}», собранная из блоков.</summary>\npublic sealed class ${N}ItemSystem : EntitySystem\n{\n`;
         sv += indent(["[Dependency] private readonly UserInterfaceSystem _ui = default!;",
             "[Dependency] private readonly SharedPopupSystem _popup = default!;",
@@ -935,7 +937,7 @@ ${indent(dict.join("\n"), 2)}
 
         // --- Client: BoundUserInterface
         let bui = `// ${GEN_MARK} (предмет «${it.name}»). Не редактируйте вручную.\n`;
-        bui += "using System;\nusing Content.Shared._Horizon.UIItems;\nusing Robust.Client.GameObjects;\nusing Robust.Client.UserInterface;\nusing Robust.Shared.GameObjects;\n\n";
+        bui += `using System;\nusing Content.Shared.${P}.UIItems;\n` + "using Robust.Client.GameObjects;\nusing Robust.Client.UserInterface;\nusing Robust.Shared.GameObjects;\n\n";
         bui += `namespace ${meta.ns};\n\n`;
         bui += `/// <summary>Связывает предмет ${N} с окном ${meta.cls}.</summary>\npublic sealed class ${N}BoundUserInterface : BoundUserInterface\n{\n    private ${meta.cls}? _window;\n\n`;
         bui += `    public ${N}BoundUserInterface(EntityUid owner, Enum uiKey) : base(owner, uiKey)\n    {\n    }\n\n`;
@@ -955,10 +957,10 @@ ${indent(dict.join("\n"), 2)}
         return {
             warnings,
             files: [
-                { path: `Content.Shared/_Horizon/UIItems/${N}.cs`, content: clean(sh), kind: "shared" },
-                { path: `Content.Server/_Horizon/UIItems/${N}ItemSystem.cs`, content: clean(sv), kind: "server" },
+                { path: `Content.Shared/${P}/UIItems/${N}.cs`, content: clean(sh), kind: "shared" },
+                { path: `Content.Server/${P}/UIItems/${N}ItemSystem.cs`, content: clean(sv), kind: "server" },
                 { path: `${meta.dir}/${N}BoundUserInterface.cs`, content: clean(bui), kind: "bui" },
-                { path: `Resources/Prototypes/_Horizon/UIItems/${N}.yml`, content: y, kind: "proto" },
+                { path: `Resources/Prototypes/${P}/UIItems/${N}.yml`, content: y, kind: "proto" },
             ],
         };
     }

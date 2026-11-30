@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """
-StarHorizon UI Editor — локальный сервер визуального редактора XAML-интерфейсов SS14.
+SS14 UI Editor — визуальный редактор интерфейсов, логики (блоки/узлы) и предметов для Space Station 14.
 
-Запуск (из корня репозитория или из любой папки):
-    python Tools/_Horizon/UIEditor/ui_editor.py
-После запуска откройте в браузере http://127.0.0.1:8714
+Отдельная программа: работает с любой сборкой SS14 (папкой репозитория), сборки выбираются в самом редакторе.
+Запуск:  python ui_editor.py   (или START.bat / start.sh)  →  http://127.0.0.1:8714
 
-Сервер слушает только localhost, читает .xaml из репозитория, отдаёт текстуры
-из Resources/Textures, строки локализации из Resources/Locale и сохраняет
-только файлы .xaml / .xaml.cs внутри Content.* папок репозитория.
-
+Сервер слушает только localhost. Пишет только .xaml / .xaml.cs / .logic.cs внутри Content.* выбранной сборки
+и сгенерированные им же файлы предметов (с пометкой «Сгенерировано SS14 UI Editor»).
 Только стандартная библиотека Python 3.8+.
 """
 
@@ -25,23 +22,178 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs, unquote
 
+VERSION = "1.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
-REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+REPO = None          # папка активной сборки
+PREFIX = "_Horizon"  # папка проекта внутри Content.* (например _Horizon, _NF) — для файлов предметов
 
 SKIP_DIRS = {".git", "bin", "obj", "node_modules", "RobustToolbox", ".vs", ".idea"}
 WRITE_ROOTS = ("Content.Client", "Content.Replay", "Content.Shared", "Content.Server")
 ALLOWED_EXT = (".xaml", ".xaml.cs", ".logic.cs")
 LOAD_ANCHOR = "RobustXamlLoader.Load(this);"
 GEN_MARK = "Сгенерировано SS14 UI Editor"
-# Файлы предмета, которые генерирует редактор (перезаписываются, только если созданы им же)
-ITEM_PATTERNS = (
-    re.compile(r"^Content\.Shared/_Horizon/UIItems/\w+\.cs$"),
-    re.compile(r"^Content\.Server/_Horizon/UIItems/\w+\.cs$"),
-    re.compile(r"^Content\.Client/[\w./]+BoundUserInterface\.cs$"),
-    re.compile(r"^Resources/Prototypes/_Horizon/UIItems/\w+\.yml$"),
-)
+PREFIX_RE = re.compile(r"^_?[A-Za-z][A-Za-z0-9_]*$")
+ITEM_PATTERNS = ()
 _rsi_cache = None
+
+
+def item_patterns(prefix):
+    """Файлы предмета, которые генерирует редактор (перезаписываются, только если созданы им же)."""
+    p = re.escape(prefix)
+    return (
+        re.compile(r"^Content\.Shared/" + p + r"/UIItems/\w+\.cs$"),
+        re.compile(r"^Content\.Server/" + p + r"/UIItems/\w+\.cs$"),
+        re.compile(r"^Content\.Client/[\w./]+BoundUserInterface\.cs$"),
+        re.compile(r"^Resources/Prototypes/" + p + r"/UIItems/\w+\.yml$"),
+    )
+
+
+# ---------------------------------------------------------------------------
+#  Сборки
+# ---------------------------------------------------------------------------
+def config_path():
+    """config.json рядом с программой (переносная установка); если папка только для чтения — в домашней."""
+    local = os.path.join(HERE, "config.json")
+    try:
+        if os.path.exists(local) or os.access(HERE, os.W_OK):
+            return local
+    except OSError:
+        pass
+    return os.path.join(os.path.expanduser("~"), ".ss14-ui-editor.json")
+
+
+def load_config():
+    try:
+        with open(config_path(), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except (OSError, ValueError):
+        cfg = {}
+    cfg.setdefault("builds", [])
+    cfg.setdefault("active", None)
+    return cfg
+
+
+def save_config(cfg):
+    with open(config_path(), "w", encoding="utf-8") as fh:
+        json.dump(cfg, fh, ensure_ascii=False, indent=1)
+
+
+def norm(path):
+    return os.path.normcase(os.path.realpath(os.path.expanduser(path)))
+
+
+def _contains_text(folder, needle, ext=".cs", limit=30000):
+    """Есть ли needle хотя бы в одном файле папки (с ограничением на число просмотренных файлов)."""
+    seen = 0
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for f in files:
+            if not f.endswith(ext):
+                continue
+            seen += 1
+            if seen > limit:
+                return None
+            try:
+                with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
+                    if needle in fh.read():
+                        return True
+            except OSError:
+                pass
+    return False
+
+
+def detect_build(path):
+    """Проверяет, что папка — сборка SS14, и предлагает папки проекта."""
+    if not path or not os.path.isdir(path):
+        return {"ok": False, "reason": "папка не найдена"}
+    missing = [d for d in ("Content.Client", "Content.Shared", "Content.Server", "Resources") if not os.path.isdir(os.path.join(path, d))]
+    if missing:
+        return {"ok": False, "reason": "это не сборка SS14: нет " + ", ".join(missing)}
+    prefixes = []
+    for d in sorted(os.listdir(os.path.join(path, "Content.Client"))):
+        if d.startswith("_") and os.path.isdir(os.path.join(path, "Content.Client", d)) and PREFIX_RE.match(d):
+            prefixes.append(d)
+    suggested = "_Horizon" if "_Horizon" in prefixes else "_UIEditor"
+    return {"ok": True, "name": os.path.basename(os.path.normpath(path)), "prefixes": prefixes, "suggested": suggested,
+            "hasRobust": os.path.isfile(os.path.join(path, "RobustToolbox", "Robust.Client", "Robust.Client.csproj"))}
+
+
+_compat_cache = {}
+
+
+def compat(path):
+    """Подходит ли API сборки для кода, который генерирует редактор (предметы и окна)."""
+    key = norm(path)
+    if key not in _compat_cache:
+        checks = {
+            # BoundUserInterface.CreateWindow<T>() и Subs.BuiEvents — SS14 примерно с середины 2024 г.
+            "createWindow": _contains_text(os.path.join(path, "Content.Client"), "CreateWindow<"),
+            "buiEvents": _contains_text(os.path.join(path, "Content.Server"), "Subs.BuiEvents<"),
+            "fancyWindow": os.path.isfile(os.path.join(path, "Content.Client", "UserInterface", "Controls", "FancyWindow.xaml")),
+        }
+        _compat_cache[key] = checks
+    return _compat_cache[key]
+
+
+def langs(path):
+    base = os.path.join(path, "Resources", "Locale")
+    return sorted(d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d))) if os.path.isdir(base) else []
+
+
+def activate(build):
+    """Делает сборку активной и сбрасывает кэши."""
+    global REPO, PREFIX, ITEM_PATTERNS, _rsi_cache
+    REPO = os.path.realpath(build["path"]) if build else None
+    PREFIX = build.get("prefix") or "_UIEditor" if build else "_UIEditor"
+    ITEM_PATTERNS = item_patterns(PREFIX)
+    _rsi_cache = None
+    _loc_cache.clear()
+
+
+def active_build(cfg):
+    for b in cfg["builds"]:
+        if cfg["active"] and norm(b["path"]) == norm(cfg["active"]):
+            return b
+    return None
+
+
+def find_enclosing_repo():
+    """Если программа лежит внутри репозитория SS14 (Tools/...), возвращает его корень."""
+    cur = HERE
+    for _ in range(6):
+        cur = os.path.dirname(cur)
+        if detect_build(cur).get("ok"):
+            return cur
+    return None
+
+
+def list_dir(path):
+    """Содержимое папки для встроенного проводника."""
+    roots = []
+    if os.name == "nt":
+        for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+            if os.path.isdir(letter + ":\\"):
+                roots.append(letter + ":\\")
+    else:
+        roots.append("/")
+    home = os.path.expanduser("~")
+    if not path:
+        path = home
+    path = os.path.abspath(os.path.expanduser(path))
+    dirs = []
+    try:
+        for d in sorted(os.listdir(path), key=str.lower):
+            full = os.path.join(path, d)
+            if d.startswith(".") or not os.path.isdir(full):
+                continue
+            is_build = all(os.path.isdir(os.path.join(full, x)) for x in ("Content.Client", "Resources"))
+            dirs.append({"name": d, "path": full, "build": is_build})
+    except OSError as e:
+        return {"path": path, "parent": os.path.dirname(path), "dirs": [], "roots": roots, "home": home, "error": str(e)}
+    parent = os.path.dirname(path)
+    return {"path": path, "parent": parent if parent != path else None, "dirs": dirs, "roots": roots, "home": home,
+            "isBuild": detect_build(path).get("ok", False)}
 
 
 def list_rsi():
@@ -210,7 +362,28 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(url.path)
 
         if path == "/api/info":
-            return self._json({"repo": os.path.basename(REPO), "server": True})
+            cfg = load_config()
+            b = active_build(cfg)
+            info = {"server": True, "version": VERSION, "build": b}
+            if b:
+                info["compat"] = compat(b["path"])
+                info["langs"] = langs(b["path"])
+            return self._json(info)
+
+        if path == "/api/builds":
+            cfg = load_config()
+            return self._json({"builds": cfg["builds"], "active": cfg["active"]})
+
+        if path == "/api/detect":
+            return self._json(detect_build(q.get("path", [""])[0]))
+
+        if path == "/api/fs":
+            return self._json(list_dir(q.get("path", [""])[0]))
+
+        if path.startswith("/api/") and path != "/api/blockmodules" and REPO is None:
+            return self._error(409, "не выбрана сборка SS14")
+        if path.startswith("/tex/") and REPO is None:
+            return self._error(404, "не выбрана сборка")
 
         if path == "/api/files":
             return self._json({"files": list_xaml()})
@@ -287,7 +460,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_origin():
             return self._error(403, "bad origin")
         url = urlparse(self.path)
-        if url.path not in ("/api/save", "/api/ensure-logic-call"):
+        if url.path not in ("/api/save", "/api/ensure-logic-call") and not url.path.startswith("/api/builds/"):
             return self._error(404, "not found")
         length = int(self.headers.get("Content-Length", "0"))
         if length > 8 * 1024 * 1024:
@@ -296,6 +469,11 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length).decode("utf-8"))
         except ValueError:
             return self._error(400, "bad json")
+
+        if url.path.startswith("/api/builds/"):
+            return self._builds_post(url.path[len("/api/builds/"):], data)
+        if REPO is None:
+            return self._error(409, "не выбрана сборка SS14")
 
         rel = str(data.get("path", "")).replace("\\", "/").lstrip("/")
         if url.path == "/api/ensure-logic-call":
@@ -333,21 +511,84 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"path": rel, "saved": True})
 
 
+    def _builds_post(self, action, data):
+        cfg = load_config()
+        path = str(data.get("path", "")).strip()
+        if action == "add":
+            path = os.path.abspath(os.path.expanduser(path))
+            det = detect_build(path)
+            if not det["ok"]:
+                return self._error(400, det["reason"])
+            prefix = str(data.get("prefix") or det["suggested"]).strip()
+            if not PREFIX_RE.match(prefix):
+                return self._error(400, "папка проекта: латиница, цифры и _ (например _Horizon)")
+            cfg["builds"] = [b for b in cfg["builds"] if norm(b["path"]) != norm(path)]
+            cfg["builds"].append({"name": str(data.get("name") or det["name"]).strip() or det["name"], "path": path, "prefix": prefix})
+            cfg["active"] = path
+        elif action == "select":
+            if not any(norm(b["path"]) == norm(path) for b in cfg["builds"]):
+                return self._error(404, "нет такой сборки")
+            if not detect_build(path)["ok"]:
+                return self._error(400, "папка сборки больше не найдена: " + path)
+            cfg["active"] = path
+        elif action == "update":
+            prefix = str(data.get("prefix", "")).strip()
+            if prefix and not PREFIX_RE.match(prefix):
+                return self._error(400, "папка проекта: латиница, цифры и _ (например _Horizon)")
+            for b in cfg["builds"]:
+                if norm(b["path"]) == norm(path):
+                    if data.get("name"):
+                        b["name"] = str(data["name"]).strip()
+                    if prefix:
+                        b["prefix"] = prefix
+        elif action == "remove":
+            cfg["builds"] = [b for b in cfg["builds"] if norm(b["path"]) != norm(path)]
+            if cfg["active"] and norm(cfg["active"]) == norm(path):
+                cfg["active"] = cfg["builds"][0]["path"] if cfg["builds"] else None
+        else:
+            return self._error(404, "not found")
+        save_config(cfg)
+        activate(active_build(cfg))
+        return self._json({"builds": cfg["builds"], "active": cfg["active"]})
+
+
 class Server(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
 
 def main():
-    ap = argparse.ArgumentParser(description="StarHorizon SS14 UI Editor")
+    ap = argparse.ArgumentParser(description="SS14 UI Editor")
     ap.add_argument("--port", type=int, default=8714)
     ap.add_argument("--no-browser", action="store_true", help="не открывать браузер")
+    ap.add_argument("--build", help="папка сборки SS14 (добавить и сделать активной)")
     args = ap.parse_args()
 
-    srv = Server(("127.0.0.1", args.port), Handler)
+    cfg = load_config()
+    add = args.build or (find_enclosing_repo() if not cfg["builds"] else None)
+    if add:
+        det = detect_build(os.path.abspath(add))
+        if det["ok"]:
+            path = os.path.abspath(add)
+            if not any(norm(b["path"]) == norm(path) for b in cfg["builds"]):
+                cfg["builds"].append({"name": det["name"], "path": path, "prefix": det["suggested"]})
+            cfg["active"] = path
+            save_config(cfg)
+        else:
+            print("Сборка не добавлена: " + det["reason"])
+    activate(active_build(cfg))
+
+    try:
+        srv = Server(("127.0.0.1", args.port), Handler)
+    except OSError:
+        print("Порт %d занят — возможно, редактор уже запущен. Откройте http://127.0.0.1:%d/" % (args.port, args.port))
+        if not args.no_browser:
+            webbrowser.open("http://127.0.0.1:%d/" % args.port)
+        return
     url = "http://127.0.0.1:%d/" % args.port
-    print("StarHorizon UI Editor: " + url)
-    print("Репозиторий: " + REPO)
-    print("Ctrl+C — остановить")
+    print("SS14 UI Editor %s: %s" % (VERSION, url))
+    print("Сборка: " + (REPO or "не выбрана (выберите в редакторе)"))
+    print("Настройки: " + config_path())
+    print("Ctrl+C или закрыть это окно — остановить")
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
