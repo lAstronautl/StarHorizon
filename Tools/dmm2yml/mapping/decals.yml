@@ -1643,3 +1643,11 @@
 /obj/effect/decal/cleanable/crayon/l: {id: l, color: '#FFFFFFFF'}
 /obj/effect/decal/cleanable/crayon/i: {id: i, color: '#FFFFFFFF'}
 /obj/effect/decal/cleanable/crayon/i/orange: {id: i, color: '#FF9300FF'}
+
+# ---- ground coatings that are not hazard stripes ----
+# code/game/objects/effects/decals/turfdecal/dirt.dm: sand scattered over a
+# floor (incl. /plating and /volcanic). They have no rule of their own, so the
+# bare /obj/effect/turf_decal rule above drew every one of them (~1800 across
+# tgstation's maps) as a yellow/black hazard stripe -- found by the `audit`
+# command. SS14 has no sand decal; DirtMedium is the closest look.
+/obj/effect/turf_decal/sand: DirtMedium

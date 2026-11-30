@@ -96,3 +96,15 @@
 # neon.dmm). No matching plain-colour-line SS14 decal exists; left
 # invisible rather than guessed at.
 - /obj/decal/tile_edge/line
+
+# code/obj/decal/tile_edge.dm -- three more /obj/decal/tile_edge siblings
+# with their own sprites: a black/white checker pattern (hazard_stripes.dmi
+# "checkfull", incl. its colour subtypes), a rug edge ("rugfull"/"frugfull")
+# and scattered flowers. Without these they inherit /obj/decal/tile_edge's
+# hazard-stripe rule exactly like floorguide/line did above (found by the
+# audit command over every Goonstation map: check x53, carpet x24). SS14 has
+# no checker decal, and its carpets are floor tiles rather than decals, so
+# they are left invisible instead of drawing the wrong thing.
+- /obj/decal/tile_edge/check
+- /obj/decal/tile_edge/carpet
+- /obj/decal/tile_edge/flowers

@@ -554,3 +554,13 @@
 # /obj/effect/decal/puzzle_dots: a minigame puzzle-board decal, no
 # equivalent.
 - /obj/effect/decal/puzzle_dots
+
+# turf_decal/weather (snow/dirt/sand edge blending, weather.dm), /plaque (a
+# wall-plaque-style text decal) and /mining (mining-base labels): none is a
+# hazard stripe, and SS14 has no snow edge or plaque decal. With no rule of
+# their own they fell through to the bare /obj/effect/turf_decal hazard-stripe
+# rule (~700 on tg's maps; found by the `audit` command), so they are left
+# invisible instead.
+- /obj/effect/turf_decal/weather
+- /obj/effect/turf_decal/plaque
+- /obj/effect/turf_decal/mining
