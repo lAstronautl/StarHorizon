@@ -48,6 +48,11 @@ public sealed partial class DungeonJob
         var areaX = position.X - gen.Size.X / 2;
         var areaY = position.Y - gen.Size.Y / 2;
         var root = BspBuild(gen, areaX, areaY, gen.Size.X, gen.Size.Y, random, 0, corridorWidth);
+
+        // Corridor mode: a station with hallways, cut to a shape.
+        if (corridorWidth > 0)
+            return await GenerateBspStation(gen, root, areaX, areaY, corridorWidth, tileDef, reservedTiles, random);
+
         var leaves = new List<BspNode>();
         BspLeaves(root, leaves);
 
@@ -110,30 +115,6 @@ public sealed partial class DungeonJob
                 return Dungeon.Empty;
         }
 
-        if (corridorWidth > 0)
-        {
-            // Hallways along every split, branching off each other like a station's corridor network.
-            var corridor = new HashSet<Vector2i>();
-            BspCarve(root, areaX, areaY, gen.Size.X, gen.Size.Y, corridorWidth, corridor);
-            corridor.ExceptWith(dungeon.RoomTiles);
-            corridor.ExceptWith(reservedTiles);
-
-            foreach (var tile in corridor)
-            {
-                setTiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
-            }
-
-            _maps.SetTiles(_gridUid, _grid, setTiles);
-            dungeon.CorridorTiles.UnionWith(corridor);
-
-            // Every room opens onto a corridor: a door in its wall next to a corridor tile, sometimes a second one.
-            foreach (var leaf in leaves)
-            {
-                if (leaf.Room != null)
-                    BspAddCorridorDoors(leaf, corridor, random);
-            }
-        }
-        else
         {
             _maps.SetTiles(_gridUid, _grid, setTiles);
 
@@ -166,13 +147,6 @@ public sealed partial class DungeonJob
         }
 
         dungeon.Rebuild();
-
-        if (corridorWidth > 0)
-        {
-            dungeon.RefreshAllTiles();
-            BuildCorridorExterior(dungeon);
-        }
-
         return dungeon;
     }
 
@@ -283,48 +257,6 @@ public sealed partial class DungeonJob
 
         BspCarve(node.A!, areaX, areaY, areaW, areaH, width, corridor);
         BspCarve(node.B!, areaX, areaY, areaW, areaH, width, corridor);
-    }
-
-    /// <summary>
-    /// Door(s) from a room onto an adjacent corridor tile (never at a ring corner).
-    /// </summary>
-    private void BspAddCorridorDoors(BspNode leaf, HashSet<Vector2i> corridor, Random random)
-    {
-        var room = leaf.Room!;
-        var candidates = new List<Vector2i>();
-
-        void Side(int fixedCoord, int from, int to, bool horizontalSide, int outward)
-        {
-            for (var i = from; i <= to; i++)
-            {
-                var door = horizontalSide ? new Vector2i(i, fixedCoord) : new Vector2i(fixedCoord, i);
-                var beyond = horizontalSide ? new Vector2i(i, fixedCoord + outward) : new Vector2i(fixedCoord + outward, i);
-
-                if (corridor.Contains(beyond))
-                    candidates.Add(door);
-            }
-        }
-
-        // Bottom, top, left, right ring tiles without the corners.
-        Side(leaf.RoomY - 1, leaf.RoomX, leaf.RoomX + leaf.RoomW - 1, true, -1);
-        Side(leaf.RoomY + leaf.RoomH, leaf.RoomX, leaf.RoomX + leaf.RoomW - 1, true, 1);
-        Side(leaf.RoomX - 1, leaf.RoomY, leaf.RoomY + leaf.RoomH - 1, false, -1);
-        Side(leaf.RoomX + leaf.RoomW, leaf.RoomY, leaf.RoomY + leaf.RoomH - 1, false, 1);
-
-        if (candidates.Count == 0)
-            return;
-
-        var first = candidates[random.Next(candidates.Count)];
-        room.Entrances.Add(first);
-
-        // A second door a few tiles away, so bigger rooms are not dead ends.
-        if (candidates.Count > 8 && random.Prob(0.5f))
-        {
-            var far = candidates.FindAll(c => Math.Abs(c.X - first.X) + Math.Abs(c.Y - first.Y) >= 4);
-
-            if (far.Count > 0)
-                room.Entrances.Add(far[random.Next(far.Count)]);
-        }
     }
 
     /// <summary>

@@ -1047,6 +1047,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -1295,6 +1299,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -1542,6 +1550,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -1810,6 +1822,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -2090,6 +2106,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -2355,6 +2375,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -2604,6 +2628,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -2843,6 +2871,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -3084,6 +3116,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -3311,6 +3347,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -3544,6 +3584,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:
@@ -3796,6 +3840,10 @@
     min: 0
     max: 1
     chance: 0.3
+  - group: HorizonFurnishLightWall
+    min: 1
+    max: 1
+    perTiles: 30
   decals:
   - mode: Skirting
     cardinal:

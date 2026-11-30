@@ -106,7 +106,8 @@ public sealed class SpawnLostvoidExpeditionJob : Job<bool>
         _sawmill.Debug($"Spawning Lostvoid expedition with seed {_seed}");
 
         var mapUid = _map.CreateMap(out var mapId, runMapInit: false);
-        var grid = _entManager.EnsureComponent<MapGridComponent>(mapUid);
+        MapGridComponent grid = default!; // set once we know whether this is a planet or open space
+        var gridUid = mapUid;
         var random = new Random(_seed);
 
         // Public FTL destination: no coordinate disk required, visible to any shuttle's nav computer.
@@ -127,6 +128,12 @@ public sealed class SpawnLostvoidExpeditionJob : Job<bool>
             .GetMission(SalvageMissionType.Elimination, difficultyProto, _seed);
 
         var missionBiome = _prototypeManager.Index<SalvageBiomeModPrototype>(mission.Biome);
+
+        // No planet biome = open space: the dungeon (a derelict station) gets its own grid after map init.
+        var spaceMission = missionBiome.BiomePrototype == null;
+
+        if (!spaceMission)
+            grid = _entManager.EnsureComponent<MapGridComponent>(mapUid);
 
         if (missionBiome.BiomePrototype != null)
         {
@@ -162,6 +169,14 @@ public sealed class SpawnLostvoidExpeditionJob : Job<bool>
         _map.InitializeMap(mapId);
         _map.SetPaused(mapUid, true);
 
+        if (spaceMission)
+        {
+            var derelictGrid = IoCManager.Resolve<IMapManager>().CreateGridEntity(mapId);
+            gridUid = derelictGrid.Owner;
+            grid = derelictGrid.Comp;
+            _metaData.SetEntityName(gridUid, Loc.GetString("salvage-expedition-derelict-station-name", ("name", destinationName)));
+        }
+
         var landingPadRadius = 4;
         var minDungeonOffset = landingPadRadius + 4;
         var dungeonRotation = _dungeon.GetDungeonRotation(_seed);
@@ -171,7 +186,7 @@ public sealed class SpawnLostvoidExpeditionJob : Job<bool>
         dungeonOffset = dungeonRotation.RotateVec(dungeonOffset);
         var dungeonMod = _prototypeManager.Index<SalvageDungeonModPrototype>(mission.Dungeon);
         var dungeonConfig = _prototypeManager.Index(dungeonMod.Proto);
-        var dungeons = await WaitAsyncTask(_dungeon.GenerateDungeonAsync(dungeonConfig, dungeonMod.Proto, mapUid, grid, (Vector2i)dungeonOffset, _seed));
+        var dungeons = await WaitAsyncTask(_dungeon.GenerateDungeonAsync(dungeonConfig, dungeonMod.Proto, gridUid, grid, (Vector2i)dungeonOffset, _seed));
 
         var dungeon = dungeons.First();
 
@@ -222,7 +237,7 @@ public sealed class SpawnLostvoidExpeditionJob : Job<bool>
 
             try
             {
-                await SpawnRandomEntry((mapUid, grid), entry, dungeon, random);
+                await SpawnRandomEntry((gridUid, grid), entry, dungeon, random);
             }
             catch (Exception e)
             {
@@ -255,7 +270,7 @@ public sealed class SpawnLostvoidExpeditionJob : Job<bool>
                         if (entry == null)
                             break;
 
-                        await SpawnRandomEntry((mapUid, grid), entry, dungeon, random);
+                        await SpawnRandomEntry((gridUid, grid), entry, dungeon, random);
                     }
                     break;
                 default:

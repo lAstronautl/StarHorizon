@@ -26,6 +26,11 @@ public abstract partial class SharedSalvageSystem : EntitySystem
     public static readonly ProtoId<SalvageLootPrototype> ExpeditionsLootProto = "NFSalvageLootModerate"; // Frontier: SalvageLoot<NFSalvageLootModerate
 
     public abstract bool ResolveExpedition(EntityUid? uid, ref SharedSalvageExpeditionComponent? component); // Frontier
+
+    /// <summary>
+    /// Horizon: air modifier shown for open-space expeditions.
+    /// </summary>
+    public static readonly ProtoId<SalvageAirMod> SpaceAirMod = "Space";
     public string GetFTLName(LocalizedDatasetPrototype dataset, int seed)
     {
         var random = new System.Random(seed);
@@ -47,6 +52,10 @@ public abstract partial class SharedSalvageSystem : EntitySystem
         var light = GetBiomeMod<SalvageLightMod>(biome.ID, rand, ref modifierBudget);
         var temp = GetBiomeMod<SalvageTemperatureMod>(biome.ID, rand, ref modifierBudget);
         var air = GetBiomeMod<SalvageAirMod>(biome.ID, rand, ref modifierBudget);
+        // Horizon: open space (no planet biome) always reads as vacuum outside the station.
+        var isSpace = biome.BiomePrototype == null;
+        if (isSpace && _proto.TryIndex<SalvageAirMod>(SpaceAirMod, out var spaceAir))
+            air = spaceAir;
         var dungeon = GetBiomeMod<SalvageDungeonModPrototype>(biome.ID, rand, ref modifierBudget);
         // Frontier: restrict factions per difficulty
         // var factionProtos = _proto.EnumeratePrototypes<SalvageFactionPrototype>().ToList();
@@ -75,7 +84,8 @@ public abstract partial class SharedSalvageSystem : EntitySystem
             mods.Add(Loc.GetString(temp.Description));
         }
 
-        if (light.Description != string.Empty)
+        // Horizon: there is no daylight in open space, only what the station still has.
+        if (light.Description != string.Empty && !isSpace)
         {
             mods.Add(Loc.GetString(light.Description));
         }

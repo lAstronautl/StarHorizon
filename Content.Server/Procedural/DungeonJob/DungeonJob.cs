@@ -234,6 +234,12 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
             case BoundaryWallDunGen boundary:
                 await PostGen(boundary, dungeons[^1], reservedTiles, random);
                 break;
+            case CorridorLightsDunGen corridorLights:
+                await PostGen(corridorLights, dungeons[^1], reservedTiles, random);
+                break;
+            case DecayDunGen decay:
+                await PostGen(decay, dungeons[^1], reservedTiles, random);
+                break;
             case CornerClutterDunGen clutter:
                 await PostGen(clutter, dungeons[^1], reservedTiles, random);
                 break;

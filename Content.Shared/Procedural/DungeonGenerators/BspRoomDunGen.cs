@@ -4,13 +4,54 @@ using Robust.Shared.Prototypes;
 namespace Content.Shared.Procedural.DungeonGenerators;
 
 /// <summary>
+/// Outline of a generated station (corridor mode of <see cref="BspRoomDunGen"/>). The BSP grid is cut to this shape,
+/// randomly rotated/mirrored, and only the largest connected part is kept.
+/// </summary>
+public enum BspStationShape : byte
+{
+    /// <summary> The whole area. </summary>
+    Rectangle,
+
+    /// <summary> A plus: two crossing wings. </summary>
+    Cross,
+
+    /// <summary> Square ring around an empty core. </summary>
+    Ring,
+
+    /// <summary> Round ring (torus station). </summary>
+    Torus,
+
+    /// <summary> Two wings joined by a bridge. </summary>
+    H,
+
+    /// <summary> Two wings at a right angle. </summary>
+    L,
+
+    /// <summary> A wing with a stem. </summary>
+    T,
+
+    /// <summary> Three wings around a courtyard open on one side. </summary>
+    U,
+
+    /// <summary> Rotated square. </summary>
+    Diamond,
+
+    /// <summary> Round hull. </summary>
+    Circle,
+
+    /// <summary> Long spine with modules branching off it. </summary>
+    Spine,
+}
+
+/// <summary>
 /// Generates rectangular rooms without any atlas: the area is recursively split in two (BSP) and every leaf becomes
 /// one room that fills the whole leaf, so the area is packed with no wasted space. Neighbouring rooms are separated by
 /// a single shared wall tile, and doors are cut straight through it following the BSP tree (every room is reachable,
 /// no corridors needed). Only floors are placed; walls, door contents and furnishing come from the layers after it
 /// (BoundaryWall, RoomEntrance, RoomFurnish, ...).
 /// With <see cref="CorridorWidth"/> above 0 the rooms are instead separated by corridor bands carved along every split
-/// (a station layout: main hallways with side branches), and each room gets a door onto a corridor.
+/// (a station layout: main hallways with side branches), each room gets a door onto a corridor, and the layout is cut
+/// to one of <see cref="Shapes"/>.
 /// </summary>
 public sealed partial class BspRoomDunGen : IDunGenLayer
 {
@@ -38,6 +79,18 @@ public sealed partial class BspRoomDunGen : IDunGenLayer
     /// </summary>
     [DataField]
     public int CorridorWidth = 0;
+
+    /// <summary>
+    /// Corridor mode only: outlines to pick from (one per dungeon, random rotation and mirroring).
+    /// </summary>
+    [DataField]
+    public List<BspStationShape> Shapes = new() { BspStationShape.Rectangle };
+
+    /// <summary>
+    /// Corridor mode only: if a shape leaves fewer rooms than this, the full rectangle is used instead.
+    /// </summary>
+    [DataField]
+    public int MinRooms = 5;
 
     /// <summary>
     /// Chance that two neighbouring rooms which are not connected through the BSP tree also get a door between them

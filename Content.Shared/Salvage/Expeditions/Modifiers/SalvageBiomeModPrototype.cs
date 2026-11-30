@@ -26,7 +26,11 @@ public sealed partial class SalvageBiomeModPrototype  : IPrototype, ISalvageMod
     [DataField("weather")]
     public bool Weather = true;
 
-    [DataField("biome", required: true, customTypeSerializer:typeof(PrototypeIdSerializer<BiomeTemplatePrototype>))]
+    /// <summary>
+    /// Planet biome. Horizon: leave it out for open space (no planet, no map atmosphere/gravity/light); the expedition
+    /// then builds its dungeon on its own grid floating in space (derelict stations).
+    /// </summary>
+    [DataField("biome", customTypeSerializer:typeof(PrototypeIdSerializer<BiomeTemplatePrototype>))]
     public string? BiomePrototype;
 
     [DataField("difficulties")]

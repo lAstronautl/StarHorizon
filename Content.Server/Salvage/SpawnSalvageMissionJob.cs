@@ -66,8 +66,11 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
     // Frontier: Used for saving state between async job
 #pragma warning disable IDE1006 // suppressing prefix warnings to reduce merge conflict area
     private EntityUid mapUid = EntityUid.Invalid;
+    // Horizon: grid the dungeon is built on - the map itself on planets, a separate station grid in open space.
+    private EntityUid gridUid = EntityUid.Invalid;
 #pragma warning restore IDE1006
     private static readonly ProtoId<SalvageDifficultyPrototype> FallbackDifficulty = "NFModerate";
+
     // End Frontier
 
     public SpawnSalvageMissionJob(
@@ -142,7 +145,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
         _sawmill.Debug("salvage", $"Spawning salvage mission with seed {_missionParams.Seed}");
         mapUid = _map.CreateMap(out var mapId, runMapInit: false); // Frontier: remove var
         MetaDataComponent? metadata = null;
-        var grid = _entManager.EnsureComponent<MapGridComponent>(mapUid);
+        MapGridComponent grid = default!; // Horizon: assigned once we know whether this is a planet or open space
         var random = new Random(_missionParams.Seed);
         var destComp = _entManager.AddComponent<FTLDestinationComponent>(mapUid);
         destComp.BeaconsOnly = true;
@@ -173,6 +176,16 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
             .GetMission(_missionParams.MissionType, difficultyProto, _missionParams.Seed); // Frontier: add MissionType
 
         var missionBiome = _prototypeManager.Index<SalvageBiomeModPrototype>(mission.Biome);
+
+        // Horizon: no planet biome = open space. The map stays empty space (no biome, no map atmosphere, no gravity, no
+        // light) and the dungeon gets its own grid below; the shuttle simply FTLs to this map next to it.
+        var spaceMission = missionBiome.BiomePrototype == null;
+
+        if (!spaceMission)
+        {
+            gridUid = mapUid;
+            grid = _entManager.EnsureComponent<MapGridComponent>(mapUid);
+        }
 
         if (missionBiome.BiomePrototype != null)
         {
@@ -219,6 +232,17 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
             expedition.SelectedSong = _entManager.System<SharedAudioSystem>().ResolveSound(difficultyProto.EndSound);
         }
 
+        // Horizon: open space - a derelict station floating on its own grid: vacuum, no gravity, it is a wreck.
+        // Created after the expedition component exists, so grid cleanup knows it belongs to an expedition.
+        if (spaceMission)
+        {
+            var derelictGrid = IoCManager.Resolve<IMapManager>().CreateGridEntity(mapId);
+            gridUid = derelictGrid.Owner;
+            grid = derelictGrid.Comp;
+            _metaData.SetEntityName(gridUid, Loc.GetString("salvage-expedition-derelict-station-name",
+                ("name", _entManager.GetComponent<MetaDataComponent>(mapUid).EntityName)));
+        }
+
         var landingPadRadius = 4; // Frontier: 24<4 - using this as a margin (4-16), not a radius
         var minDungeonOffset = landingPadRadius + 4;
 
@@ -231,7 +255,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
         dungeonOffset = dungeonRotation.RotateVec(dungeonOffset);
         var dungeonMod = _prototypeManager.Index<SalvageDungeonModPrototype>(mission.Dungeon);
         var dungeonConfig = _prototypeManager.Index(dungeonMod.Proto);
-        var dungeons = await WaitAsyncTask(_dungeon.GenerateDungeonAsync(dungeonConfig, dungeonMod.Proto, mapUid, grid, (Vector2i)dungeonOffset, // Frontier: add dungeonMod.Proto
+        var dungeons = await WaitAsyncTask(_dungeon.GenerateDungeonAsync(dungeonConfig, dungeonMod.Proto, gridUid, grid, (Vector2i)dungeonOffset, // Frontier: add dungeonMod.Proto
             _missionParams.Seed));
 
         var dungeon = dungeons.First();
@@ -358,7 +382,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
 
             try
             {
-                await SpawnRandomEntry((mapUid, grid), entry, dungeon, random);
+                await SpawnRandomEntry((gridUid, grid), entry, dungeon, random);
             }
             catch (Exception e)
             {
@@ -393,7 +417,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
                             break;
 
                         _sawmill.Debug($"Spawning dungeon loot {entry.Proto}");
-                        await SpawnRandomEntry((mapUid, grid), entry, dungeon, random);
+                        await SpawnRandomEntry((gridUid, grid), entry, dungeon, random);
                     }
                     break;
                 default:
@@ -525,7 +549,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
                     continue;
                 }
 
-                var uid = _entManager.SpawnEntity(shaggy, _map.GridTileToLocal(mapUid, grid, tile));
+                var uid = _entManager.SpawnEntity(shaggy, _map.GridTileToLocal(gridUid, grid, tile));
                 _entManager.AddComponent<SalvageStructureComponent>(uid);
                 structureComp.Structures.Add(uid);
                 break;
@@ -566,7 +590,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
                     continue;
                 }
 
-                uid = _entManager.SpawnAtPosition(prototype, _map.GridTileToLocal(mapUid, grid, tile));
+                uid = _entManager.SpawnAtPosition(prototype, _map.GridTileToLocal(gridUid, grid, tile));
                 break;
             }
         }
