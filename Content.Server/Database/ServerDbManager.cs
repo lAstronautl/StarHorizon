@@ -1289,7 +1289,7 @@ namespace Content.Server.Database
 
             public ILogger CreateLogger(string categoryName)
             {
-                return new MSLogger(_logManager.GetSawmill("db.ef"));
+                return new MSLogger(_logManager.GetSawmill("db.ef"), categoryName);
             }
         }
 
@@ -1297,9 +1297,15 @@ namespace Content.Server.Database
         {
             private readonly ISawmill _sawmill;
 
-            public MSLogger(ISawmill sawmill)
+            // Horizon: EF 9 warns about every old SQLite migration that rebuilds tables or toggles
+            // PRAGMA foreign_keys when a fresh DB is created. Those warnings are expected, and integration
+            // tests fail on any warning, so migration warnings are logged as info.
+            private readonly bool _migrations;
+
+            public MSLogger(ISawmill sawmill, string category)
             {
                 _sawmill = sawmill;
+                _migrations = category == "Microsoft.EntityFrameworkCore.Migrations";
             }
 
             public void Log<TState>(MSLogLevel logLevel, EventId eventId, TState state, Exception? exception,
@@ -1311,6 +1317,7 @@ namespace Content.Server.Database
                     MSLogLevel.Debug => LogLevel.Debug,
                     // EFCore feels the need to log individual DB commands as "Information" so I'm slapping debug on it.
                     MSLogLevel.Information => LogLevel.Debug,
+                    MSLogLevel.Warning when _migrations => LogLevel.Info,
                     MSLogLevel.Warning => LogLevel.Warning,
                     MSLogLevel.Error => LogLevel.Error,
                     MSLogLevel.Critical => LogLevel.Fatal,
