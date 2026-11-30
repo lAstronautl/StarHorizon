@@ -1223,7 +1223,7 @@
     - id: filingCabinetDrawer
     - id: ComputerCrewMonitoring
     - id: Bed
-    - id: PowerCellRecharger
+    - id: WeaponCapacitorRecharger
     - !type:NestedSelector
       tableId: HorizonDgSolidMedical
       weight: 5
@@ -2055,7 +2055,7 @@
   id: HorizonSheetPsychologistOnWall
   table: !type:GroupSelector
     children:
-    - id: LockerWallMedicalFilled
+    - id: LockerWallColorMedicalFilled
 
 - type: furnitureGroup
   id: HorizonFurnishPsychologistOnWall
@@ -3111,7 +3111,7 @@
   table: !type:GroupSelector
     children:
     - id: FoodDonkpocket
-    - id: Ashtray
+    - id: NFAshtray
     - !type:NestedSelector
       tableId: HorizonDgFreeMedical
       weight: 9
@@ -3872,7 +3872,7 @@
     - id: Holopad
     - id: OperatingTable
     - id: computerBodyScanner
-    - id: PowerCellRecharger
+    - id: WeaponCapacitorRecharger
     - id: ExosuitFabricator
     - !type:NestedSelector
       tableId: HorizonDgSolidScience
@@ -4158,7 +4158,7 @@
   table: !type:GroupSelector
     children:
     - id: HandLabeler
-    - id: WeaponLaserCarbinePractice
+    - id: NFWeaponEnergyRifleCarbinePractice
     - !type:NestedSelector
       tableId: HorizonDgFreeScience
       weight: 9
@@ -4909,9 +4909,9 @@
     - id: CircuitImprinter
     - id: Holopad
     - id: MedicalTechFab
-    - id: LockerScientist
+    - id: NFLockerScientist
     - id: VendingMachineSciDrobe
-    - id: PowerCellRecharger
+    - id: WeaponCapacitorRecharger
     - !type:NestedSelector
       tableId: HorizonDgSolidScience
       weight: 6
@@ -5704,7 +5704,7 @@
   table: !type:GroupSelector
     children:
     - id: FoodDonkpocket
-    - id: Ashtray
+    - id: NFAshtray
     - !type:NestedSelector
       tableId: HorizonDgFreeScience
       weight: 9
@@ -6791,7 +6791,7 @@
     - id: Holopad
     - id: VendingMachineTankDispenserEVA
     - id: VendingMachineTankDispenserEngineering
-    - id: PowerCellRecharger
+    - id: WeaponCapacitorRecharger
     - id: Autolathe
     - id: BorgCharger
     - id: ClosetTool
@@ -7623,7 +7623,7 @@
   table: !type:GroupSelector
     children:
     - id: FoodDonkpocket
-    - id: Ashtray
+    - id: NFAshtray
     - !type:NestedSelector
       tableId: HorizonDgFreeEngineering
       weight: 9
@@ -9810,7 +9810,7 @@
   id: HorizonSheetSecLockerFree
   table: !type:GroupSelector
     children:
-    - id: WeaponDisabler
+    - id: NFWeaponEnergyPistolDisabler
     - id: Stunbaton
     - id: ClothingEyesHudSecurity
     - !type:NestedSelector
@@ -10271,7 +10271,7 @@
     - id: LockerSecurity
     - id: ComputerCriminalRecords
     - id: VendingMachineSecDrobe
-    - id: PowerCellRecharger
+    - id: WeaponCapacitorRecharger
     - id: WeaponCapacitorRecharger
     - !type:NestedSelector
       tableId: HorizonDgSolidArmory
@@ -10301,7 +10301,7 @@
   id: HorizonSheetCheckpointFree
   table: !type:GroupSelector
     children:
-    - id: WeaponDisabler
+    - id: NFWeaponEnergyPistolDisabler
     - id: Stunbaton
     - id: Handcuffs
     - !type:NestedSelector
@@ -15388,7 +15388,7 @@
   table: !type:GroupSelector
     children:
     - id: Holopad
-    - id: PowerCellRecharger
+    - id: WeaponCapacitorRecharger
     - id: Autolathe
     - !type:NestedSelector
       tableId: HorizonDgSolidGeneral
@@ -20022,7 +20022,7 @@
     - id: SuitStorageBase
     - id: VendingMachineSalvage
     - id: OreProcessor
-    - id: OreBox
+    - id: NFMagnetBoxOre
     - id: VendingMachineTankDispenserEVA
     - id: VendingMachineTankDispenserEngineering
     - id: WardrobeSalvage

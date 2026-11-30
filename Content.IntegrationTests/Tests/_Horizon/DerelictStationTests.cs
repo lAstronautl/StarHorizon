@@ -19,6 +19,7 @@ using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Decals;
 using Content.Shared.Doors.Components;
 using Content.Shared.EntityTable;
+using Content.Shared.EntityTable.EntitySelectors;
 using Content.Shared.Gravity;
 using Content.Shared.Parallax.Biomes;
 using Content.Shared.Physics;
@@ -197,10 +198,44 @@ public sealed class DerelictStationTests
                     problems.Add($"{owner}: entity '{id}' is abstract");
             }
 
+            var checkedTables = new HashSet<string>();
+
+            void CheckSelector(string owner, EntityTableSelector selector)
+            {
+                switch (selector)
+                {
+                    case EntSelector ent:
+                        CheckEntity(owner, ent.Id);
+                        break;
+                    case NestedSelector nested:
+                        CheckTable(owner, nested.TableId);
+                        break;
+                    case GroupSelector group:
+                        foreach (var child in group.Children)
+                            CheckSelector(owner, child);
+                        break;
+                    case AllSelector all:
+                        foreach (var child in all.Children)
+                            CheckSelector(owner, child);
+                        break;
+                }
+            }
+
+            // Walks the whole table so ids that Frontier migrated away (they exist in files but not as prototypes)
+            // are caught here and not as a random spawn failure in game.
             void CheckTable(string owner, string? id)
             {
-                if (id != null && !protoMan.HasIndex<EntityTablePrototype>(id))
+                if (id == null)
+                    return;
+
+                if (!protoMan.TryIndex<EntityTablePrototype>(id, out var table))
+                {
                     problems.Add($"{owner}: entity table '{id}' does not exist");
+                    return;
+                }
+
+                if (checkedTables.Add(id))
+                    CheckSelector($"{owner} > {id}", table.Table);
             }
 
             void CheckDecal(string owner, string id)
@@ -560,12 +595,21 @@ public sealed class DerelictStationTests
         Assert.That(job.Exception, Is.Null, $"the expedition job threw: {job.Exception}");
         Assert.That(job.Result, Is.True, "the expedition job reported failure");
 
+        var expeditionMaps = 0;
+        await server.WaitPost(() =>
+        {
+            var q = entMan.AllEntityQueryEnumerator<SalvageExpeditionComponent>();
+            while (q.MoveNext(out _, out _))
+                expeditionMaps++;
+        });
+        TestContext.Out.WriteLine($"Expedition maps right after the job: {expeditionMaps}");
+
         await server.WaitRunTicks(5);
 
         await server.WaitAssertion(() =>
         {
             // The expedition map is the one with the expedition component.
-            var expeditionQuery = entMan.EntityQueryEnumerator<SalvageExpeditionComponent>();
+            var expeditionQuery = entMan.AllEntityQueryEnumerator<SalvageExpeditionComponent>();
             Assert.That(expeditionQuery.MoveNext(out var map, out _), "no expedition map");
 
             var mapId = entMan.GetComponent<MapComponent>(map).MapId;

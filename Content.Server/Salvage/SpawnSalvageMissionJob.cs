@@ -119,14 +119,26 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
         string? errorStackTrace = null;
         try
         {
-            await InternalProcess().ContinueWith((t) => { success = false; errorStackTrace = t.Exception?.InnerException?.StackTrace; }, TaskContinuationOptions.OnlyOnFaulted);
+            // Horizon: a plain try/catch. ContinueWith(OnlyOnFaulted) produced a cancelled task when generation
+            // succeeded, so awaiting it threw and the job always ended as cancelled with Result == false.
+            success = await InternalProcess();
+        }
+        catch (OperationCanceledException)
+        {
+            success = false;
+            throw;
+        }
+        catch (Exception e)
+        {
+            success = false;
+            errorStackTrace = e.ToString();
         }
         finally
         {
             ExpeditionSpawnCompleteEvent ev = new(Station, success, _missionParams.Index);
             _entManager.EventBus.RaiseLocalEvent(Station, ev);
             if (errorStackTrace != null)
-                _sawmill.Error("salvage", $"Expedition generation failed with exception: {errorStackTrace}!");
+                _sawmill.Error($"Expedition generation failed with exception: {errorStackTrace}");
             if (!success)
             {
                 // Invalidate station, expedition cancellation will be handled by task handler
@@ -263,6 +275,8 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
         // Aborty
         if (dungeon.Rooms.Count == 0)
         {
+            Logger.GetSawmill("salvage").Error($"Expedition dungeon {dungeonMod.Proto} (seed {_missionParams.Seed}) has no rooms: " +
+                string.Join(", ", dungeons.Select(d => $"{d.Rooms.Count} rooms/{d.AllTiles.Count} tiles")));
             return false;
         }
 
