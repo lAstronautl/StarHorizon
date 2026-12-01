@@ -16,6 +16,7 @@ import arc.graphics.g2d.TextureRegion;
 import arc.util.Log;
 import mindustry.Vars;
 import mindustry.gen.Call;
+import mindustry.type.Item;
 
 import java.util.*;
 
@@ -49,6 +50,7 @@ public final class RiftClient{
         Vars.netClient.addPacketHandler("hb-chunk", RiftClient::onChunk);
         Vars.netClient.addPacketHandler("hb-scene", RiftClient::onScene);
         Vars.netClient.addPacketHandler("hb-people", RiftClient::onPeople);
+        Vars.netClient.addPacketHandler("hb-parcels", RiftClient::onParcels);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
             people = null;
@@ -82,6 +84,124 @@ public final class RiftClient{
         String whole = String.join("", parts);
         if(p[1].equals("hb-scene")) onScene(whole);
         else if(p[1].equals("hb-people")) onPeople(whole);
+        else if(p[1].equals("hb-parcels")) onParcels(whole);
+    }
+
+    // ---- parcels: each slot item is drawn as the SS14 thing inside it ----
+
+    private static final Map<Integer, Jval> parcelLayers = new HashMap<>();
+    private static final Set<Integer> parcelPending = new HashSet<>();
+    private static final Map<Integer, Texture> parcelTextures = new HashMap<>();
+
+    private static void onParcels(String c){
+        Jval all;
+        try{
+            all = Jval.read(c);
+        }catch(Exception e){
+            return;
+        }
+        if(!all.isObject()) return;
+        Map<Integer, Jval> next = new HashMap<>();
+        for(var e : all.asObject()){
+            try{
+                int slot = Integer.parseInt(e.key);
+                if(slot >= 0 && slot < RiftContent.PARCEL_SLOTS) next.put(slot, e.value);
+            }catch(NumberFormatException ignored){
+            }
+        }
+        for(int slot : new ArrayList<>(parcelLayers.keySet())){
+            if(!next.containsKey(slot)) setParcelIcon(slot, null);
+        }
+        for(Map.Entry<Integer, Jval> e : next.entrySet()){
+            Jval old = parcelLayers.get(e.getKey());
+            if(old == null || !old.toString().equals(e.getValue().toString())) parcelPending.add(e.getKey());
+        }
+        parcelLayers.clear();
+        parcelLayers.putAll(next);
+    }
+
+    private static void setParcelIcon(int slot, TextureRegion region){
+        Item item = RiftContent.parcels[slot];
+        Texture old = parcelTextures.remove(slot);
+        if(old != null) old.dispose();
+        TextureRegion icon = region != null ? region : Core.atlas.find(RiftContent.PARCEL_ICON);
+        item.fullIcon = icon;
+        item.uiIcon = icon;
+        if(region != null) parcelTextures.put(slot, region.texture);
+    }
+
+    /** Builds the icons whose SS14 sprites have arrived. */
+    private static void updateParcels(){
+        if(parcelPending.isEmpty()) return;
+        for(int slot : new ArrayList<>(parcelPending)){
+            Jval layers = parcelLayers.get(slot);
+            if(layers == null){
+                parcelPending.remove(slot);
+                continue;
+            }
+            Pixmap icon = compose(layers);
+            if(icon == null) continue;
+            setParcelIcon(slot, new TextureRegion(new Texture(icon)));
+            icon.dispose();
+            parcelPending.remove(slot);
+        }
+    }
+
+    /**
+     * One picture of an SS14 thing from its layers ([key, state, dir, color]): the first frame of each state, facing
+     * the layer's direction (south if it follows the rotation), tinted and stacked. Null until every set has arrived.
+     */
+    private static Pixmap compose(Jval layers){
+        if(!layers.isArray() || layers.asArray().isEmpty()) return null;
+        Pixmap result = null;
+        Color tint = new Color(), px = new Color(), under = new Color();
+        for(Jval l : layers.asArray()){
+            var a = l.asArray();
+            if(a.size < 2) continue;
+            String key = a.get(0).asString(), state = a.get(1).asString();
+            int dir = a.size > 2 && a.get(2).isNumber() ? Math.max(0, a.get(2).asInt()) : 0;
+            String color = a.size > 3 && a.get(3).isString() ? a.get(3).asString() : null;
+            String hash = readyHash.get(key);
+            Jval meta = meta(key);
+            if(hash == null || meta == null){
+                if(result != null) result.dispose();
+                return null;
+            }
+            Fi file = cacheDir().child(hash).child(state + ".png");
+            if(!safe(state + ".png") || !file.exists()) continue;
+
+            int w = meta.get("size").getInt("x", 32), h = meta.get("size").getInt("y", 32);
+            int directions = 1, frameCount = 1;
+            for(Jval st : meta.get("states").asArray()){
+                if(!state.equals(st.getString("name", ""))) continue;
+                directions = st.getInt("directions", 1);
+                Jval delays = st.get("delays");
+                if(delays != null && delays.isArray() && delays.asArray().size > 0) frameCount = Math.max(1, delays.asArray().get(0).asArray().size);
+            }
+            if(dir >= directions) dir = 0;
+
+            Pixmap sheet = new Pixmap(file);
+            int cols = Math.max(1, sheet.width / w), index = dir * frameCount;
+            int ox = (index % cols) * w, oy = (index / cols) * h;
+            if(result == null) result = new Pixmap(w, h);
+            tint.set(tint(color));
+            for(int y = 0; y < Math.min(h, result.height); y++){
+                for(int x = 0; x < Math.min(w, result.width); x++){
+                    if(ox + x >= sheet.width || oy + y >= sheet.height) continue;
+                    px.set(sheet.get(ox + x, oy + y)).mul(tint);
+                    if(px.a <= 0f) continue;
+                    under.set(result.get(x, y));
+                    float alpha = px.a + under.a * (1f - px.a);
+                    under.set(
+                        (px.r * px.a + under.r * under.a * (1f - px.a)) / alpha,
+                        (px.g * px.a + under.g * under.a * (1f - px.a)) / alpha,
+                        (px.b * px.a + under.b * under.a * (1f - px.a)) / alpha, alpha);
+                    result.set(x, y, under);
+                }
+            }
+            sheet.dispose();
+        }
+        return result;
     }
 
     private static void onScene(String c){
@@ -222,6 +342,7 @@ public final class RiftClient{
     }
 
     private static void draw(){
+        updateParcels();
         if(scene == null) return;
         float ts = Vars.tilesize;
         int hw = scene.getInt("w", 0), hh = scene.getInt("h", 0);
@@ -253,6 +374,17 @@ public final class RiftClient{
                 float x = (sceneX + b.asArray().get(0).asInt()) * ts, y = (sceneY + b.asArray().get(1).asInt()) * ts;
                 float rot = b.asArray().get(3).asFloat();
                 drawLayers(b.asArray().get(5), x, y, rot, directional);
+            }
+        }
+
+        // Loose SS14 things lying in the rift; a drone picks one up by tapping it.
+        Jval loose = scene.get("loose");
+        if(loose != null && loose.isArray()){
+            Draw.z(Layer.blockUnder + 0.5f);
+            for(Jval e : loose.asArray()){
+                if(!e.isArray() || e.asArray().size < 4) continue;
+                float x = (sceneX + e.asArray().get(1).asFloat()) * ts, y = (sceneY + e.asArray().get(2).asFloat()) * ts;
+                drawLayers(e.asArray().get(3), x, y, 0f, directional);
             }
         }
 

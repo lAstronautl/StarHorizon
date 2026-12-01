@@ -14,6 +14,8 @@ using Content.Shared._Horizon.MindustryBridge;
 using Content.Shared.Stacks;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Client._Horizon.MindustryBridge;
@@ -647,6 +649,181 @@ public sealed class MindustryBridgeTest
             Assert.That(comp.LayerFiles, Is.EqualTo(new[] { "mechanical-drill.png", "mechanical-drill-rotator.png", "mechanical-drill-top.png", "block-2.png" }));
             Assert.That(comp.LayerKeys.Last(), Is.EqualTo("md:region:block-2"));
             Assert.That(comp.File, Is.EqualTo("mechanical-drill.png"));
+        });
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Lays more floor west of the small test floor (each new tile touching one already laid).
+    /// </summary>
+    private static void WiderFloor(IEntityManager entMan, EntityUid grid)
+    {
+        var maps = entMan.System<SharedMapSystem>();
+        var gridComp = entMan.GetComponent<MapGridComponent>(grid);
+        var floor = maps.GetTileRef(grid, gridComp, new Vector2i(0, 0)).Tile;
+        for (var x = 0; x >= -5; x--)
+            for (var y = -3; y <= 3; y++)
+                maps.SetTile(grid, gridComp, new Vector2i(x, y), floor);
+    }
+
+    private static IEnumerable<EntityUid> Held(IEntityManager entMan, EntityUid user) =>
+        entMan.System<SharedHandsSystem>().EnumerateHeld(user);
+
+    /// <summary>
+    /// An SS14 player takes from and puts into Mindustry buildings in the rift: copper off a conveyor and back, and a
+    /// crowbar, which has no Mindustry item, as a parcel that comes back as the same crowbar.
+    /// </summary>
+    [Test]
+    public async Task Ss14PlayerTakesAndPutsAtMindustryBuildings()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        EntityUid human = default, crowbar = default;
+        await server.WaitPost(() =>
+        {
+            WiderFloor(entMan, grid);
+            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            human = entMan.SpawnEntity("MobHuman", At(grid, 1, 1));
+            entMan.System<SharedGodmodeSystem>().EnableGodmode(human);
+            crowbar = entMan.SpawnEntity("Crowbar", At(grid, 1, 1));
+        });
+
+        fake.Send(new JsonObject
+        {
+            ["type"] = "scene", ["w"] = 10, ["h"] = 8, ["floors"] = new JsonArray(),
+            ["builds"] = new JsonArray(
+                new JsonArray(2, 0, "conveyor", 0, 1, new JsonArray(new JsonArray("md:block:conveyor", "conveyor-0-0.png"))),
+                new JsonArray(-3, 2, "block", 0, 2, new JsonArray(new JsonArray("md:block:container", "container.png")))),
+        });
+        Assert.That(await RunUntil(pair, () => bridge.Proxies.ContainsKey(new Vector2i(2, 0)) && bridge.Proxies.ContainsKey(new Vector2i(-2, 3))));
+
+        // Empty hand on the conveyor: Mindustry gives one copper.
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.Proxies[new Vector2i(2, 0)], new InteractHandEvent(human, bridge.Proxies[new Vector2i(2, 0)])));
+        var take = await RunUntilReceived(pair, fake, "take");
+        Assert.That(((int) take!["x"]!, (int) take["y"]!), Is.EqualTo((2, 0)));
+        fake.Send(new JsonObject { ["type"] = "taken", ["id"] = take["id"]!.DeepClone(), ["item"] = "copper", ["amount"] = 1 });
+
+        EntityUid copper = default;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            copper = Held(entMan, human).FirstOrDefault(h => entMan.TryGetComponent<StackComponent>(h, out var st) && st.StackTypeId == "MindustryCopper");
+            return copper != default;
+        }), "the copper should end up in the player's hand");
+
+        // Putting it on a part of the 2x2 container addresses the container's own tile.
+        var part = new Vector2i(-2, 3);
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.Proxies[part],
+            new InteractUsingEvent(human, copper, bridge.Proxies[part], entMan.GetComponent<TransformComponent>(bridge.Proxies[part]).Coordinates)));
+        var put = await RunUntilReceived(pair, fake, "put");
+        Assert.That(((string) put!["item"]!, (int) put["amount"]!, (int) put["x"]!, (int) put["y"]!), Is.EqualTo(("copper", 1, -3, 2)));
+        fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = -1 });
+        Assert.That(await RunUntil(pair, () => entMan.Deleted(copper) || entMan.IsQueuedForDeletion(copper)), "the copper went into Mindustry");
+
+        // A crowbar has no Mindustry item: it goes as a parcel that looks like a crowbar.
+        await server.WaitPost(() =>
+        {
+            Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(human, crowbar, checkActionBlocker: false));
+            entMan.EventBus.RaiseLocalEvent(bridge.Proxies[new Vector2i(2, 0)],
+                new InteractUsingEvent(human, crowbar, bridge.Proxies[new Vector2i(2, 0)], entMan.GetComponent<TransformComponent>(human).Coordinates));
+        });
+        put = await RunUntilReceived(pair, fake, "put");
+        Assert.That((string) put!["item"]!, Is.EqualTo("ss14-parcel"));
+        Assert.That(((JsonArray) put["layers"]!).Count, Is.GreaterThan(0), "the parcel carries the crowbar's sprite");
+        Assert.That(Held(entMan, human), Is.Empty, "the crowbar is held aside until Mindustry answers");
+        fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = 5 });
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.TryGetValue(5, out var p) && p == crowbar));
+
+        // Taking the parcel back gives the same crowbar.
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.Proxies[new Vector2i(2, 0)], new InteractHandEvent(human, bridge.Proxies[new Vector2i(2, 0)])));
+        take = await RunUntilReceived(pair, fake, "take");
+        fake.Send(new JsonObject { ["type"] = "taken", ["id"] = take!["id"]!.DeepClone(), ["item"] = MindustryBridgeSystem.ParcelPrefix + 5, ["amount"] = 1 });
+        Assert.That(await RunUntil(pair, () => Held(entMan, human).Contains(crowbar)), "the crowbar comes out of its parcel");
+        Assert.That(bridge.Parcels, Is.Empty);
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A Mindustry drone picks up SS14 things lying in the rift: part of a copper stack as Mindustry copper, and a
+    /// crowbar as a parcel; what the drone can't hold goes back where it lay.
+    /// </summary>
+    [Test]
+    public async Task MindustryDronePicksUpSs14Things()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        EntityUid crowbar = default, copper = default;
+        await server.WaitPost(() =>
+        {
+            WiderFloor(entMan, grid);
+            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            crowbar = entMan.SpawnEntity("Crowbar", At(grid, -2, 1));
+            copper = entMan.SpawnEntity("MindustryCopper1", At(grid, -3, -1));
+            entMan.System<SharedStackSystem>().SetCount(copper, 10);
+        });
+
+        string? crowbarId = null, copperId = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("scene")?["loose"] is JsonArray loose)
+            {
+                foreach (var e in loose.OfType<JsonArray>())
+                {
+                    if (((float) e[1]!, (float) e[2]!) == (-2f, 1f))
+                        crowbarId = (string) e[0]!;
+                    if (((float) e[1]!, (float) e[2]!) == (-3f, -1f))
+                        copperId = (string) e[0]!;
+                }
+            }
+            return crowbarId != null && copperId != null;
+        }), "loose things in the rift go to Mindustry with their position");
+
+        fake.Send(new JsonObject { ["type"] = "pick", ["id"] = 1, ["entity"] = crowbarId, ["space"] = 10, ["slot"] = 3, ["holding"] = "" });
+        var picked = await RunUntilReceived(pair, fake, "picked");
+        Assert.That(((string) picked!["item"]!, (int) picked["amount"]!), Is.EqualTo((MindustryBridgeSystem.ParcelPrefix + 3, 1)));
+        Assert.That(((JsonArray) picked["layers"]!).Count, Is.GreaterThan(0));
+        Assert.That(bridge.Parcels[3], Is.EqualTo(crowbar));
+
+        // A drone already carrying copper may take more copper, up to its space.
+        fake.Send(new JsonObject { ["type"] = "pick", ["id"] = 2, ["entity"] = copperId, ["space"] = 4, ["slot"] = 4, ["holding"] = "copper" });
+        picked = await RunUntilReceived(pair, fake, "picked");
+        Assert.That(((string) picked!["item"]!, (int) picked["amount"]!), Is.EqualTo(("copper", 4)));
+        await server.WaitAssertion(() => Assert.That(entMan.GetComponent<StackComponent>(copper).Count, Is.EqualTo(6)));
+
+        // A drone carrying lead can't take copper.
+        fake.Send(new JsonObject { ["type"] = "pick", ["id"] = 3, ["entity"] = copperId, ["space"] = 4, ["slot"] = 4, ["holding"] = "lead" });
+        picked = await RunUntilReceived(pair, fake, "picked");
+        Assert.That((int) picked!["amount"]!, Is.EqualTo(0));
+
+        // What didn't fit after all comes back where it lay.
+        fake.Send(new JsonObject { ["type"] = "pick-refund", ["id"] = 1, ["item"] = MindustryBridgeSystem.ParcelPrefix + 3, ["amount"] = 1 });
+        Assert.That(await RunUntil(pair, () => !bridge.Parcels.ContainsKey(3)));
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(crowbar);
+            Assert.That(xform.ParentUid, Is.EqualTo(grid));
+            Assert.That(xform.LocalPosition.X, Is.EqualTo(-1.5f).Within(0.01f));
         });
 
         await Disable(pair);

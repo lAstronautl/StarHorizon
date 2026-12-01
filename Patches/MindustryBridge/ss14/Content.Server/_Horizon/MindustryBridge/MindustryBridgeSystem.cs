@@ -32,7 +32,7 @@ namespace Content.Server._Horizon.MindustryBridge;
 /// drops the items the Mindustry uplink sends out of receivers. Every shipment is acknowledged, so an item is
 /// owned by exactly one game at a time and nothing is lost or doubled while both servers run.
 /// </summary>
-public sealed class MindustryBridgeSystem : EntitySystem
+public sealed partial class MindustryBridgeSystem : EntitySystem
 {
     [Dependency] private readonly IConfigurationManager _cfg = default!;
     [Dependency] private readonly IPrototypeManager _proto = default!;
@@ -191,6 +191,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
         _exporter = new Ss14SpriteExporter(_res, _proto, _tileDefs);
         _players.PlayerStatusChanged += OnPlayerStatusChanged;
         SubscribeNetworkEvent<MindustrySpriteRequestEvent>(OnClientSpriteRequest);
+        InitializeHands();
     }
 
     public override void Shutdown()
@@ -249,6 +250,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
 
         UpdateTransmitters();
         UpdateReceivers(dt);
+        UpdateHandRequests();
     }
 
     #region Connection
@@ -420,6 +422,18 @@ public sealed class MindustryBridgeSystem : EntitySystem
                 break;
             case "scene":
                 HandleScene(message);
+                break;
+            case "taken":
+                HandleTaken(message);
+                break;
+            case "put-result":
+                HandlePutResult(message);
+                break;
+            case "pick":
+                HandlePick(message);
+                break;
+            case "pick-refund":
+                HandlePickRefund(message);
                 break;
             case "players":
                 if (message["list"] is JsonArray list)
@@ -793,6 +807,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
         _conn.Send(new JsonObject
         {
             ["type"] = "scene", ["w"] = halfWidth, ["h"] = halfHeight, ["floors"] = floors, ["builds"] = builds,
+            ["loose"] = LooseItemsJson(),
         });
     }
 
@@ -890,7 +905,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
         RaiseNetworkEvent(scene);
 
         // Structures: one proxy per covered tile; the block's own tile carries the sprite.
-        var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size, bool Main)>();
+        var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size, Vector2i Origin)>();
         if (message["builds"] is JsonArray builds)
         {
             foreach (var node in builds)
@@ -925,7 +940,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
                         if (Math.Abs(t.X) > halfWidth || Math.Abs(t.Y) > halfHeight)
                             continue;
                         var main = t.X == x && t.Y == y;
-                        wanted[t] = (main ? kind : "part", keys, files, rotation, size, main);
+                        wanted[t] = (main ? kind : "part", keys, files, rotation, size, new Vector2i(x, y));
                     }
                 }
             }
@@ -969,6 +984,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
             comp.Size = want.Size;
             Dirty(proxy, comp);
             _proxies[offset] = proxy;
+            _proxyOrigin[proxy] = want.Origin;
         }
     }
 
@@ -1033,6 +1049,12 @@ public sealed class MindustryBridgeSystem : EntitySystem
 
         var item = (string?) message["item"];
         var amount = (int?) message["amount"] ?? 0;
+        if (item != null && ParcelSlot(item) is { } slot)
+        {
+            HandleIncomingParcel(id, slot);
+            return;
+        }
+
         if (item == null || amount <= 0 || !_toStack.TryGetValue(item, out var stackType))
         {
             Reply("nack", id, "unknown_item");
@@ -1141,6 +1163,13 @@ public sealed class MindustryBridgeSystem : EntitySystem
 
             var (stackType, amount) = receiver.Queue[0];
             receiver.Queue.RemoveAt(0);
+
+            if (stackType.StartsWith(ParcelPrefix) && ParcelSlot(stackType) is { } parcel)
+            {
+                ReleaseParcel(parcel, output, null);
+                _factory.SetWorking(uid, true);
+                continue;
+            }
 
             if (_proto.TryIndex<StackPrototype>(stackType, out var stackProto))
                 _stack.SpawnMultiple(stackProto.Spawn, amount, output);

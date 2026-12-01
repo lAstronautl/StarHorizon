@@ -47,6 +47,8 @@ public class HorizonBridgeMod extends Mod{
         }
         Vars.netServer.addPacketHandler("hb-req", (player, key) -> bridge.sendBundleToPlayer(player, key));
         arc.Events.on(mindustry.game.EventType.PlayerJoin.class, e -> bridge.announceTo(e.player));
+        arc.Events.on(mindustry.game.EventType.TapEvent.class, e -> bridge.onTap(e.player, e.tile));
+        arc.Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> bridge.resetParcels());
         bridge.start();
         Timer.schedule(() -> Core.app.post(bridge::tick), 0.5f, 0.5f);
         Timer.schedule(() -> Core.app.post(bridge::fastTick), 0.1f, 0.1f);

@@ -4,3 +4,7 @@ mindustry-bridge-disconnected = The bridge to Mindustry is [color=red]not connec
 mindustry-bridge-pending = Waiting for Mindustry to confirm: {$count}.
 mindustry-bridge-core = Mindustry core: {$items}.
 mindustry-bridge-queued = Waiting to be dropped: {$count}.
+
+mindustry-rift-no-link = No link with Mindustry.
+mindustry-rift-take-nothing = There is nothing to take.
+mindustry-rift-put-refused = It doesn't fit.

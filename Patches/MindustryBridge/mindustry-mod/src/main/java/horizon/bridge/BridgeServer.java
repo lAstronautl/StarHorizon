@@ -68,6 +68,12 @@ public class BridgeServer{
     private final Set<Long> seen = new HashSet<>();
     private final ArrayDeque<Long> seenOrder = new ArrayDeque<>();
 
+    /** Loose SS14 things in the rift from the last scene: [id, x, y, layers]. */
+    private Jval loose;
+    /** Drones waiting for an SS14 thing they asked for: request id -> player. */
+    private final Map<Long, Pick> picks = new HashMap<>();
+    private long nextPick = 1;
+
     static final class Shipment{
         final long id;
         final String item;
@@ -197,7 +203,12 @@ public class BridgeServer{
 
         switch(type){
             case "items": incoming(msg); break;
-            case "ack": unacked.remove(msg.getLong("id", -1)); break;
+            case "ack": {
+                Shipment s = unacked.remove(msg.getLong("id", -1));
+                // A parcel shipped through an uplink is in SS14 now.
+                if(s != null) freeParcel(RiftContent.parcelSlot(Vars.content.item(s.item)));
+                break;
+            }
             case "nack": {
                 Shipment s = unacked.remove(msg.getLong("id", -1));
                 if(s != null){
@@ -208,6 +219,9 @@ public class BridgeServer{
             }
             case "status": send(Json.object("type", "status", "core", coreItems())); break;
             case "scene": handleScene(msg); break;
+            case "take": handleTake(msg); break;
+            case "put": handlePut(msg); break;
+            case "picked": handlePicked(msg); break;
             case "players": handlePeople(msg.get("list")); break;
             case "sprite-request": sendBundle(msg.getString("key", "")); break;
             case "sprite-file": handleSpriteFile(msg); break;
@@ -420,6 +434,48 @@ public class BridgeServer{
         for(Map.Entry<String, String[]> e : ss14Hashes.entrySet()){
             Call.clientPacketReliable(player.con, "hb-avail", e.getKey() + "\n" + e.getValue()[0]);
         }
+        relay(player, "hb-parcels", parcelsJson());
+    }
+
+    // ---- parcels: what SS14 thing each parcel slot holds (its SS14 sprite layers), null if free ----
+
+    private final String[] parcelLayers = new String[RiftContent.PARCEL_SLOTS];
+    private final boolean[] parcelReserved = new boolean[RiftContent.PARCEL_SLOTS];
+
+    private int freeSlot(){
+        for(int i = 0; i < parcelLayers.length; i++) if(parcelLayers[i] == null && !parcelReserved[i]) return i;
+        return -1;
+    }
+
+    private void fillParcel(int slot, Jval layers){
+        if(slot < 0) return;
+        parcelLayers[slot] = layers != null && layers.isArray() ? layers.toString(Jval.Jformat.plain) : "[]";
+        if(layers != null && layers.isArray()){
+            for(Jval l : layers.asArray()) if(l.isArray() && l.asArray().size >= 1) requestSs14(l.asArray().get(0).asString());
+        }
+        relay(null, "hb-parcels", parcelsJson());
+    }
+
+    private void freeParcel(int slot){
+        if(slot < 0 || parcelLayers[slot] == null) return;
+        parcelLayers[slot] = null;
+        relay(null, "hb-parcels", parcelsJson());
+    }
+
+    /** A new map: the parcels of the old one are gone with it. */
+    public void resetParcels(){
+        Arrays.fill(parcelLayers, null);
+        Arrays.fill(parcelReserved, false);
+    }
+
+    private String parcelsJson(){
+        StringBuilder b = new StringBuilder("{");
+        for(int i = 0; i < parcelLayers.length; i++){
+            if(parcelLayers[i] == null) continue;
+            if(b.length() > 1) b.append(',');
+            b.append('"').append(i).append("\":").append(parcelLayers[i]);
+        }
+        return b.append('}').toString();
     }
 
     // ---- rift ----
@@ -548,6 +604,15 @@ public class BridgeServer{
         }
 
         Jval floors = msg.get("floors"), builds = msg.get("builds");
+        loose = msg.get("loose");
+        if(loose != null && loose.isArray()){
+            for(Jval e : loose.asArray()){
+                Jval layers = e.isArray() && e.asArray().size >= 4 ? e.asArray().get(3) : null;
+                if(layers != null && layers.isArray()){
+                    for(Jval l : layers.asArray()) if(l.isArray() && l.asArray().size >= 1) requestSs14(l.asArray().get(0).asString());
+                }
+            }
+        }
         Map<Integer, String> wanted = new HashMap<>();
         Map<Integer, int[]> where = new HashMap<>();
         if(builds != null && builds.isArray()){
@@ -619,6 +684,144 @@ public class BridgeServer{
         relay("hb-people", rift.tileX() + "\n" + rift.tileY() + "\n" + list.toString(Jval.Jformat.plain));
     }
 
+    // ---- things in hands: SS14 players at Mindustry buildings, drones at SS14 things ----
+
+    /** The building SS14 points at: rift-relative tile, ours, in the rift. */
+    private Building buildingAt(Jval msg){
+        Building rift = findRift();
+        if(rift == null) return null;
+        int x = msg.getInt("x", Integer.MIN_VALUE), y = msg.getInt("y", Integer.MIN_VALUE);
+        if(Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT) return null;
+        Tile tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+        Building b = tile == null ? null : tile.build;
+        if(b == null || b.team != Vars.state.rules.defaultTeam || b.items == null) return null;
+        if(b.block == RiftContent.rift || b.block == RiftContent.structure) return null;
+        return b;
+    }
+
+    /**
+     * An SS14 player takes from a building with an empty hand: one item off a conveyor, or the fullest stack (at most
+     * {@code max}) out of anything that can be unloaded (containers, vaults, the core, factories).
+     */
+    private void handleTake(Jval msg){
+        long id = msg.getLong("id", -1);
+        int max = Math.max(1, Math.min(msg.getInt("max", 1), 1000));
+        Building b = buildingAt(msg);
+        Item item = null;
+        int removed = 0;
+        if(b instanceof Conveyor.ConveyorBuild c){
+            if(c.len > 0){
+                item = c.ids[c.len - 1]; // the one at the front
+                removed = c.removeStack(item, 1);
+            }
+        }else if(b != null && b.block.unloadable){
+            Item best = null;
+            int bestCount = 0;
+            for(Item it : Vars.content.items()){
+                int n = b.items.get(it);
+                if(n > bestCount){
+                    best = it;
+                    bestCount = n;
+                }
+            }
+            if(best != null){
+                item = best;
+                removed = b.removeStack(best, Math.min(bestCount, max));
+            }
+        }
+        send(Json.object("type", "taken", "id", id, "item", item == null ? "" : item.name, "amount", removed));
+        if(removed > 0) freeParcel(RiftContent.parcelSlot(item));
+    }
+
+    /** An SS14 player puts what they hold on a conveyor or into a building; replies how many it took. */
+    private void handlePut(Jval msg){
+        long id = msg.getLong("id", -1);
+        Building b = buildingAt(msg);
+        String name = msg.getString("item", "");
+        // "ss14-parcel": an SS14 thing with no Mindustry item; it goes in a free parcel slot.
+        boolean newParcel = name.equals("ss14-parcel");
+        int slot = newParcel ? freeSlot() : -1;
+        Item item = newParcel ? (slot >= 0 ? RiftContent.parcels[slot] : null) : Vars.content.item(name);
+        int amount = newParcel ? 1 : msg.getInt("amount", 0);
+        int accepted = 0;
+        if(b != null && item != null && amount > 0 && (newParcel || RiftContent.parcelSlot(item) < 0)){
+            accepted = b.acceptStack(item, amount, null);
+            if(accepted > 0) b.handleStack(item, accepted, null);
+        }
+        if(newParcel && accepted > 0) fillParcel(slot, msg.get("layers"));
+        send(Json.object("type", "put-result", "id", id, "accepted", Math.max(0, accepted), "slot", accepted > 0 ? slot : -1));
+    }
+
+    /**
+     * A player tapped a tile: if an SS14 thing lies there and their unit is close enough and can carry it, ask SS14
+     * for it. Mapped things (copper, lead...) come as that item; others as an SS14 parcel.
+     */
+    public void onTap(Player player, Tile tile){
+        if(!connected() || player == null || tile == null || player.dead() || loose == null || !loose.isArray()) return;
+        Building rift = findRift();
+        if(rift == null) return;
+        float tx = tile.x - rift.tileX(), ty = tile.y - rift.tileY();
+        if(Math.abs(tx) > HALF_WIDTH || Math.abs(ty) > HALF_HEIGHT) return;
+        if(!player.within(tile.worldx(), tile.worldy(), Vars.itemTransferRange)) return;
+
+        Unit unit = player.unit();
+        int space = unit.itemCapacity() - unit.stack.amount;
+        if(space <= 0) return;
+
+        String best = null;
+        float bestDist = 0.75f;
+        for(Jval e : loose.asArray()){
+            if(!e.isArray() || e.asArray().size < 3) continue;
+            float d = Math.max(Math.abs(e.asArray().get(1).asFloat() - tx), Math.abs(e.asArray().get(2).asFloat() - ty));
+            if(d < bestDist){
+                bestDist = d;
+                best = e.asArray().get(0).asString();
+            }
+        }
+        if(best == null) return;
+
+        long id = nextPick++;
+        // A thing with no Mindustry item needs a parcel slot; keep one free for the answer.
+        int slot = freeSlot();
+        if(slot >= 0) parcelReserved[slot] = true;
+        picks.put(id, new Pick(player, slot));
+        send(Json.object("type", "pick", "id", id, "entity", best, "space", space, "slot", slot,
+            "holding", unit.stack.amount > 0 ? unit.stack.item.name : ""));
+    }
+
+    private void handlePicked(Jval msg){
+        long id = msg.getLong("id", -1);
+        Pick pick = picks.remove(id);
+        if(pick == null) return;
+        if(pick.slot >= 0) parcelReserved[pick.slot] = false;
+        Item item = Vars.content.item(msg.getString("item", ""));
+        int amount = msg.getInt("amount", 0);
+        if(item == null || amount <= 0) return;
+        int slot = RiftContent.parcelSlot(item);
+        if(slot >= 0 && slot != pick.slot) return; // SS14 may only fill the slot it was offered
+        if(slot >= 0) fillParcel(slot, msg.get("layers"));
+
+        Player player = pick.player;
+        Unit unit = player == null || player.dead() ? null : player.unit();
+        int fits = unit == null ? 0 : Math.min(amount, unit.maxAccepted(item));
+        if(fits > 0) unit.addItem(item, fits);
+        // Whatever no longer fits (the drone picked up something else meanwhile) goes back where it lay.
+        if(fits < amount){
+            send(Json.object("type", "pick-refund", "id", id, "item", item.name, "amount", amount - fits));
+            freeParcel(slot);
+        }
+    }
+
+    private static final class Pick{
+        final Player player;
+        final int slot;
+
+        Pick(Player player, int slot){
+            this.player = player;
+            this.slot = slot;
+        }
+    }
+
     /**
      * Most characters of one packet to clients. A Mindustry client reads at most 25 000 bytes per packet (after LZ4)
      * and unpacks at most 32 KB, so anything bigger goes as "hb-chunk" parts: seq, type, index, count, data.
@@ -627,15 +830,23 @@ public class BridgeServer{
     private int relaySeq;
 
     private void relay(String type, String payload){
+        relay(null, type, payload);
+    }
+
+    /** To one player, or to everyone if null. */
+    private void relay(Player to, String type, String payload){
         if(payload.length() <= PACKET_CHARS){
-            Call.clientPacketReliable(type, payload);
+            if(to == null) Call.clientPacketReliable(type, payload);
+            else Call.clientPacketReliable(to.con, type, payload);
             return;
         }
         int seq = ++relaySeq;
         int count = (payload.length() + PACKET_CHARS - 1) / PACKET_CHARS;
         for(int i = 0; i < count; i++){
             String part = payload.substring(i * PACKET_CHARS, Math.min(payload.length(), (i + 1) * PACKET_CHARS));
-            Call.clientPacketReliable("hb-chunk", seq + "\n" + type + "\n" + i + "\n" + count + "\n" + part);
+            String packet = seq + "\n" + type + "\n" + i + "\n" + count + "\n" + part;
+            if(to == null) Call.clientPacketReliable("hb-chunk", packet);
+            else Call.clientPacketReliable(to.con, "hb-chunk", packet);
         }
     }
 

@@ -15,3 +15,7 @@ ent-MindustryRiftBlock = постройка Mindustry
     .desc = Что-то, построенное по ту сторону разлома, в Mindustry. Её видно и в неё можно упереться, но живёт она там.
 ent-MindustryRiftConveyor = конвейер Mindustry
     .desc = Конвейер, построенный по ту сторону разлома, в Mindustry. Здесь он тоже везёт вещи.
+
+mindustry-rift-no-link = Нет связи с Mindustry.
+mindustry-rift-take-nothing = Брать нечего.
+mindustry-rift-put-refused = Сюда не помещается.
