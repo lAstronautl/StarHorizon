@@ -25,6 +25,10 @@ public sealed class MindustryRiftProxyVisualsSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<MindustryRiftProxyComponent, ComponentStartup>((uid, comp, _) => Apply(uid, comp));
         SubscribeLocalEvent<MindustryRiftProxyComponent, AfterAutoHandleStateEvent>((uid, comp, _) => Apply(uid, comp));
+        // Visualizers of the entity the proxy is built on (a conveyor's GenericVisualizer) add or show their own layers
+        // on every appearance change; hide them again after they ran, so only the Mindustry layers show.
+        SubscribeLocalEvent<MindustryRiftProxyComponent, AppearanceChangeEvent>((uid, _, _) => HideOthers(uid),
+            after: new[] { typeof(GenericVisualizerSystem) });
         SubscribeLocalEvent<MindustryRiftProxyComponent, ComponentShutdown>((uid, _, _) =>
         {
             _applied.Remove(uid);
@@ -46,6 +50,22 @@ public sealed class MindustryRiftProxyVisualsSystem : EntitySystem
                 Apply(uid, comp);
             else
                 _pending.Remove(uid);
+        }
+    }
+
+    /// <summary>
+    /// Hides every layer of a drawn proxy except its Mindustry ones.
+    /// </summary>
+    private void HideOthers(EntityUid uid)
+    {
+        if (!_applied.TryGetValue(uid, out var done) || !TryComp<SpriteComponent>(uid, out var sprite))
+            return;
+
+        var count = sprite.AllLayers.Count();
+        for (var i = 0; i < count; i++)
+        {
+            if (!done.Layers.Contains(i))
+                _sprite.LayerSetVisible((uid, sprite), i, false);
         }
     }
 
@@ -89,8 +109,6 @@ public sealed class MindustryRiftProxyVisualsSystem : EntitySystem
         var layers = done.Layers;
         if (layers == null)
         {
-            for (var i = 0; i < sprite.AllLayers.Count(); i++)
-                _sprite.LayerSetVisible((uid, sprite), i, false);
             layers = new List<int>();
         }
 
@@ -118,6 +136,7 @@ public sealed class MindustryRiftProxyVisualsSystem : EntitySystem
         }
 
         _applied[uid] = (id, layers);
+        HideOthers(uid);
         _pending.Remove(uid);
     }
 }

@@ -22,6 +22,7 @@ using Content.Client._Horizon.MindustryBridge;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Robust.Shared.Maths;
+using Robust.Client.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.GameObjects;
@@ -830,6 +831,68 @@ public sealed class MindustryBridgeTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// A Mindustry player taking down the stand-in of an SS14 wall destroys the wall; moving the rift clears the
+    /// Mindustry proxies where they stood.
+    /// </summary>
+    [Test]
+    public async Task BreakingStandInDestroysSs14StructureAndMovingRiftClearsProxies()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        EntityUid wall = default, rift = default;
+        await server.WaitPost(() =>
+        {
+            WiderFloor(entMan, grid);
+            rift = entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            wall = entMan.SpawnEntity("WallSolid", At(grid, -2, 1));
+        });
+
+        fake.Send(new JsonObject { ["type"] = "break", ["x"] = -2, ["y"] = 1 });
+        Assert.That(await RunUntil(pair, () => entMan.Deleted(wall) || entMan.IsQueuedForDeletion(wall)),
+            "the SS14 wall is destroyed when its stand-in is broken in Mindustry");
+
+        var scene = new JsonObject
+        {
+            ["type"] = "scene", ["w"] = 10, ["h"] = 8, ["floors"] = new JsonArray(),
+            ["builds"] = new JsonArray(new JsonArray(1, -1, "block", 0, 1, new JsonArray(new JsonArray("md:block:router", "router.png")))),
+        };
+        fake.Send(scene);
+        Assert.That(await RunUntil(pair, () => bridge.Proxies.ContainsKey(new Vector2i(1, -1))));
+        var oldProxy = bridge.Proxies[new Vector2i(1, -1)];
+
+        // Move the rift two tiles west: the old proxy goes, a new one stands two tiles west of it.
+        await server.WaitPost(() =>
+        {
+            var xform = entMan.System<SharedTransformSystem>();
+            xform.Unanchor(rift);
+            xform.SetCoordinates(rift, At(grid, -2, 0));
+            xform.AnchorEntity(rift);
+        });
+        fake.Send(scene);
+        Assert.That(await RunUntil(pair, () => (entMan.Deleted(oldProxy) || entMan.IsQueuedForDeletion(oldProxy))
+                                              && bridge.Proxies.ContainsKey(new Vector2i(1, -1))
+                                              && bridge.Proxies[new Vector2i(1, -1)] != oldProxy),
+            "proxies follow the rift and none are left behind");
+        await server.WaitAssertion(() =>
+        {
+            var pos = entMan.GetComponent<TransformComponent>(bridge.Proxies[new Vector2i(1, -1)]).LocalPosition;
+            Assert.That(pos.X, Is.EqualTo(-0.5f).Within(0.01f));
+        });
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task MindustryStructuresBecomeProxiesDrawnWithMindustrySprites()
     {
@@ -916,6 +979,38 @@ public sealed class MindustryBridgeTest
             });
         }
         Assert.That(drawn, "the SS14 client draws the Mindustry conveyor with Mindustry's sprite");
+
+        // The SS14 conveyor's own visualizer must not bring its sprite back over the Mindustry one.
+        await pair.RunTicksSync(30);
+        await pair.Client.WaitAssertion(() =>
+        {
+            var cq = pair.Client.EntMan.EntityQueryEnumerator<MindustryRiftProxyComponent, SpriteComponent>();
+            while (cq.MoveNext(out _, out var comp, out var sprite))
+            {
+                if (comp.Key != "md:block:conveyor")
+                    continue;
+                var visible = sprite.AllLayers.Where(l => l.Visible).ToList();
+                Assert.That(visible, Has.Count.EqualTo(1), "only the Mindustry layer shows on a conveyor proxy");
+                Assert.That(visible[0].RsiState.Name, Is.Null, "and it is a texture, not an SS14 RSI state");
+            }
+        });
+
+        // Items riding the Mindustry conveyor reach the client.
+        var overlayRift = default(NetEntity);
+        await pair.Client.WaitPost(() => overlayRift = overlay.Scene!.Rift);
+        fake.Send(new JsonObject
+        {
+            ["type"] = "belts",
+            ["items"] = new JsonArray(new JsonArray(-2f, 0.25f, "md:region:item-copper", "item-copper.png")),
+        });
+        var belted = false;
+        for (var tries = 0; tries < 40 && !belted; tries++)
+        {
+            await pair.RunTicksSync(5);
+            await pair.Client.WaitPost(() => belted = overlay.Belts is { } b && b.Rift == overlayRift
+                && b.Items.Any(i => i.Key == "md:region:item-copper" && MathHelper.CloseTo(i.Y, 0.25f)));
+        }
+        Assert.That(belted, "items on Mindustry conveyors are drawn on the SS14 side");
 
         await pair.Client.WaitAssertion(() =>
         {

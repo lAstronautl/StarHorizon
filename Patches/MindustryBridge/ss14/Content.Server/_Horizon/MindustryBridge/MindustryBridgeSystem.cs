@@ -47,6 +47,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
     [Dependency] private readonly IResourceManager _res = default!;
     [Dependency] private readonly ITileDefinitionManager _tileDefs = default!;
     [Dependency] private readonly ISharedPlayerManager _players = default!;
+    [Dependency] private readonly Content.Shared.Destructible.SharedDestructibleSystem _destructible = default!;
 
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
 
@@ -438,6 +439,13 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             case "players":
                 if (message["list"] is JsonArray list)
                     HandleUnits(list);
+                break;
+            case "belts":
+                if (message["items"] is JsonArray beltItems)
+                    HandleBelts(beltItems);
+                break;
+            case "break":
+                HandleBreak(message);
                 break;
             case "ping":
                 _conn?.Send(new JsonObject { ["type"] = "pong" });
@@ -883,6 +891,13 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             return;
         }
 
+        // The rift moved (or is a new one): proxies stay where they were placed, so clear them there.
+        if (_proxyAnchor != (gridUid, center))
+        {
+            ClearProxies();
+            _proxyAnchor = (gridUid, center);
+        }
+
         var halfWidth = rift.Comp1.HalfWidth;
         var halfHeight = rift.Comp1.HalfHeight;
 
@@ -999,9 +1014,66 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         {
             if (!TerminatingOrDeleted(proxy))
                 QueueDel(proxy);
+            _proxyOrigin.Remove(proxy);
         }
 
         _proxies.Clear();
+        _proxyAnchor = null;
+    }
+
+    /// <summary>
+    /// Grid and anchor tile the proxies were placed around.
+    /// </summary>
+    private (EntityUid Grid, Vector2i Center)? _proxyAnchor;
+
+    private void HandleBelts(JsonArray list)
+    {
+        if (FindRift() is not { } rift)
+            return;
+
+        var belts = new MindustryBeltsEvent { Rift = GetNetEntity(rift.Owner) };
+        foreach (var node in list)
+        {
+            if (node is not JsonArray e || e.Count < 4 || (float?) e[0] is not { } x || (float?) e[1] is not { } y
+                || !float.IsFinite(x) || !float.IsFinite(y) || (string?) e[2] is not { } key || belts.Items.Count >= 600)
+                continue;
+
+            if (key == "parcel")
+            {
+                // An SS14 thing in a parcel: clients draw the thing itself.
+                if ((int?) e[3] is { } slot && _parcels.TryGetValue(slot, out var thing) && !TerminatingOrDeleted(thing)
+                    && MetaData(thing).EntityPrototype is { } proto)
+                    belts.Items.Add(new RiftSprite { X = x, Y = y, Key = "", File = "", Name = proto.ID });
+                continue;
+            }
+
+            if ((string?) e[3] is not { } file)
+                continue;
+            RequestMindustrySprite(key);
+            belts.Items.Add(new RiftSprite { X = x, Y = y, Key = key, File = file, Name = "" });
+        }
+
+        RaiseNetworkEvent(belts);
+    }
+
+    /// <summary>
+    /// A Mindustry player took down the stand-in of an SS14 structure: the structure is destroyed here too.
+    /// </summary>
+    private void HandleBreak(JsonObject message)
+    {
+        if ((int?) message["x"] is not { } x || (int?) message["y"] is not { } y
+            || !TryGetRift(out var rift, out var gridUid, out var grid, out var center)
+            || x < -rift.Comp1.HalfWidth || x >= rift.Comp1.HalfWidth || Math.Abs(y) > rift.Comp1.HalfHeight)
+            return;
+
+        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, center + new Vector2i(x, y));
+        while (anchored.MoveNext(out var ent))
+        {
+            if (Describe(ent.Value) is null)
+                continue;
+            _destructible.DestroyEntity(ent.Value);
+            return;
+        }
     }
 
     /// <summary>

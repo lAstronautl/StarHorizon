@@ -1,6 +1,8 @@
 package horizon.bridge;
 
 import arc.Core;
+import arc.math.geom.Point2;
+import arc.math.geom.Vec2;
 import arc.util.Log;
 import arc.util.Strings;
 import arc.util.serialization.Jval;
@@ -486,8 +488,12 @@ public class BridgeServer{
 
     public static final int HALF_WIDTH = 10, HALF_HEIGHT = 8;
 
-    /** Stand-ins this side placed for SS14 structures, by packed offset from the rift. */
+    /**
+     * Stand-ins this side placed for SS14 structures, by absolute tile (Point2.pack), and where the rift stood when
+     * they were placed: if it moves or goes, they are cleared where they are, not where the rift is now.
+     */
     private final Map<Integer, String> proxies = new HashMap<>();
+    private int proxyRift = -1;
 
     private Building findRift(){
         Building found = null;
@@ -495,10 +501,6 @@ public class BridgeServer{
             if(b.block == RiftContent.rift && b.team == Vars.state.rules.defaultTeam && (found == null || b.id < found.id)) found = b;
         }
         return found;
-    }
-
-    private static int pack(int x, int y){
-        return (x + 1024) * 2048 + (y + 1024);
     }
 
     private static String kindOf(Block block){
@@ -564,6 +566,41 @@ public class BridgeServer{
             });
         }
         send(Json.object("type", "players", "list", list));
+        if(rift != null) send(Json.object("type", "belts", "items", beltItems(rift)));
+    }
+
+    /**
+     * Items riding Mindustry conveyors in the rift, where Mindustry draws them: [x, y, key, file], in tiles from the
+     * rift. A parcel is [x, y, "parcel", slot]: SS14 draws the thing inside it.
+     */
+    private List<Object> beltItems(Building rift){
+        List<Object> out = new ArrayList<>();
+        Vec2 along = new Vec2(), across = new Vec2();
+        for(int dx = -HALF_WIDTH; dx < HALF_WIDTH; dx++){
+            for(int dy = -HALF_HEIGHT; dy <= HALF_HEIGHT; dy++){
+                Tile tile = Vars.world.tile(rift.tileX() + dx, rift.tileY() + dy);
+                if(tile == null || !(tile.build instanceof Conveyor.ConveyorBuild c) || c.tile != tile) continue;
+                for(int i = 0; i < c.len && out.size() < 600; i++){
+                    Item item = c.ids[i];
+                    if(item == null) continue;
+                    // As Conveyor.draw places it.
+                    along.trns(c.rotation * 90, Vars.tilesize, 0);
+                    across.trns(c.rotation * 90, -Vars.tilesize / 2f, c.xs[i] * Vars.tilesize / 2f);
+                    float x = (c.x + along.x * c.ys[i] + across.x - rift.x) / Vars.tilesize;
+                    float y = (c.y + along.y * c.ys[i] + across.y - rift.y) / Vars.tilesize;
+                    x = Math.round(x * 100f) / 100f;
+                    y = Math.round(y * 100f) / 100f;
+                    int slot = RiftContent.parcelSlot(item);
+                    if(slot >= 0){
+                        out.add(Arrays.asList(x, y, "parcel", slot));
+                    }else{
+                        String r = region("item-" + item.name, item.name, "item-" + item.name + "-full");
+                        out.add(Arrays.asList(x, y, "md:region:" + r, r + ".png"));
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** Mindustry's side: the floor of its (east) half and every Mindustry building in the rift. */
@@ -584,7 +621,7 @@ public class BridgeServer{
                     }
 
                     Building b = tile.build;
-                    if(b == null || b.tile != tile || proxies.containsKey(pack(dx, dy))) continue;
+                    if(b == null || b.tile != tile || proxies.containsKey(tile.pos())) continue;
                     if(b.team != Vars.state.rules.defaultTeam || b.block == RiftContent.rift || b.block == RiftContent.structure) continue;
                     // Turned the way Mindustry turns the block's icon (turret heads aim on their own and their icon stays upright).
                     boolean turned = b.block.rotate && b.block.rotateDraw && b.block.rotateDrawEditor;
@@ -601,6 +638,11 @@ public class BridgeServer{
         if(rift == null){
             clearProxies();
             return;
+        }
+
+        if(proxyRift != rift.tile.pos()){
+            clearProxies();
+            proxyRift = rift.tile.pos();
         }
 
         Jval floors = msg.get("floors"), builds = msg.get("builds");
@@ -622,8 +664,9 @@ public class BridgeServer{
                 if(Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT) continue;
                 String kind = b.asArray().get(2).asString();
                 int rot = fromSs14Rotation(b.asArray().get(3).asFloat());
-                wanted.put(pack(x, y), kind + ":" + rot);
-                where.put(pack(x, y), new int[]{x, y, rot});
+                int abs = Point2.pack(rift.tileX() + x, rift.tileY() + y);
+                wanted.put(abs, kind + ":" + rot);
+                where.put(abs, new int[]{x, y, rot});
                 Jval layers = b.asArray().get(5);
                 if(layers.isArray()) for(Jval l : layers.asArray()) if(l.isArray() && l.asArray().size >= 1) requestSs14(l.asArray().get(0).asString());
             }
@@ -634,9 +677,7 @@ public class BridgeServer{
 
         for(Integer key : new ArrayList<>(proxies.keySet())){
             if(wanted.containsKey(key) && wanted.get(key).equals(proxies.get(key))) continue;
-            Tile tile = Vars.world.tile(rift.tileX() + key / 2048 - 1024, rift.tileY() + key % 2048 - 1024);
-            if(tile != null && tile.build != null) tile.setNet(Blocks.air);
-            proxies.remove(key);
+            removeProxy(key);
         }
 
         for(Map.Entry<Integer, String> w : wanted.entrySet()){
@@ -659,15 +700,36 @@ public class BridgeServer{
         relay("hb-scene", rift.tileX() + "\n" + rift.tileY() + "\n" + msg.toString(Jval.Jformat.plain));
     }
 
+    /** Takes a stand-in off its tile, if it is still ours there (a player may have built over it since). */
+    private void removeProxy(int key){
+        String kind = proxies.remove(key);
+        Tile tile = Vars.world.tile(key);
+        if(kind == null || tile == null || tile.build == null) return;
+        Block expected = kind.startsWith("conveyor:") ? Blocks.conveyor : RiftContent.structure;
+        if(tile.block() == expected) tile.setNet(Blocks.air);
+    }
+
     private void clearProxies(){
-        Building rift = findRift();
-        if(rift != null){
-            for(Integer key : proxies.keySet()){
-                Tile tile = Vars.world.tile(rift.tileX() + key / 2048 - 1024, rift.tileY() + key % 2048 - 1024);
-                if(tile != null && tile.build != null) tile.setNet(Blocks.air);
-            }
-        }
+        for(Integer key : new ArrayList<>(proxies.keySet())) removeProxy(key);
+        proxyRift = -1;
+    }
+
+    /** A new map: the old map's stand-ins went with it. */
+    public void resetProxies(){
         proxies.clear();
+        proxyRift = -1;
+    }
+
+    /**
+     * A Mindustry player took down a stand-in: the SS14 structure behind it is destroyed too, so it doesn't come back
+     * with the next scene.
+     */
+    public void onBuildEnd(Tile tile, boolean breaking){
+        if(!breaking || tile == null || !proxies.containsKey(tile.pos())) return;
+        proxies.remove(tile.pos());
+        Building rift = findRift();
+        if(rift == null || !connected() || rift.tile.pos() != proxyRift) return;
+        send(Json.object("type", "break", "x", tile.x - rift.tileX(), "y", tile.y - rift.tileY()));
     }
 
     /** SS14 people in the rift, relayed to clients for drawing. */

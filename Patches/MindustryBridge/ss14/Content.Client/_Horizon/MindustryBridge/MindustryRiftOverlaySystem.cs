@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Shared._Horizon.MindustryBridge;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Enums;
 
 namespace Content.Client._Horizon.MindustryBridge;
@@ -15,12 +17,14 @@ public sealed class MindustryRiftOverlaySystem : EntitySystem
 
     public MindustrySceneEvent? Scene { get; private set; }
     public MindustryUnitsEvent? Units { get; private set; }
+    public MindustryBeltsEvent? Belts { get; private set; }
 
     public override void Initialize()
     {
         base.Initialize();
         SubscribeNetworkEvent<MindustrySceneEvent>(ev => Scene = ev);
         SubscribeNetworkEvent<MindustryUnitsEvent>(ev => Units = ev);
+        SubscribeNetworkEvent<MindustryBeltsEvent>(ev => Belts = ev);
         _overlays.AddOverlay(new MindustryRiftOverlay());
     }
 
@@ -41,6 +45,13 @@ public sealed class MindustryRiftOverlay : Overlay
     private readonly MindustryRiftOverlaySystem _system;
     private readonly MindustrySpriteCacheSystem _cache;
     private readonly SharedTransformSystem _transform;
+    private readonly SpriteSystem _sprite;
+    [Dependency] private readonly IPrototypeManager _proto = default!;
+
+    /// <summary>
+    /// Mindustry draws conveyor items 5 of its 8 world units wide.
+    /// </summary>
+    private const float ItemSize = 5f / 8f;
 
     private static readonly Color LineColor = Color.FromHex("#b496ff");
 
@@ -52,6 +63,7 @@ public sealed class MindustryRiftOverlay : Overlay
         _system = _entities.System<MindustryRiftOverlaySystem>();
         _cache = _entities.System<MindustrySpriteCacheSystem>();
         _transform = _entities.System<SharedTransformSystem>();
+        _sprite = _entities.System<SpriteSystem>();
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -75,6 +87,21 @@ public sealed class MindustryRiftOverlay : Overlay
         }
         else
         {
+            // Items on Mindustry conveyors, on top of the conveyor proxies.
+            if (_system.Belts is { } belts && belts.Rift == scene.Rift)
+            {
+                foreach (var item in belts.Items)
+                {
+                    Texture? texture = null;
+                    if (item.Key.Length > 0)
+                        _cache.TryGetTexture(item.Key, item.File, out texture);
+                    else if (_proto.HasIndex<EntityPrototype>(item.Name))
+                        texture = _sprite.GetPrototypeIcon(item.Name).Default;
+                    if (texture != null)
+                        handle.DrawTextureRect(texture, Box2.CenteredAround(origin + new Vector2(item.X, item.Y), new Vector2(ItemSize, ItemSize)));
+                }
+            }
+
             if (_system.Units is { } units && units.Rift == scene.Rift)
             {
                 foreach (var unit in units.Units)

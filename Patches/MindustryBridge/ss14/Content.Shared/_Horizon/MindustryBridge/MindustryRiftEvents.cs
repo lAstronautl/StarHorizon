@@ -79,6 +79,18 @@ public sealed class MindustryUnitsEvent : EntityEventArgs
 }
 
 /// <summary>
+/// Items riding Mindustry conveyors in the rift, in tiles from the rift, sent about ten times a second. An item is
+/// a Mindustry sprite (<see cref="RiftSprite.Key"/>/<see cref="RiftSprite.File"/>), or for an SS14 thing travelling
+/// as a parcel, the thing's prototype in <see cref="RiftSprite.Name"/> with an empty key.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class MindustryBeltsEvent : EntityEventArgs
+{
+    public NetEntity Rift;
+    public List<RiftSprite> Items = new();
+}
+
+/// <summary>
 /// A structure built in Mindustry, standing in for it on this tile of the rift. The client draws it with the
 /// Mindustry sprite <see cref="Key"/>/<see cref="File"/> turned by <see cref="Rotation"/>.
 /// </summary>
