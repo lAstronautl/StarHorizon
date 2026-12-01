@@ -18,7 +18,9 @@ public class Ss14Uplink extends Block{
         super(name);
         size = 1;
         solid = true;
-        update = false;
+        // Without update or destructible Mindustry creates no Building for the tile, so nothing could accept items.
+        update = true;
+        destructible = true;
         hasItems = true;
         itemCapacity = 0;
         requirements(Category.distribution, BuildVisibility.shown, with(copper, 30, silicon, 20));
@@ -27,6 +29,8 @@ public class Ss14Uplink extends Block{
     public class UplinkBuild extends Building{
         @Override
         public boolean acceptItem(Building source, Item item){
+            // Clients simulate conveyors too but have no bridge; the server decides and syncs, so don't show a jam.
+            if(mindustry.Vars.net.client()) return true;
             BridgeServer bridge = HorizonBridgeMod.bridge;
             return bridge != null && bridge.connected() && bridge.pendingUnits() < maxPending;
         }

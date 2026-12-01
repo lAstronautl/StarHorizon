@@ -339,6 +339,15 @@ public sealed class MindustryBridgeTest
         Assert.That(await RunUntil(pair, () => CountOnTile(entMan, grid, 1, 0, "MindustryLead") == 4, 20f),
             "4 lead from Mindustry should drop out of the receiver");
 
+        // Mindustry → SS14 through the real uplink block: a copper source and a conveyor east of the core feed it.
+        await File.AppendAllTextAsync(parts[2],
+            "js var c = Vars.state.rules.defaultTeam.core(); var x = c.tile.x + 3, y = c.tile.y; " +
+            "Vars.world.tile(x + 4, y).setNet(Blocks.itemSource, Team.sharded, 0); Vars.world.tile(x + 4, y).build.configure(Items.copper); " +
+            "for (var i = 1; i <= 3; i++) Vars.world.tile(x + i, y).setNet(Blocks.conveyor, Team.sharded, 2); " +
+            "Vars.world.tile(x, y).setNet(Vars.content.block(\"horizon-bridge-ss14-uplink\"), Team.sharded, 0); \"uplink placed\"\n");
+        Assert.That(await RunUntil(pair, () => CountOnTile(entMan, grid, 1, 0, "MindustryCopper") > 0, 30f),
+            "Copper fed into the Mindustry uplink by a conveyor should drop out of the receiver");
+
         await Disable(pair);
         await pair.CleanReturnAsync();
     }

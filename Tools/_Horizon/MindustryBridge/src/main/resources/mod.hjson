@@ -4,5 +4,5 @@ author: StarHorizon
 description: "Links this Mindustry server with a StarHorizon (Space Station 14) server: items cross between the two games. Adds the SS14 uplink block. Configure with 'horizonbridge token <secret>'."
 version: "1.0"
 main: horizon.bridge.HorizonBridgeMod
-minGameVersion: "146"
+minGameVersion: "154"
 java: true
