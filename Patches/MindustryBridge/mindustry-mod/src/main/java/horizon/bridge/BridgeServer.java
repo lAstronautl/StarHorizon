@@ -63,7 +63,7 @@ public class BridgeServer{
     private final Set<String> ss14Requested = new HashSet<>();
 
     /** Packets to Mindustry clients carry at most this many characters of base64 each. */
-    private static final int CHUNK = 30000;
+    private static final int CHUNK = 12000; // as PACKET_CHARS: base64 hardly compresses, so a part must fit the client's buffer as is
 
     private final Set<Long> seen = new HashSet<>();
     private final ArrayDeque<Long> seenOrder = new ArrayDeque<>();
@@ -457,6 +457,28 @@ public class BridgeServer{
         return ((quarter - 1) % 4 + 4) % 4;
     }
 
+    /**
+     * The variant of a floor or ore Mindustry draws on a tile: Floor.drawBase picks
+     * variantRegions[Mathf.randomSeed(tile.pos(), 0, variants - 1)], named &lt;floor&gt;1, &lt;floor&gt;2...
+     */
+    private String variant(Block floor, Tile tile){
+        if(floor.variants <= 0) return region(floor.name, floor.name + "1");
+        int i = arc.math.Mathf.randomSeed(tile.pos(), 0, Math.max(0, floor.variants - 1));
+        return region(floor.name + (i + 1), floor.name + "1", floor.name);
+    }
+
+    /** A block's layers for the SS14 side: [key, file] each, bottom first. */
+    private List<Object> layers(Block block){
+        List<Object> out = new ArrayList<>();
+        List<String> names = sprites == null ? Collections.emptyList() : sprites.iconLayers(block);
+        if(names.isEmpty()) names = Collections.singletonList(region(block.name, block.name + "-0-0", block.name + "-full"));
+        for(String n : names){
+            String key = n.equals(block.name) || n.startsWith(block.name + "-") ? "md:block:" + block.name : "md:region:" + n;
+            out.add(Arrays.asList(key, n + ".png"));
+        }
+        return out;
+    }
+
     private String region(String... candidates){
         if(sprites == null) return candidates[0];
         String r = sprites.firstExisting(candidates);
@@ -499,21 +521,18 @@ public class BridgeServer{
                     if(tile == null) continue;
 
                     if(dx >= 0){
-                        String floor = tile.floor().name;
-                        floors.add(Arrays.asList(dx, dy, "md:floor:" + floor, region(floor + "1", floor) + ".png"));
+                        floors.add(Arrays.asList(dx, dy, "md:floor:" + tile.floor().name, variant(tile.floor(), tile) + ".png"));
                         if(tile.overlay() != Blocks.air){
-                            String ore = tile.overlay().name;
-                            floors.add(Arrays.asList(dx, dy, "md:floor:" + ore, region(ore + "1", ore) + ".png"));
+                            floors.add(Arrays.asList(dx, dy, "md:floor:" + tile.overlay().name, variant(tile.overlay(), tile) + ".png"));
                         }
                     }
 
                     Building b = tile.build;
                     if(b == null || b.tile != tile || proxies.containsKey(pack(dx, dy))) continue;
                     if(b.team != Vars.state.rules.defaultTeam || b.block == RiftContent.rift || b.block == RiftContent.structure) continue;
-                    String name = b.block.name;
-                    String main = region(name, name + "-0-0", name + "-full");
-                    builds.add(Arrays.asList(dx, dy, kindOf(b.block), b.block.rotate ? b.rotation * 90 : 0, b.block.size,
-                        Collections.singletonList(Arrays.asList("md:block:" + name, main + ".png"))));
+                    // Turned the way Mindustry turns the block's icon (turret heads aim on their own and their icon stays upright).
+                    boolean turned = b.block.rotate && b.block.rotateDraw && b.block.rotateDrawEditor;
+                    builds.add(Arrays.asList(dx, dy, kindOf(b.block), turned ? b.rotation * 90 : 0, b.block.size, layers(b.block)));
                 }
             }
         }
@@ -572,7 +591,7 @@ public class BridgeServer{
         }
 
         // Clients draw SS14's floor (west half), structures and the line around this rift.
-        Call.clientPacketReliable("hb-scene", rift.tileX() + "\n" + rift.tileY() + "\n" + msg.toString(Jval.Jformat.plain));
+        relay("hb-scene", rift.tileX() + "\n" + rift.tileY() + "\n" + msg.toString(Jval.Jformat.plain));
     }
 
     private void clearProxies(){
@@ -590,8 +609,34 @@ public class BridgeServer{
     private void handlePeople(Jval list){
         Building rift = findRift();
         if(rift == null || list == null || !list.isArray()) return;
-        for(Jval e : list.asArray()) requestSs14(e.getString("key", ""));
-        Call.clientPacketReliable("hb-people", rift.tileX() + "\n" + rift.tileY() + "\n" + list.toString(Jval.Jformat.plain));
+        for(Jval e : list.asArray()){
+            requestSs14(e.getString("key", ""));
+            Jval layers = e.get("layers");
+            if(layers != null && layers.isArray()){
+                for(Jval l : layers.asArray()) if(l.isArray() && l.asArray().size >= 1) requestSs14(l.asArray().get(0).asString());
+            }
+        }
+        relay("hb-people", rift.tileX() + "\n" + rift.tileY() + "\n" + list.toString(Jval.Jformat.plain));
+    }
+
+    /**
+     * Most characters of one packet to clients. A Mindustry client reads at most 25 000 bytes per packet (after LZ4)
+     * and unpacks at most 32 KB, so anything bigger goes as "hb-chunk" parts: seq, type, index, count, data.
+     */
+    static final int PACKET_CHARS = 12000;
+    private int relaySeq;
+
+    private void relay(String type, String payload){
+        if(payload.length() <= PACKET_CHARS){
+            Call.clientPacketReliable(type, payload);
+            return;
+        }
+        int seq = ++relaySeq;
+        int count = (payload.length() + PACKET_CHARS - 1) / PACKET_CHARS;
+        for(int i = 0; i < count; i++){
+            String part = payload.substring(i * PACKET_CHARS, Math.min(payload.length(), (i + 1) * PACKET_CHARS));
+            Call.clientPacketReliable("hb-chunk", seq + "\n" + type + "\n" + i + "\n" + count + "\n" + part);
+        }
     }
 
     private boolean send(String line){

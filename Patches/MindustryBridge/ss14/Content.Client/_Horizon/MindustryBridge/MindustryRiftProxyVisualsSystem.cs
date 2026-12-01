@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared._Horizon.MindustryBridge;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 
 namespace Content.Client._Horizon.MindustryBridge;
 
@@ -15,7 +16,7 @@ public sealed class MindustryRiftProxyVisualsSystem : EntitySystem
     [Dependency] private readonly SpriteSystem _sprite = default!;
     [Dependency] private readonly MindustrySpriteCacheSystem _cache = default!;
 
-    private readonly Dictionary<EntityUid, (string Key, string File, float Rotation, int Layer)> _applied = new();
+    private readonly Dictionary<EntityUid, (string Id, List<int> Layers)> _applied = new();
     private readonly HashSet<EntityUid> _pending = new();
     private float _retry;
 
@@ -66,38 +67,57 @@ public sealed class MindustryRiftProxyVisualsSystem : EntitySystem
             return;
         }
 
-        if (_applied.TryGetValue(uid, out var done) && done.Key == comp.Key && done.File == comp.File && done.Rotation.Equals(comp.Rotation))
+        var keys = comp.LayerKeys.Count > 0 ? comp.LayerKeys : new List<string> { comp.Key };
+        var files = comp.LayerFiles.Count == keys.Count ? comp.LayerFiles : new List<string> { comp.File };
+        var id = $"{string.Join('|', keys)}/{string.Join('|', files)}/{comp.Rotation}";
+        if (_applied.TryGetValue(uid, out var done) && done.Id == id)
             return;
 
-        if (!_cache.TryGetTexture(comp.Key, comp.File, out var texture))
+        // Wait for every layer, so a block never shows half drawn.
+        var textures = new List<Texture>();
+        for (var i = 0; i < keys.Count; i++)
         {
-            _pending.Add(uid);
-            return;
+            if (!_cache.TryGetTexture(keys[i], files[i], out var texture))
+            {
+                _pending.Add(uid);
+                return;
+            }
+
+            textures.Add(texture);
         }
 
-        var layer = done.Key != null && _applied.ContainsKey(uid) ? done.Layer : -1;
-        if (layer < 0)
+        var layers = done.Layers;
+        if (layers == null)
         {
             for (var i = 0; i < sprite.AllLayers.Count(); i++)
                 _sprite.LayerSetVisible((uid, sprite), i, false);
-            layer = _sprite.AddTextureLayer((uid, sprite), texture);
-        }
-        else
-        {
-            _sprite.LayerSetTexture((uid, sprite), layer, texture);
+            layers = new List<int>();
         }
 
-        _sprite.LayerSetVisible((uid, sprite), layer, true);
-
-        // Mindustry turns blocks counter-clockwise from east; the layer turns on top of the entity's own rotation.
+        // Mindustry turns blocks counter-clockwise from east; the layers turn on top of the entity's own rotation.
         var rotation = Angle.FromDegrees(comp.Rotation) - Transform(uid).LocalRotation;
-        _sprite.LayerSetRotation((uid, sprite), layer, rotation);
-
         // Even-sized Mindustry blocks are centred on a tile corner.
         var shift = comp.Size % 2 == 0 ? 0.5f : 0f;
-        _sprite.LayerSetOffset((uid, sprite), layer, new Vector2(shift, shift));
 
-        _applied[uid] = (comp.Key, comp.File, comp.Rotation, layer);
+        for (var i = 0; i < Math.Max(textures.Count, layers.Count); i++)
+        {
+            if (i >= textures.Count)
+            {
+                _sprite.LayerSetVisible((uid, sprite), layers[i], false);
+                continue;
+            }
+
+            if (i >= layers.Count)
+                layers.Add(_sprite.AddTextureLayer((uid, sprite), textures[i]));
+            else
+                _sprite.LayerSetTexture((uid, sprite), layers[i], textures[i]);
+
+            _sprite.LayerSetVisible((uid, sprite), layers[i], true);
+            _sprite.LayerSetRotation((uid, sprite), layers[i], rotation);
+            _sprite.LayerSetOffset((uid, sprite), layers[i], new Vector2(shift, shift));
+        }
+
+        _applied[uid] = (id, layers);
         _pending.Remove(uid);
     }
 }

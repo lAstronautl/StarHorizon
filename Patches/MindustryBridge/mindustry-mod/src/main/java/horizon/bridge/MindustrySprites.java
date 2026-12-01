@@ -1,8 +1,13 @@
 package horizon.bridge;
 
+import arc.Core;
 import arc.files.Fi;
+import arc.graphics.g2d.TextureAtlas;
+import arc.graphics.g2d.TextureAtlas.AtlasRegion;
 import arc.graphics.g2d.TextureAtlas.TextureAtlasData;
+import arc.graphics.g2d.TextureRegion;
 import arc.util.Log;
+import mindustry.world.Block;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -86,6 +91,55 @@ public class MindustrySprites{
             Log.err("[horizon-bridge] @", e.getMessage());
         }
         return null;
+    }
+
+    private TextureAtlas namesAtlas;
+    private final Map<Block, List<String>> icons = new HashMap<>();
+
+    /**
+     * The regions Mindustry draws a block's icon from, bottom first (base, rotating parts, top, team colour...), as
+     * Block.icons() gives them on a client. The dedicated server never loads sprites, so the block is loaded once
+     * against an atlas of region names only (no pixels), and the names are read back. Empty if that fails.
+     * Must run on the game thread.
+     */
+    public synchronized List<String> iconLayers(Block block){
+        List<String> cached = icons.get(block);
+        if(cached != null) return cached;
+
+        List<String> result = new ArrayList<>();
+        TextureAtlas previous = Core.atlas;
+        try{
+            if(available()){
+                load();
+                if(namesAtlas == null){
+                    namesAtlas = new TextureAtlas();
+                    for(TextureAtlasData.Region r : regions){
+                        AtlasRegion a = new AtlasRegion();
+                        a.name = r.name;
+                        a.width = r.width;
+                        a.height = r.height;
+                        namesAtlas.getRegionMap().put(r.name, a);
+                        namesAtlas.getRegions().add(a);
+                    }
+                    namesAtlas.setErrorRegion("error");
+                }
+                Core.atlas = namesAtlas;
+                block.loadIcon();
+                block.load();
+                block.resetGeneratedIcons();
+                for(TextureRegion r : block.getGeneratedIcons()){
+                    if(r instanceof AtlasRegion a && a.name != null && !a.name.equals("error") && !result.contains(a.name)) result.add(a.name);
+                }
+            }
+        }catch(Throwable e){
+            Log.debug("[horizon-bridge] No icon layers for @: @", block.name, e.toString());
+            result.clear();
+        }finally{
+            block.resetGeneratedIcons();
+            Core.atlas = previous;
+        }
+        icons.put(block, result);
+        return result;
     }
 
     /** All regions of a set as PNG files ("&lt;region&gt;.png"), or null if the set is empty or unknown. */

@@ -114,6 +114,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
     private float _sceneAccumulator;
 
     private Ss14SpriteExporter _exporter = default!;
+    [Dependency] private readonly RiftVisualsSystem _visuals = default!;
 
     /// <summary>
     /// Our sprite keys Mindustry already has on this connection (or that have nothing to draw).
@@ -712,11 +713,11 @@ public sealed class MindustryBridgeSystem : EntitySystem
     /// What an SS14 entity on a rift tile is for the other side: kind, sprite layers and rotation, or null if it
     /// doesn't cross (bridge proxies, the rift itself, things under the floor, things with no sprite).
     /// </summary>
-    private (string Kind, List<(string Rsi, string State)> Layers, float Rotation)? Describe(EntityUid uid)
+    private (string Kind, List<RiftLayer> Layers, float Rotation)? Describe(EntityUid uid)
     {
         if (HasComp<MindustryRiftProxyComponent>(uid) || HasComp<MindustryRiftComponent>(uid) || HasComp<SubFloorHideComponent>(uid)
             || MetaData(uid).EntityPrototype is not { } proto || _exporter.IsMarker(proto.ID)
-            || _exporter.PrototypeLayers(proto.ID) is not { } layers)
+            || _visuals.Layers(uid) is not { } layers)
             return null;
 
         var kind = HasComp<ConveyorComponent>(uid) ? "conveyor" : _tag.HasTag(uid, WallTag) ? "wall" : "block";
@@ -781,14 +782,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
                         if (Describe(ent.Value) is not { } d)
                             continue;
 
-                        var layers = new JsonArray();
-                        foreach (var (rsi, state) in d.Layers)
-                        {
-                            var key = "ss14:rsi:" + rsi;
-                            if (EnsureSpriteSent(key))
-                                layers.Add(new JsonArray(key, state));
-                        }
-
+                        var layers = LayersJson(d.Layers);
                         if (layers.Count > 0)
                             builds.Add(new JsonArray(x, y, d.Kind, MathF.Round(d.Rotation), 1, layers));
                     }
@@ -800,6 +794,23 @@ public sealed class MindustryBridgeSystem : EntitySystem
         {
             ["type"] = "scene", ["w"] = halfWidth, ["h"] = halfHeight, ["floors"] = floors, ["builds"] = builds,
         });
+    }
+
+    /// <summary>
+    /// Layers for the scene: <c>[key, state, dir, color]</c>; dir is a fixed RSI direction or -1 to follow the
+    /// rotation, color a <c>#rrggbbaa</c> tint or null. Layers whose sprite set can't be sent are left out.
+    /// </summary>
+    private JsonArray LayersJson(List<RiftLayer> list)
+    {
+        var layers = new JsonArray();
+        foreach (var layer in list)
+        {
+            var key = "ss14:rsi:" + layer.Rsi;
+            if (EnsureSpriteSent(key))
+                layers.Add(new JsonArray(key, layer.State, layer.Dir, layer.Color));
+        }
+
+        return layers;
     }
 
     /// <summary>
@@ -819,7 +830,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
             var rangeY = rift.Comp1.HalfHeight + 0.5f;
 
             var query = EntityQueryEnumerator<HumanoidAppearanceComponent, TransformComponent>();
-            while (query.MoveNext(out var uid, out _, out var xform))
+            while (query.MoveNext(out var uid, out var humanoid, out var xform))
             {
                 if (xform.GridUid != grid || xform.ParentUid != grid || !_mobState.IsAlive(uid))
                     continue;
@@ -836,7 +847,8 @@ public sealed class MindustryBridgeSystem : EntitySystem
                     ["y"] = MathF.Round(offset.Y, 2),
                     ["key"] = HumanRsiKey,
                     ["file"] = HumanState,
-                    ["rot"] = 0,
+                    ["rot"] = MathF.Round((float) xform.LocalRotation.Reduced().Degrees),
+                    ["layers"] = LayersJson(_visuals.PersonLayers(uid, humanoid)),
                 });
             }
         }
@@ -878,18 +890,32 @@ public sealed class MindustryBridgeSystem : EntitySystem
         RaiseNetworkEvent(scene);
 
         // Structures: one proxy per covered tile; the block's own tile carries the sprite.
-        var wanted = new Dictionary<Vector2i, (string Kind, string Key, string File, float Rotation, int Size, bool Main)>();
+        var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size, bool Main)>();
         if (message["builds"] is JsonArray builds)
         {
             foreach (var node in builds)
             {
                 if (node is not JsonArray b || b.Count < 6 || (int?) b[0] is not { } x || (int?) b[1] is not { } y
                     || (string?) b[2] is not { } kind || (float?) b[3] is not { } rotation || (int?) b[4] is not { } size
-                    || size is < 1 or > 6 || b[5] is not JsonArray layers || layers.Count == 0
-                    || layers[0] is not JsonArray first || (string?) first[0] is not { } key || (string?) first[1] is not { } file)
+                    || size is < 1 or > 6 || b[5] is not JsonArray layers)
                     continue;
 
-                RequestMindustrySprite(key);
+                var keys = new List<string>();
+                var files = new List<string>();
+                foreach (var l in layers)
+                {
+                    if (l is JsonArray layer && layer.Count >= 2 && (string?) layer[0] is { } key && (string?) layer[1] is { } file
+                        && keys.Count < MaxProxyLayers)
+                    {
+                        keys.Add(key);
+                        files.Add(file);
+                        RequestMindustrySprite(key);
+                    }
+                }
+
+                if (keys.Count == 0)
+                    continue;
+
                 var offset = -(size - 1) / 2;
                 for (var dx = 0; dx < size; dx++)
                 {
@@ -899,7 +925,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
                         if (Math.Abs(t.X) > halfWidth || Math.Abs(t.Y) > halfHeight)
                             continue;
                         var main = t.X == x && t.Y == y;
-                        wanted[t] = (main ? kind : "part", key, file, rotation, size, main);
+                        wanted[t] = (main ? kind : "part", keys, files, rotation, size, main);
                     }
                 }
             }
@@ -909,7 +935,8 @@ public sealed class MindustryBridgeSystem : EntitySystem
         {
             if (!TerminatingOrDeleted(proxy) && wanted.TryGetValue(offset, out var want)
                 && TryComp<MindustryRiftProxyComponent>(proxy, out var comp)
-                && comp.Kind == want.Kind && comp.Key == want.Key && comp.File == want.File && MathHelper.CloseTo(comp.Rotation, want.Rotation))
+                && comp.Kind == want.Kind && comp.LayerKeys.SequenceEqual(want.Keys) && comp.LayerFiles.SequenceEqual(want.Files)
+                && MathHelper.CloseTo(comp.Rotation, want.Rotation))
                 continue;
 
             if (!TerminatingOrDeleted(proxy))
@@ -934,14 +961,21 @@ public sealed class MindustryBridgeSystem : EntitySystem
 
             var comp = EnsureComp<MindustryRiftProxyComponent>(proxy);
             comp.Kind = want.Kind;
-            comp.Key = want.Key;
-            comp.File = want.File;
+            comp.Key = want.Keys[0];
+            comp.File = want.Files[0];
+            comp.LayerKeys = want.Keys;
+            comp.LayerFiles = want.Files;
             comp.Rotation = want.Rotation;
             comp.Size = want.Size;
             Dirty(proxy, comp);
             _proxies[offset] = proxy;
         }
     }
+
+    /// <summary>
+    /// Most layers one Mindustry block brings.
+    /// </summary>
+    public const int MaxProxyLayers = 8;
 
     private void ClearProxies()
     {

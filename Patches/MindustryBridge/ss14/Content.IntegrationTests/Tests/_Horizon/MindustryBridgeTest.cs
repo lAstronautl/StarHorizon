@@ -12,11 +12,16 @@ using Content.Server._Horizon.MindustryBridge;
 using Content.Shared._Horizon.CCVar;
 using Content.Shared._Horizon.MindustryBridge;
 using Content.Shared.Stacks;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Doors.Systems;
+using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
 using Content.Client._Horizon.MindustryBridge;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Robust.Shared.Maths;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.GameObjects;
 using static Content.IntegrationTests.Tests._Horizon.FactoryTest;
 
@@ -508,6 +513,141 @@ public sealed class MindustryBridgeTest
         }));
         Assert.That((string?) person!["key"], Is.EqualTo(MindustryBridgeSystem.HumanRsiKey));
         Assert.That((float) person["y"]!, Is.EqualTo(-1f).Within(0.05f));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Mindustry gets what an SS14 client would see: walls joined to their neighbours (IconSmooth corner layers with
+    /// their fixed directions), doors in their current state with only the layers the client shows, and people
+    /// put together from body parts in their skin colour with their clothes on top.
+    /// </summary>
+    [Test]
+    public async Task RiftSendsWhatSs14ClientsSee()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        EntityUid door = default, human = default;
+        await server.WaitPost(() =>
+        {
+            // More floor to the west, so everything below can be anchored. Each new tile touches one already laid.
+            var maps = entMan.System<SharedMapSystem>();
+            var gridComp = entMan.GetComponent<MapGridComponent>(grid);
+            var floor = maps.GetTileRef(grid, gridComp, new Vector2i(0, 0)).Tile;
+            for (var x = 0; x >= -5; x--)
+                for (var y = -3; y <= 3; y++)
+                    maps.SetTile(grid, gridComp, new Vector2i(x, y), floor);
+
+            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            entMan.SpawnEntity("WallSolid", At(grid, -3, 0));
+            entMan.SpawnEntity("WallSolid", At(grid, -2, 0));
+            door = entMan.SpawnEntity("Airlock", At(grid, -4, 2));
+            human = entMan.SpawnEntity("MobHuman", At(grid, 0, -2));
+            entMan.System<SharedGodmodeSystem>().EnableGodmode(human); // the new floor has no air
+            var suit = entMan.SpawnEntity("ClothingUniformJumpsuitColorGrey", At(grid, 0, -2));
+            Assert.That(entMan.System<InventorySystem>().TryEquip(human, suit, "jumpsuit", silent: true, force: true));
+            entMan.System<SharedDoorSystem>().StartOpening(door);
+        });
+
+        JsonObject? person = null;
+        string? lastPlayers = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            var players = fake.Take("players");
+            if (players != null)
+                lastPlayers = players.ToJsonString();
+            if (players?["list"] is JsonArray list && list.Count > 0
+                && list[0]!["layers"] is JsonArray { Count: > 0 })
+                person = (JsonObject) list[0]!;
+            return person != null;
+        }), $"the person should cross with their layers; last sent: {lastPlayers}");
+
+        JsonArray? Find(JsonObject scene, int x, int y) =>
+            ((JsonArray) scene["builds"]!).OfType<JsonArray>().SingleOrDefault(b => (int) b[0]! == x && (int) b[1]! == y);
+
+        JsonObject? scene = null;
+        string? lastDoor = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("scene") is not { } got)
+                return false;
+            lastDoor = Find(got, -4, 2)?.ToJsonString();
+            if (Find(got, -4, 2) is { } d && (string) ((JsonArray) ((JsonArray) d[5]!)[0]!)[1]! == "open")
+                scene = got;
+            return scene != null;
+        }, 20f), $"the door should cross the rift open once it has opened; last sent: {lastDoor}");
+
+        // The west wall has a wall to its east: its NE and SE corners join (IconSmoothSystem's CornerFill values).
+        var wall = (JsonArray) Find(scene!, -3, 0)![5]!;
+        var corners = wall.OfType<JsonArray>().Select(l => ((string) l[1]!, (int) l[2]!)).ToList();
+        Assert.That(corners, Is.EquivalentTo(new[] { ("solid1", 0), ("solid4", 2), ("solid0", 1), ("solid0", 3) }),
+            "four corner layers: SE (south), NE (east), NW (north), SW (west)");
+        Assert.That((string) ((JsonArray) wall[0]!)[0]!, Is.EqualTo("ss14:rsi:_NF/Structures/Walls/solid.rsi"));
+
+        // An unpowered, unwelded airlock with its panel shut shows only its base layer.
+        var doorLayers = ((JsonArray) Find(scene!, -4, 2)![5]!).OfType<JsonArray>().ToList();
+        Assert.That(doorLayers.Select(l => (string) l[1]!), Is.EqualTo(new[] { "open" }));
+
+        var layers = ((JsonArray) person!["layers"]!).OfType<JsonArray>().ToList();
+        var skin = "";
+        await server.WaitPost(() => skin = entMan.GetComponent<HumanoidAppearanceComponent>(human).SkinColor.ToHex());
+        var chest = layers.FindIndex(l => ((string) l[0]!).EndsWith("Mobs/Species/Human/parts.rsi") && ((string) l[1]!).StartsWith("torso"));
+        var suitLayer = layers.FindIndex(l => (string) l[1]! == "equipped-INNERCLOTHING");
+        Assert.That(chest, Is.GreaterThanOrEqualTo(0), "the body is drawn from the species' parts");
+        Assert.That((string?) layers[chest][3], Is.EqualTo(skin), "body parts carry the skin colour");
+        Assert.That(suitLayer, Is.GreaterThan(chest), "clothes go on top of the body");
+        Assert.That((string?) layers[suitLayer][3], Is.EqualTo("#B3B3B3FF"), "the jumpsuit keeps its YAML colour");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A Mindustry block made of several regions (base, rotating part, top, team colour) keeps all of them.
+    /// </summary>
+    [Test]
+    public async Task MindustryBlockKeepsAllItsLayers()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        await server.WaitPost(() => entMan.SpawnEntity("MindustryRift", At(grid, 0, 0)));
+
+        fake.Send(new JsonObject
+        {
+            ["type"] = "scene", ["w"] = 10, ["h"] = 8, ["floors"] = new JsonArray(),
+            ["builds"] = new JsonArray(new JsonArray(3, 1, "block", 0, 2, new JsonArray(
+                new JsonArray("md:block:mechanical-drill", "mechanical-drill.png"),
+                new JsonArray("md:block:mechanical-drill", "mechanical-drill-rotator.png"),
+                new JsonArray("md:block:mechanical-drill", "mechanical-drill-top.png"),
+                new JsonArray("md:region:block-2", "block-2.png")))),
+        });
+
+        Assert.That(await RunUntil(pair, () => bridge.Proxies.ContainsKey(new Vector2i(3, 1))));
+        await server.WaitAssertion(() =>
+        {
+            var comp = entMan.GetComponent<MindustryRiftProxyComponent>(bridge.Proxies[new Vector2i(3, 1)]);
+            Assert.That(comp.LayerFiles, Is.EqualTo(new[] { "mechanical-drill.png", "mechanical-drill-rotator.png", "mechanical-drill-top.png", "block-2.png" }));
+            Assert.That(comp.LayerKeys.Last(), Is.EqualTo("md:region:block-2"));
+            Assert.That(comp.File, Is.EqualTo("mechanical-drill.png"));
+        });
 
         await Disable(pair);
         await pair.CleanReturnAsync();

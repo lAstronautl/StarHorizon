@@ -95,6 +95,16 @@ public sealed partial class MindustryRiftProxyComponent : Component
     public string File = "";
 
     /// <summary>
+    /// Every layer Mindustry draws the block with, bottom first (base, rotating parts, top, team colour), as
+    /// sprite set keys and file names; the first is <see cref="Key"/>/<see cref="File"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public List<string> LayerKeys = new();
+
+    [DataField, AutoNetworkedField]
+    public List<string> LayerFiles = new();
+
+    /// <summary>
     /// Mindustry rotation in degrees counter-clockwise (0 = as the sprite is drawn).
     /// </summary>
     [DataField, AutoNetworkedField]

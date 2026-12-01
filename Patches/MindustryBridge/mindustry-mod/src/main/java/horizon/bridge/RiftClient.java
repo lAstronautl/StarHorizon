@@ -46,33 +46,66 @@ public final class RiftClient{
     public static void init(){
         Vars.netClient.addPacketHandler("hb-avail", RiftClient::onAvailable);
         Vars.netClient.addPacketHandler("hb-file", RiftClient::onFile);
-        Vars.netClient.addPacketHandler("hb-scene", c -> {
-            String[] p = c.split("\n", 3);
-            if(p.length != 3) return;
-            try{
-                sceneX = Integer.parseInt(p[0]);
-                sceneY = Integer.parseInt(p[1]);
-                scene = Jval.read(p[2]);
-            }catch(Exception e){
-                scene = null;
-            }
-        });
-        Vars.netClient.addPacketHandler("hb-people", c -> {
-            String[] p = c.split("\n", 3);
-            if(p.length != 3) return;
-            try{
-                peopleX = Integer.parseInt(p[0]);
-                peopleY = Integer.parseInt(p[1]);
-                people = Jval.read(p[2]);
-            }catch(Exception e){
-                people = null;
-            }
-        });
+        Vars.netClient.addPacketHandler("hb-chunk", RiftClient::onChunk);
+        Vars.netClient.addPacketHandler("hb-scene", RiftClient::onScene);
+        Vars.netClient.addPacketHandler("hb-people", RiftClient::onPeople);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
             people = null;
+            chunks.clear();
         });
         Events.run(Trigger.draw, RiftClient::draw);
+    }
+
+    // Big packets arrive in parts (see BridgeServer.relay): seq -> parts.
+    private static final Map<String, String[]> chunks = new HashMap<>();
+
+    private static void onChunk(String c){
+        String[] p = c.split("\n", 5);
+        if(p.length != 5) return;
+        int index, count;
+        try{
+            index = Integer.parseInt(p[2]);
+            count = Integer.parseInt(p[3]);
+        }catch(NumberFormatException e){
+            return;
+        }
+        if(count <= 0 || count > 256 || index < 0 || index >= count) return;
+        String id = p[0] + "\n" + p[1];
+        String[] parts = chunks.computeIfAbsent(id, k -> new String[count]);
+        if(parts.length != count) return;
+        parts[index] = p[4];
+        for(String part : parts) if(part == null) return;
+        chunks.remove(id);
+        // Older, unfinished packets of the same kind are stale now.
+        chunks.keySet().removeIf(k -> k.endsWith("\n" + p[1]));
+        String whole = String.join("", parts);
+        if(p[1].equals("hb-scene")) onScene(whole);
+        else if(p[1].equals("hb-people")) onPeople(whole);
+    }
+
+    private static void onScene(String c){
+        String[] p = c.split("\n", 3);
+        if(p.length != 3) return;
+        try{
+            sceneX = Integer.parseInt(p[0]);
+            sceneY = Integer.parseInt(p[1]);
+            scene = Jval.read(p[2]);
+        }catch(Exception e){
+            scene = null;
+        }
+    }
+
+    private static void onPeople(String c){
+        String[] p = c.split("\n", 3);
+        if(p.length != 3) return;
+        try{
+            peopleX = Integer.parseInt(p[0]);
+            peopleY = Integer.parseInt(p[1]);
+            people = Jval.read(p[2]);
+        }catch(Exception e){
+            people = null;
+        }
     }
 
     // ---- drawing ----
@@ -95,6 +128,11 @@ public final class RiftClient{
      * Returns the region and whether it already faces the right way.
      */
     private static TextureRegion frame(String key, String state, float rotation, boolean[] directional){
+        return frame(key, state, rotation, -1, directional);
+    }
+
+    /** As above, but a fixed RSI direction (0 S, 1 N, 2 E, 3 W) wins over the rotation when it is 0..3. */
+    private static TextureRegion frame(String key, String state, float rotation, int fixedDir, boolean[] directional){
         TextureRegion sheet = region(key, state + ".png");
         Jval meta = meta(key);
         directional[0] = false;
@@ -114,8 +152,12 @@ public final class RiftClient{
         int dir = 0;
         if(directions >= 4){
             directional[0] = true;
-            int q = ((Math.round(rotation / 90f) % 4) + 4) % 4; // 0 S, 1 E, 2 N, 3 W
-            dir = new int[]{0, 2, 1, 3}[q];
+            if(fixedDir >= 0 && fixedDir < 4){
+                dir = fixedDir;
+            }else{
+                int q = ((Math.round(rotation / 90f) % 4) + 4) % 4; // 0 S, 1 E, 2 N, 3 W
+                dir = new int[]{0, 2, 1, 3}[q];
+            }
         }
 
         int frameCount = 1, frameIndex = 0;
@@ -145,6 +187,38 @@ public final class RiftClient{
             frames.put(id, r);
         }
         return r;
+    }
+
+    private static final Map<String, Color> colors = new HashMap<>();
+
+    private static Color tint(String hex){
+        if(hex == null || hex.isEmpty()) return Color.white;
+        return colors.computeIfAbsent(hex, h -> {
+            try{
+                return Color.valueOf(h);
+            }catch(Exception e){
+                return Color.white;
+            }
+        });
+    }
+
+    /** Draws scene layers: [key, state] or [key, state, dir, color]. Returns how many were drawn. */
+    private static int drawLayers(Jval layers, float x, float y, float rot, boolean[] directional){
+        if(layers == null || !layers.isArray()) return 0;
+        int drawn = 0;
+        for(Jval l : layers.asArray()){
+            var a = l.asArray();
+            if(a.size < 2) continue;
+            int dir = a.size > 2 && a.get(2).isNumber() ? a.get(2).asInt() : -1;
+            String color = a.size > 3 && a.get(3).isString() ? a.get(3).asString() : null;
+            TextureRegion r = frame(a.get(0).asString(), a.get(1).asString(), rot, dir, directional);
+            if(r == null) continue;
+            Draw.color(tint(color));
+            Draw.rect(r, x, y, r.width / 4f, r.height / 4f, directional[0] ? 0f : rot);
+            drawn++;
+        }
+        Draw.color();
+        return drawn;
     }
 
     private static void draw(){
@@ -178,11 +252,7 @@ public final class RiftClient{
             for(Jval b : builds.asArray()){
                 float x = (sceneX + b.asArray().get(0).asInt()) * ts, y = (sceneY + b.asArray().get(1).asInt()) * ts;
                 float rot = b.asArray().get(3).asFloat();
-                for(Jval l : b.asArray().get(5).asArray()){
-                    TextureRegion r = frame(l.asArray().get(0).asString(), l.asArray().get(1).asString(), rot, directional);
-                    if(r == null) continue;
-                    Draw.rect(r, x, y, r.width / 4f, r.height / 4f, directional[0] ? 0f : rot);
-                }
+                drawLayers(b.asArray().get(5), x, y, rot, directional);
             }
         }
 
@@ -190,10 +260,13 @@ public final class RiftClient{
         if(people != null && people.isArray()){
             Draw.z(Layer.groundUnit + 1f);
             for(Jval p : people.asArray()){
+                float px = (peopleX + p.getFloat("x", 0f)) * ts, py = (peopleY + p.getFloat("y", 0f)) * ts;
+                // The person as SS14 draws them: body parts, markings and clothing; else a plain body while those load.
+                if(drawLayers(p.get("layers"), px, py, p.getFloat("rot", 0f), directional) > 0) continue;
                 TextureRegion r = frame(p.getString("key", ""), p.getString("file", ""), 0f, directional);
                 if(r == null) continue;
                 Draw.color(skin);
-                Draw.rect(r, (peopleX + p.getFloat("x", 0f)) * ts, (peopleY + p.getFloat("y", 0f)) * ts, r.width / 4f, r.height / 4f);
+                Draw.rect(r, px, py, r.width / 4f, r.height / 4f);
                 Draw.color();
             }
         }
