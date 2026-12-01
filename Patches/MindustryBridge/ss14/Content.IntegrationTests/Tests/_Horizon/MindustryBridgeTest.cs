@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using Content.Server._Horizon.MindustryBridge;
 using Content.Shared._Horizon.CCVar;
+using Content.Shared._Horizon.MindustryBridge;
 using Content.Shared.Stacks;
 using Robust.Shared.Maths;
 using Robust.Shared.Map;
@@ -340,168 +341,9 @@ public sealed class MindustryBridgeTest
         return found;
     }
 
-    [Test]
-    public async Task RiftSendsSs14StructuresAndPeople()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var server = pair.Server;
-        var entMan = server.EntMan;
-        var bridge = server.System<MindustryBridgeSystem>();
-        var (grid, _) = await MakeFloor(pair);
-
-        using var fake = new FakeMindustry();
-        _ = fake.AcceptAsync(Token);
-        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
-        Assert.That(await RunUntil(pair, () => bridge.Connected));
-
-        await server.WaitPost(() =>
-        {
-            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
-            var belt = entMan.SpawnEntity("ConveyorBelt", At(grid, 1, 0));
-            entMan.System<SharedTransformSystem>().SetLocalRotation(belt, Angle.FromDegrees(90)); // east
-            entMan.SpawnEntity("WallSolid", At(grid, -1, 1));
-            entMan.SpawnEntity("MobHuman", At(grid, 0, -1));
-        });
-
-        JsonObject? rift = null;
-        Assert.That(await RunUntil(pair, () =>
-        {
-            var got = fake.Take("rift");
-            if (got != null && got["tiles"] is JsonArray t && t.Count >= 2)
-                rift = got;
-            return rift != null;
-        }), "Mindustry should get the structures built in the rift");
-
-        var tiles = ((JsonArray) rift!["tiles"]!).OfType<JsonObject>().ToList();
-        Assert.That(tiles, Has.Count.EqualTo(2), "only the conveyor and the wall, not the rift itself");
-        var conveyor = tiles.Single(t => (string?) t["kind"] == "conveyor");
-        Assert.That(((int) conveyor["x"]!, (int) conveyor["y"]!, (int) conveyor["rot"]!), Is.EqualTo((1, 0, 0)));
-        var wall = tiles.Single(t => (string?) t["kind"] == "wall");
-        Assert.That(((int) wall["x"]!, (int) wall["y"]!), Is.EqualTo((-1, 1)));
-
-        JsonObject? person = null;
-        Assert.That(await RunUntil(pair, () =>
-        {
-            if (fake.Take("players")?["list"] is JsonArray list && list.Count > 0)
-                person = (JsonObject) list[0]!;
-            return person != null;
-        }), "Mindustry should get the person standing in the rift");
-        Assert.That((float) person!["x"]!, Is.EqualTo(0f).Within(0.05f));
-        Assert.That((float) person["y"]!, Is.EqualTo(-1f).Within(0.05f));
-
-        await Disable(pair);
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
-    public async Task RiftPlacesProxiesForMindustryStructures()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var server = pair.Server;
-        var entMan = server.EntMan;
-        var bridge = server.System<MindustryBridgeSystem>();
-        var (grid, _) = await MakeFloor(pair);
-
-        using var fake = new FakeMindustry();
-        _ = fake.AcceptAsync(Token);
-        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
-        Assert.That(await RunUntil(pair, () => bridge.Connected));
-
-        await server.WaitPost(() =>
-        {
-            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
-            // SS14's own conveyor holds (2, 0); Mindustry's wall there stays in Mindustry.
-            entMan.SpawnEntity("ConveyorBelt", At(grid, 2, 0));
-        });
-
-        JsonObject Snapshot(params (int X, int Y, string Kind, int Rot)[] tiles) => new()
-        {
-            ["type"] = "rift", ["radius"] = 6,
-            ["tiles"] = new JsonArray(tiles.Select(t => (JsonNode) new JsonObject
-                { ["x"] = t.X, ["y"] = t.Y, ["kind"] = t.Kind, ["rot"] = t.Rot }).ToArray()),
-        };
-
-        var full = Snapshot((1, 0, "conveyor", 1), (-1, -1, "wall", 0), (1, 1, "block", 0), (2, 0, "wall", 0));
-        fake.Send(full);
-
-        Assert.That(await RunUntil(pair, () =>
-            OnTile(entMan, "MindustryRiftConveyor", 1, 0).Count == 1
-            && OnTile(entMan, "MindustryRiftWall", -1, -1).Count == 1
-            && OnTile(entMan, "MindustryRiftBlock", 1, 1).Count == 1), "Proxies should appear on the matching tiles");
-
-        EntityUid wallProxy = default;
-        await server.WaitAssertion(() =>
-        {
-            var belt = OnTile(entMan, "MindustryRiftConveyor", 1, 0).Single();
-            Assert.That(MindustryBridgeSystem.ToMindustryRotation(entMan.GetComponent<TransformComponent>(belt).LocalRotation), Is.EqualTo(1),
-                "A Mindustry conveyor facing north stays facing north");
-            Assert.That(OnTile(entMan, "MindustryRiftWall", 2, 0), Is.Empty, "SS14's own structure keeps its tile");
-            wallProxy = OnTile(entMan, "MindustryRiftWall", -1, -1).Single();
-        });
-
-        // Someone takes the proxy wall down: it comes back while Mindustry's wall stands.
-        await server.WaitPost(() => entMan.DeleteEntity(wallProxy));
-        fake.Send(full);
-        Assert.That(await RunUntil(pair, () => OnTile(entMan, "MindustryRiftWall", -1, -1).Count == 1),
-            "A removed proxy is put back by the next snapshot");
-
-        // Mindustry removes the block: its proxy goes too.
-        fake.Send(Snapshot((1, 0, "conveyor", 1), (-1, -1, "wall", 0)));
-        Assert.That(await RunUntil(pair, () => OnTile(entMan, "MindustryRiftBlock", 1, 1).Count == 0));
-
-        // Proxies never echo back to Mindustry as SS14 structures.
-        JsonObject? ours = null;
-        await RunUntil(pair, () => (ours = fake.Take("rift")) != null);
-        var echoed = ((JsonArray) ours!["tiles"]!).OfType<JsonObject>().ToList();
-        Assert.That(echoed.Select(t => ((int) t["x"]!, (int) t["y"]!)), Is.EquivalentTo(new[] { (2, 0) }),
-            "SS14 reports only its own conveyor");
-
-        await Disable(pair);
-        await server.WaitAssertion(() =>
-            Assert.That(OnTile(entMan, "MindustryRiftConveyor", 1, 0), Is.Empty, "Proxies go away with the bridge"));
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
-    public async Task MindustryPlayersAppearAsHolograms()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var server = pair.Server;
-        var entMan = server.EntMan;
-        var bridge = server.System<MindustryBridgeSystem>();
-        var (grid, _) = await MakeFloor(pair);
-
-        using var fake = new FakeMindustry();
-        _ = fake.AcceptAsync(Token);
-        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
-        Assert.That(await RunUntil(pair, () => bridge.Connected));
-        await server.WaitPost(() => entMan.SpawnEntity("MindustryRift", At(grid, 0, 0)));
-
-        var players = new JsonObject
-        {
-            ["type"] = "players",
-            ["list"] = new JsonArray(new JsonObject { ["id"] = "7", ["name"] = "alpha-pilot", ["x"] = 1.0, ["y"] = -1.0 }),
-        };
-        fake.Send(players);
-        Assert.That(await RunUntil(pair, () => OnTile(entMan, MindustryBridgeSystem.MirrorPrototype, 1, -1).Count == 1),
-            "The Mindustry drone should appear one tile east and one south of the rift");
-        await server.WaitAssertion(() =>
-        {
-            var mirror = OnTile(entMan, MindustryBridgeSystem.MirrorPrototype, 1, -1).Single();
-            Assert.That(entMan.GetComponent<MetaDataComponent>(mirror).EntityName, Does.Contain("alpha-pilot"));
-        });
-
-        fake.Send(new JsonObject { ["type"] = "players", ["list"] = new JsonArray() });
-        Assert.That(await RunUntil(pair, () => OnTile(entMan, MindustryBridgeSystem.MirrorPrototype, 1, -1).Count == 0),
-            "The hologram goes when the player leaves the rift");
-
-        await Disable(pair);
-        await pair.CleanReturnAsync();
-    }
-
     /// <summary>
     /// End to end with a real Mindustry dedicated server running the horizon-bridge mod and a map.
-    /// HORIZON_MINDUSTRY_E2E = "host:port;token;FIFO piped into the Mindustry server console;Mindustry server log file".
+    /// HORIZON_MINDUSTRY_E2E = "host:port;token;FIFO piped into the Mindustry server console".
     /// </summary>
     [Test]
     public async Task RealMindustryRoundTrip()
@@ -548,33 +390,6 @@ public sealed class MindustryBridgeTest
         Assert.That(await RunUntil(pair, () => CountOnTile(entMan, grid, 1, 0, "MindustryCopper") > 0, 30f),
             "Copper fed into the Mindustry uplink by a conveyor should drop out of the receiver");
 
-        // The rift: SS14 rift at (0, -2), Mindustry rift 6 tiles west of the core.
-        await server.WaitPost(() =>
-        {
-            entMan.SpawnEntity("MindustryRift", At(grid, 0, -2));
-            entMan.SpawnEntity("WallSolid", At(grid, 0, -3));       // rift offset (0, -1)
-            entMan.SpawnEntity("MobHuman", At(grid, 0, -1));        // rift offset (0, 1)
-        });
-        await File.AppendAllTextAsync(parts[2],
-            """js var c = Vars.state.rules.defaultTeam.core(); var rx = c.tile.x - 6, ry = c.tile.y; Vars.world.tile(rx, ry).setNet(Vars.content.block("horizon-bridge-ss14-rift"), Team.sharded, 0); Vars.world.tile(rx - 2, ry).setNet(Blocks.conveyor, Team.sharded, 1); "rift placed" """ + "\n");
-
-        // Mindustry's conveyor (offset (-2, 0), facing north) shows in SS14.
-        Assert.That(await RunUntil(pair, () => OnTile(entMan, "MindustryRiftConveyor", -2, -2).Count == 1, 20f),
-            "A conveyor built in the Mindustry rift should appear in SS14");
-        await server.WaitAssertion(() => Assert.That(MindustryBridgeSystem.ToMindustryRotation(
-            entMan.GetComponent<TransformComponent>(OnTile(entMan, "MindustryRiftConveyor", -2, -2).Single()).LocalRotation), Is.EqualTo(1)));
-
-        // SS14's wall and person show in Mindustry: ask the server and read its log.
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-        var seen = false;
-        while (!seen && DateTime.UtcNow < deadline)
-        {
-            await File.AppendAllTextAsync(parts[2],
-                """js var c = Vars.state.rules.defaultTeam.core(); "RIFTCHECK " + Vars.world.tile(c.tile.x - 6, c.tile.y - 1).block().name + " humans=" + Groups.unit.count(function(u){ return u.type.name == "horizon-bridge-ss14-human" }) """ + "\n");
-            await pair.RunTicksSync(Ticks(pair, 1f));
-            seen = File.ReadLines(parts[3]).Any(l => l.Contains("RIFTCHECK copper-wall humans=1"));
-        }
-        Assert.That(seen, "Mindustry should show the SS14 wall as a copper wall and the SS14 person as a hologram unit");
 
         await Disable(pair);
         await pair.CleanReturnAsync();

@@ -4,4 +4,3 @@ mindustry-bridge-disconnected = The bridge to Mindustry is [color=red]not connec
 mindustry-bridge-pending = Waiting for Mindustry to confirm: {$count}.
 mindustry-bridge-core = Mindustry core: {$items}.
 mindustry-bridge-queued = Waiting to be dropped: {$count}.
-mindustry-bridge-mirror-name = {$name} (Mindustry)
