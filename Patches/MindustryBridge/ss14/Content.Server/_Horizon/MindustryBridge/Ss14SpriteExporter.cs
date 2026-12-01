@@ -39,6 +39,31 @@ public sealed class Ss14SpriteExporter
     }
 
     private readonly Dictionary<string, List<(string Rsi, string State)>?> _layers = new();
+    private readonly Dictionary<string, bool> _markers = new();
+
+    /// <summary>
+    /// Whether a prototype is a map marker (spawn points and the like): the server has no MarkerComponent, but the
+    /// YAML says so. Markers are invisible in normal play, so they don't cross the rift.
+    /// </summary>
+    public bool IsMarker(string id)
+    {
+        if (_markers.TryGetValue(id, out var cached))
+            return cached;
+
+        var marker = false;
+        if (_proto.TryGetMapping(typeof(EntityPrototype), id, out var mapping)
+            && mapping.TryGet("components", out SequenceDataNode? components))
+        {
+            foreach (var node in components)
+            {
+                if (node is MappingDataNode comp && comp.TryGet("type", out ValueDataNode? type) && type.Value == "Marker")
+                    marker = true;
+            }
+        }
+
+        _markers[id] = marker;
+        return marker;
+    }
 
     /// <summary>
     /// The visible RSI layers (RSI path, state) of a prototype's Sprite component as written in YAML, at most four,

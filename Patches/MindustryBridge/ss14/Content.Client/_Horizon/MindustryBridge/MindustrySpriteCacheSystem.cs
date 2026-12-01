@@ -25,7 +25,7 @@ public sealed class MindustrySpriteCacheSystem : EntitySystem
     /// One in-memory root, mounted once per resource manager (tests run several clients in one process).
     /// </summary>
     private static readonly MemoryContentRoot Memory = new();
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IResourceManager, object> Mounted = new();
+    private static readonly List<IResourceManager> Mounted = new();
     private MemoryContentRoot _memory => Memory;
 
     /// <summary>
@@ -38,10 +38,13 @@ public sealed class MindustrySpriteCacheSystem : EntitySystem
     {
         base.Initialize();
 
-        if (!Mounted.TryGetValue(_res, out _))
+        lock (Mounted)
         {
-            _res.AddRoot(Root, Memory);
-            Mounted.Add(_res, new object());
+            if (!Mounted.Contains(_res))
+            {
+                _res.AddRoot(Root, Memory);
+                Mounted.Add(_res);
+            }
         }
 
         SubscribeNetworkEvent<MindustrySpriteAvailableEvent>(OnAvailable);

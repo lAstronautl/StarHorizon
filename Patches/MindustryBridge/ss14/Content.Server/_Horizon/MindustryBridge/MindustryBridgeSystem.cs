@@ -715,7 +715,8 @@ public sealed class MindustryBridgeSystem : EntitySystem
     private (string Kind, List<(string Rsi, string State)> Layers, float Rotation)? Describe(EntityUid uid)
     {
         if (HasComp<MindustryRiftProxyComponent>(uid) || HasComp<MindustryRiftComponent>(uid) || HasComp<SubFloorHideComponent>(uid)
-            || MetaData(uid).EntityPrototype is not { } proto || _exporter.PrototypeLayers(proto.ID) is not { } layers)
+            || MetaData(uid).EntityPrototype is not { } proto || _exporter.IsMarker(proto.ID)
+            || _exporter.PrototypeLayers(proto.ID) is not { } layers)
             return null;
 
         var kind = HasComp<ConveyorComponent>(uid) ? "conveyor" : _tag.HasTag(uid, WallTag) ? "wall" : "block";
