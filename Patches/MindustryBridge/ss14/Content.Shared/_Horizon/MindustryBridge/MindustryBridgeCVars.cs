@@ -26,4 +26,12 @@ public sealed class MindustryBridgeCVars : CVars
     /// </summary>
     public static readonly CVarDef<string> Token =
         CVarDef.Create("mindustrybridge.token", "", CVar.SERVERONLY | CVar.CONFIDENTIAL);
+
+    /// <summary>
+    /// Multiplier for damage crossing the rift both ways: Mindustry shots on SS14 structures and SS14 shots on
+    /// Mindustry buildings. At 1 a Mindustry copper wall (320 health) and an SS14 solid wall (breaks at 400) last
+    /// about as long against the same gun.
+    /// </summary>
+    public static readonly CVarDef<float> DamageScale =
+        CVarDef.Create("mindustrybridge.damage_scale", 1f, CVar.SERVERONLY);
 }

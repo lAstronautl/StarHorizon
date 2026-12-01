@@ -193,6 +193,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         _players.PlayerStatusChanged += OnPlayerStatusChanged;
         SubscribeNetworkEvent<MindustrySpriteRequestEvent>(OnClientSpriteRequest);
         InitializeHands();
+        InitializeDamage();
     }
 
     public override void Shutdown()
@@ -233,6 +234,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         {
             _playersAccumulator = 0f;
             SendPlayers();
+            FlushDamage();
         }
 
         _sceneAccumulator += frameTime;
@@ -446,6 +448,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "break":
                 HandleBreak(message);
+                break;
+            case "damage":
+                HandleDamage(message);
                 break;
             case "ping":
                 _conn?.Send(new JsonObject { ["type"] = "pong" });

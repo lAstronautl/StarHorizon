@@ -113,6 +113,9 @@
     noRot: true
     layers:
     - state: base
+  # Takes hits so SS14 guns and tools can damage the Mindustry building behind it; the bridge passes the damage on
+  # and clears it here, so the stand-in itself never breaks.
+  - type: Damageable
   - type: MindustryRiftProxy
 
 - type: entity

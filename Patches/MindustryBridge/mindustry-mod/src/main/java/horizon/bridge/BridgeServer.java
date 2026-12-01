@@ -8,6 +8,7 @@ import arc.util.Strings;
 import arc.util.serialization.Jval;
 import mindustry.Vars;
 import mindustry.content.Blocks;
+import mindustry.game.Team;
 import mindustry.gen.Building;
 import mindustry.gen.Call;
 import mindustry.gen.Player;
@@ -224,6 +225,7 @@ public class BridgeServer{
             case "take": handleTake(msg); break;
             case "put": handlePut(msg); break;
             case "picked": handlePicked(msg); break;
+            case "damage": handleDamage(msg.get("hits")); break;
             case "players": handlePeople(msg.get("list")); break;
             case "sprite-request": sendBundle(msg.getString("key", "")); break;
             case "sprite-file": handleSpriteFile(msg); break;
@@ -567,6 +569,7 @@ public class BridgeServer{
         }
         send(Json.object("type", "players", "list", list));
         if(rift != null) send(Json.object("type", "belts", "items", beltItems(rift)));
+        flushHits(rift);
     }
 
     /**
@@ -692,7 +695,9 @@ public class BridgeServer{
             }
             // A Mindustry building keeps its tile; terrain walls and deep water are skipped too.
             if(tile.block() != Blocks.air || tile.floor().isDeep()) continue;
-            tile.setNet(block, Vars.state.rules.defaultTeam, conveyor ? xyr[2] : 0);
+            // SS14 walls and machines stand on the derelict team, so every Mindustry player's shots hit them; conveyors
+            // stay on the players' team so they keep carrying their items.
+            tile.setNet(block, conveyor ? Vars.state.rules.defaultTeam : Team.derelict, conveyor ? xyr[2] : 0);
             proxies.put(w.getKey(), w.getValue());
         }
 
@@ -714,9 +719,53 @@ public class BridgeServer{
         proxyRift = -1;
     }
 
+    // ---- shots across the rift ----
+
+    /** Hits on SS14 stand-ins since the last flush: absolute tile -> kind -> amount. */
+    private final Map<Integer, Map<String, Float>> hits = new HashMap<>();
+
+    /** A Mindustry shot hit the stand-in of an SS14 structure (StructureBuild calls this). */
+    public void structureHit(Tile tile, String kind, float amount){
+        if(tile == null || !proxies.containsKey(tile.pos())) return;
+        hits.computeIfAbsent(tile.pos(), k -> new HashMap<>()).merge(kind, amount, Float::sum);
+    }
+
+    /** Sends the gathered hits to SS14 as [x, y, kind, amount], tiles from the rift. */
+    private void flushHits(Building rift){
+        if(hits.isEmpty()) return;
+        List<Object> list = new ArrayList<>();
+        if(rift != null && rift.tile.pos() == proxyRift){
+            for(Map.Entry<Integer, Map<String, Float>> e : hits.entrySet()){
+                int x = Point2.x(e.getKey()) - rift.tileX(), y = Point2.y(e.getKey()) - rift.tileY();
+                for(Map.Entry<String, Float> k : e.getValue().entrySet()){
+                    list.add(Arrays.asList(x, y, k.getKey(), Math.round(k.getValue() * 100f) / 100f));
+                }
+            }
+        }
+        hits.clear();
+        if(!list.isEmpty()) send(Json.object("type", "damage", "hits", list));
+    }
+
+    /** SS14 shots and blows that hit stand-ins of Mindustry buildings: [x, y, amount], the building's own tile. */
+    private void handleDamage(Jval list){
+        Building rift = findRift();
+        if(rift == null || list == null || !list.isArray()) return;
+        for(Jval h : list.asArray()){
+            if(!h.isArray() || h.asArray().size < 3) continue;
+            int x = h.asArray().get(0).asInt(), y = h.asArray().get(1).asInt();
+            float amount = h.asArray().get(2).asFloat();
+            if(Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT || !(amount > 0f) || amount > 100000f) continue;
+            Tile tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+            Building b = tile == null ? null : tile.build;
+            if(b == null || b.team != Vars.state.rules.defaultTeam || b.block == RiftContent.rift || proxies.containsKey(b.tile.pos())) continue;
+            b.damage(Team.derelict, amount);
+        }
+    }
+
     /** A new map: the old map's stand-ins went with it. */
     public void resetProxies(){
         proxies.clear();
+        hits.clear();
         proxyRift = -1;
     }
 

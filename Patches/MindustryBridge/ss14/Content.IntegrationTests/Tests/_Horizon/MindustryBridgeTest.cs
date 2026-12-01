@@ -12,6 +12,8 @@ using Content.Server._Horizon.MindustryBridge;
 using Content.Shared._Horizon.CCVar;
 using Content.Shared._Horizon.MindustryBridge;
 using Content.Shared.Stacks;
+using Content.Shared.FixedPoint;
+using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Hands.EntitySystems;
@@ -888,6 +890,81 @@ public sealed class MindustryBridgeTest
             var pos = entMan.GetComponent<TransformComponent>(bridge.Proxies[new Vector2i(1, -1)]).LocalPosition;
             Assert.That(pos.X, Is.EqualTo(-0.5f).Within(0.01f));
         });
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Shots cross the rift: a Mindustry bullet on the stand-in of an SS14 wall damages the wall with the matching
+    /// SS14 damage type; SS14 damage on the stand-in of a Mindustry building goes to Mindustry, weighted, and the
+    /// stand-in itself stays whole.
+    /// </summary>
+    [Test]
+    public async Task ShotsDamageStructuresAcrossTheRift()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        EntityUid wall = default;
+        await server.WaitPost(() =>
+        {
+            WiderFloor(entMan, grid);
+            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            wall = entMan.SpawnEntity("WallSolid", At(grid, -2, 1));
+        });
+
+        // Mindustry: a duo bullet (pierce) and a splash hit (blast) on the SS14 wall's stand-in.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "damage",
+            ["hits"] = new JsonArray(new JsonArray(-2, 1, "pierce", 30f), new JsonArray(-2, 1, "blast", 20f)),
+        });
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<DamageableComponent>(wall).Damage.GetTotal() > FixedPoint2.Zero));
+        await server.WaitAssertion(() =>
+        {
+            var dict = entMan.GetComponent<DamageableComponent>(wall).Damage.DamageDict;
+            // The wall's own resistances apply, as to any SS14 shot.
+            Assert.That(dict.GetValueOrDefault("Piercing").Float(), Is.GreaterThan(0f));
+            Assert.That(dict.GetValueOrDefault("Blunt").Float(), Is.GreaterThan(0f));
+            Assert.That(dict.GetValueOrDefault("Structural").Float(), Is.GreaterThan(0f));
+        });
+
+        // SS14: damage on the stand-in of a Mindustry 2x2 building, through one of its part tiles.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "scene", ["w"] = 10, ["h"] = 8, ["floors"] = new JsonArray(),
+            ["builds"] = new JsonArray(new JsonArray(3, 1, "block", 0, 2, new JsonArray(new JsonArray("md:block:kiln", "kiln.png")))),
+        });
+        Assert.That(await RunUntil(pair, () => bridge.Proxies.ContainsKey(new Vector2i(4, 2))));
+        while (fake.Take("damage") != null) { }
+
+        EntityUid part = default;
+        await server.WaitPost(() =>
+        {
+            part = bridge.Proxies[new Vector2i(4, 2)];
+            var damage = new DamageSpecifier();
+            damage.DamageDict["Blunt"] = FixedPoint2.New(15);
+            damage.DamageDict["Structural"] = FixedPoint2.New(10);
+            entMan.System<DamageableSystem>().TryChangeDamage(part, damage);
+        });
+
+        var sent = await RunUntilReceived(pair, fake, "damage");
+        var hit = (JsonArray) ((JsonArray) sent!["hits"]!)[0]!;
+        Assert.That(((int) hit[0]!, (int) hit[1]!), Is.EqualTo((3, 1)), "the hit goes to the building's own tile");
+        Assert.That((float) hit[2]!, Is.EqualTo(35f).Within(0.01f), "blunt counts once, structural twice");
+        await server.WaitAssertion(() =>
+            Assert.That(entMan.GetComponent<DamageableComponent>(part).Damage.GetTotal(), Is.EqualTo(FixedPoint2.Zero),
+                "the stand-in itself doesn't wear down"));
 
         await Disable(pair);
         await pair.CleanReturnAsync();
