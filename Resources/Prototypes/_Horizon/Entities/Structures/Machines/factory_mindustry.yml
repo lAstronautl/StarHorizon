@@ -1,0 +1,212 @@
+# Mindustry crafting blocks on the Horizon factory system.
+# Sprites: Mindustry by Anuke and contributors, GPL-3.0 (shrunk to one tile); the arrow overlay is ours.
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryGraphitePress
+  name: graphite press
+  description: Presses coal into graphite. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/graphite-press.rsi
+    layers:
+    - state: base
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 500
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { Coal: 2 }
+      output: MindustryGraphite1
+      amount: 1
+      time: 1.5
+  - type: Construction
+    graph: MindustryGraphitePressGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustrySiliconSmelter
+  name: silicon smelter
+  description: Reduces sand with coal into silicon. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/silicon-smelter.rsi
+    layers:
+    - state: base
+    - state: working
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 1500
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { Coal: 1, MindustrySand: 2 }
+      output: MindustrySilicon1
+      amount: 1
+      time: 0.7
+  - type: Construction
+    graph: MindustrySiliconSmelterGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryKiln
+  name: kiln
+  description: Fuses lead and sand into metaglass. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/kiln.rsi
+    layers:
+    - state: base
+    - state: working
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 1500
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { MindustryLead: 1, MindustrySand: 1 }
+      output: MindustryMetaglass1
+      amount: 1
+      time: 0.5
+  - type: Construction
+    graph: MindustryKilnGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryPulverizer
+  name: pulverizer
+  description: Grinds scrap into sand. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/pulverizer.rsi
+    layers:
+    - state: base
+    - state: working
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 1000
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { MindustryScrap: 1 }
+      output: MindustrySand1
+      amount: 1
+      time: 0.7
+  - type: Construction
+    graph: MindustryPulverizerGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryPlastaniumCompressor
+  name: plastanium compressor
+  description: Compresses titanium with plasma into plastanium. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/plastanium-compressor.rsi
+    layers:
+    - state: base
+    - state: working
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 3000
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { MindustryTitanium: 2, Plasma: 1 }
+      output: MindustryPlastanium1
+      amount: 1
+      time: 1
+  - type: Construction
+    graph: MindustryPlastaniumCompressorGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryPhaseWeaver
+  name: phase weaver
+  description: Weaves thorium and a lot of sand into phase fabric. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/phase-weaver.rsi
+    layers:
+    - state: base
+    - state: working
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 5000
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { MindustryThorium: 4, MindustrySand: 10 }
+      output: MindustryPhaseFabric1
+      amount: 1
+      time: 2
+  - type: Construction
+    graph: MindustryPhaseWeaverGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustrySurgeSmelter
+  name: surge smelter
+  description: Smelts copper, lead, titanium and silicon into surge alloy. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/surge-smelter.rsi
+    layers:
+    - state: base
+    - state: working
+      visible: false
+      map: [ "enum.FactoryVisualLayers.Working" ]
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 4000
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { MindustryCopper: 3, MindustryLead: 4, MindustryTitanium: 2, MindustrySilicon: 3 }
+      output: MindustrySurgeAlloy1
+      amount: 1
+      time: 1.25
+  - type: Construction
+    graph: MindustrySurgeSmelterGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryPyratiteMixer
+  name: pyratite mixer
+  description: Mixes coal, lead and sand into flammable pyratite. Outputs where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Machines/pyratite-mixer.rsi
+    layers:
+    - state: base
+    - sprite: _Horizon/Structures/Machines/Factory/arrow.rsi
+      state: arrow
+  - type: ApcPowerReceiver
+    powerLoad: 500
+  - type: FactoryCrafter
+    recipes:
+    - inputs: { Coal: 1, MindustryLead: 2, MindustrySand: 2 }
+      output: MindustryPyratite1
+      amount: 1
+      time: 1.3
+  - type: Construction
+    graph: MindustryPyratiteMixerGraph
+    node: machine

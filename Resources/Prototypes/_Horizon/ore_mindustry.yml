@@ -1,0 +1,31 @@
+# Mindustry ores: the rock drops the resource item itself, like Mindustry.
+
+- type: ore
+  id: OreMindustryCopper
+  oreEntity: MindustryCopper1
+  minOreYield: 1
+  maxOreYield: 4
+
+- type: ore
+  id: OreMindustryLead
+  oreEntity: MindustryLead1
+  minOreYield: 1
+  maxOreYield: 4
+
+- type: ore
+  id: OreMindustryScrap
+  oreEntity: MindustryScrap1
+  minOreYield: 1
+  maxOreYield: 3
+
+- type: ore
+  id: OreMindustryTitanium
+  oreEntity: MindustryTitanium1
+  minOreYield: 1
+  maxOreYield: 3
+
+- type: ore
+  id: OreMindustryThorium
+  oreEntity: MindustryThorium1
+  minOreYield: 1
+  maxOreYield: 2

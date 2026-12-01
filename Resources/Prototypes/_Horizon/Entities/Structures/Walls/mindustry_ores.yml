@@ -1,0 +1,121 @@
+# Asteroid rocks with Mindustry ore. Ore overlay: Mindustry by Anuke and contributors, GPL-3.0.
+
+- type: entity
+  id: AsteroidRockMindustryCopper
+  parent: NFAsteroidRockOre
+  description: An ore vein rich with copper.
+  suffix: Mindustry Copper
+  components:
+  - type: OreVein
+    oreChance: 1.0
+    currentOre: OreMindustryCopper
+  - type: Sprite
+    layers:
+    - state: rock_asteroid
+    - map: [ "enum.EdgeLayer.South" ]
+      state: rock_asteroid_south
+    - map: [ "enum.EdgeLayer.East" ]
+      state: rock_asteroid_east
+    - map: [ "enum.EdgeLayer.North" ]
+      state: rock_asteroid_north
+    - map: [ "enum.EdgeLayer.West" ]
+      state: rock_asteroid_west
+    - sprite: _Horizon/Mindustry/ores.rsi
+      state: copper
+      map: [ "enum.MiningScannerVisualLayers.Overlay" ]
+
+- type: entity
+  id: AsteroidRockMindustryLead
+  parent: NFAsteroidRockOre
+  description: An ore vein rich with lead.
+  suffix: Mindustry Lead
+  components:
+  - type: OreVein
+    oreChance: 1.0
+    currentOre: OreMindustryLead
+  - type: Sprite
+    layers:
+    - state: rock_asteroid
+    - map: [ "enum.EdgeLayer.South" ]
+      state: rock_asteroid_south
+    - map: [ "enum.EdgeLayer.East" ]
+      state: rock_asteroid_east
+    - map: [ "enum.EdgeLayer.North" ]
+      state: rock_asteroid_north
+    - map: [ "enum.EdgeLayer.West" ]
+      state: rock_asteroid_west
+    - sprite: _Horizon/Mindustry/ores.rsi
+      state: lead
+      map: [ "enum.MiningScannerVisualLayers.Overlay" ]
+
+- type: entity
+  id: AsteroidRockMindustryScrap
+  parent: NFAsteroidRockOre
+  description: An ore vein rich with scrap.
+  suffix: Mindustry Scrap
+  components:
+  - type: OreVein
+    oreChance: 1.0
+    currentOre: OreMindustryScrap
+  - type: Sprite
+    layers:
+    - state: rock_asteroid
+    - map: [ "enum.EdgeLayer.South" ]
+      state: rock_asteroid_south
+    - map: [ "enum.EdgeLayer.East" ]
+      state: rock_asteroid_east
+    - map: [ "enum.EdgeLayer.North" ]
+      state: rock_asteroid_north
+    - map: [ "enum.EdgeLayer.West" ]
+      state: rock_asteroid_west
+    - sprite: _Horizon/Mindustry/ores.rsi
+      state: scrap
+      map: [ "enum.MiningScannerVisualLayers.Overlay" ]
+
+- type: entity
+  id: AsteroidRockMindustryTitanium
+  parent: NFAsteroidRockOre
+  description: An ore vein rich with titanium.
+  suffix: Mindustry Titanium
+  components:
+  - type: OreVein
+    oreChance: 1.0
+    currentOre: OreMindustryTitanium
+  - type: Sprite
+    layers:
+    - state: rock_asteroid
+    - map: [ "enum.EdgeLayer.South" ]
+      state: rock_asteroid_south
+    - map: [ "enum.EdgeLayer.East" ]
+      state: rock_asteroid_east
+    - map: [ "enum.EdgeLayer.North" ]
+      state: rock_asteroid_north
+    - map: [ "enum.EdgeLayer.West" ]
+      state: rock_asteroid_west
+    - sprite: _Horizon/Mindustry/ores.rsi
+      state: titanium
+      map: [ "enum.MiningScannerVisualLayers.Overlay" ]
+
+- type: entity
+  id: AsteroidRockMindustryThorium
+  parent: NFAsteroidRockOre
+  description: An ore vein rich with thorium.
+  suffix: Mindustry Thorium
+  components:
+  - type: OreVein
+    oreChance: 1.0
+    currentOre: OreMindustryThorium
+  - type: Sprite
+    layers:
+    - state: rock_asteroid
+    - map: [ "enum.EdgeLayer.South" ]
+      state: rock_asteroid_south
+    - map: [ "enum.EdgeLayer.East" ]
+      state: rock_asteroid_east
+    - map: [ "enum.EdgeLayer.North" ]
+      state: rock_asteroid_north
+    - map: [ "enum.EdgeLayer.West" ]
+      state: rock_asteroid_west
+    - sprite: _Horizon/Mindustry/ores.rsi
+      state: thorium
+      map: [ "enum.MiningScannerVisualLayers.Overlay" ]

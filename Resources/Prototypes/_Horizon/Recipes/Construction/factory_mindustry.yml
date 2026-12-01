@@ -1,0 +1,157 @@
+# Mindustry machines and turrets.
+
+- type: construction
+  id: MindustryGraphitePress
+  graph: MindustryGraphitePressGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustrySiliconSmelter
+  graph: MindustrySiliconSmelterGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryKiln
+  graph: MindustryKilnGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryPulverizer
+  graph: MindustryPulverizerGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryPlastaniumCompressor
+  graph: MindustryPlastaniumCompressorGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryPhaseWeaver
+  graph: MindustryPhaseWeaverGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustrySurgeSmelter
+  graph: MindustrySurgeSmelterGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryPyratiteMixer
+  graph: MindustryPyratiteMixerGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryDuo
+  graph: MindustryDuoGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryHail
+  graph: MindustryHailGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryScorch
+  graph: MindustryScorchGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryArc
+  graph: MindustryArcGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked

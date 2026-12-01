@@ -28,6 +28,49 @@
 
 Пример линии: `ящик с рудой → разгрузчик → конвейер → плавильня → конвейер → приёмник`.
 
+## Ресурсы, машины и турели Mindustry
+
+Текстуры взяты из Mindustry (см. «Лицензия» ниже).
+
+**Ресурсы** (стаки до 100, продаются): медь, свинец, титан, торий, металлолом, песок, графит,
+кремний, метастекло, пластаниум, фазовая ткань, кинетический сплав, пиротит.
+
+**Руды.** Скалы `AsteroidRockMindustry{Copper,Lead,Scrap,Titanium,Thorium}` с оверлеем руды
+Mindustry добавлены в таблицу астероидов Frontier `NFAsteroidMineralSoft` (веса 0,04/0,04/0,03/0,02/0,01).
+Как в Mindustry, из жилы выпадает сам ресурс. Скалу можно копать руками, а можно поставить рядом
+заводской бур.
+
+**Машины** (на той же системе, что и заводские; рецепты взяты из Mindustry):
+
+| Машина | Прототип | Рецепт |
+|---|---|---|
+| Графитовый пресс | `MindustryGraphitePress` | 2 угля → графит |
+| Кремниевый завод | `MindustrySiliconSmelter` | уголь + 2 песка → кремний |
+| Обжиговая печь | `MindustryKiln` | свинец + песок → метастекло |
+| Пульверизатор | `MindustryPulverizer` | металлолом → песок |
+| Пластаниевый компрессор | `MindustryPlastaniumCompressor` | 2 титана + лист плазмы (вместо нефти) → пластаниум |
+| Фазовый ткач | `MindustryPhaseWeaver` | 4 тория + 10 песка → фазовая ткань |
+| Кинетический завод | `MindustrySurgeSmelter` | 3 меди + 4 свинца + 2 титана + 3 кремния → кинетический сплав |
+| Пиротитовый смеситель | `MindustryPyratiteMixer` | уголь + 2 свинца + 2 песка → пиротит |
+
+Уголь здесь — обычный уголь SS14. Машины строятся из ресурсов Mindustry (стоимость — половина
+от Mindustry).
+
+**Турели** (фракция NanoTrasen, бьют враждебных NPC; используют штатный ИИ турелей SS14):
+
+| Турель | Прототип | Боеприпасы |
+|---|---|---|
+| Дуо | `MindustryDuo` | медь (2 выстрела за штуку), графит (4), кремний (5) |
+| Град | `MindustryHail` | графит, кремний, пиротит — разрывные снаряды, не ломают обшивку |
+| Ожог | `MindustryScorch` | уголь, пиротит — огнемёт, поджигает цель |
+| Дуга | `MindustryArc` | питание от сети, бьёт током |
+
+Предметные турели заряжаются как машины: конвейер, направленный на турель, или вручную. Одновременно
+заряжен один вид боеприпаса; другой примется, когда текущий кончится. Запас — до 60 выстрелов.
+
+Учтите: в StarHorizon NPC, а с ними и ИИ турелей, засыпают, если рядом нет игроков
+(`npc.pause_when_no_players_in_range`). Турель на пустой станции не стреляет, пока рядом не появится игрок.
+
 ## Код
 
 - `FactorySystem.cs`: вся логика (сервер).
@@ -36,12 +79,25 @@
 - `Content.Shared/_Horizon/Factory/FactoryVisuals.cs`: ключи анимации работы.
 - Прототипы: `Resources/Prototypes/_Horizon/Entities/Structures/Machines/factory.yml`,
   постройка: `Resources/Prototypes/_Horizon/Recipes/Construction/{factory.yml,Graphs/factory.yml}`.
-- Спрайты: `Resources/Textures/_Horizon/Structures/Machines/Factory/` — собственный пиксель-арт.
-- Тесты: `Content.IntegrationTests/Tests/_Horizon/FactoryTest.cs` (13 штук; как запускать и известные проблемы окружения — в `MODLOG.md`).
+- Mindustry: `Resources/Prototypes/_Horizon/{Stacks/mindustry.yml, ore_mindustry.yml}`,
+  `.../Entities/{Objects/Materials,Objects/Weapons,Structures/Machines,Structures/Walls}/*mindustry*.yml`,
+  `.../Recipes/Construction/{,Graphs/}factory_mindustry.yml`. Турели заряжает `FactoryItemTurretComponent`.
+- Спрайты: `Resources/Textures/_Horizon/Structures/Machines/Factory/` — собственный пиксель-арт
+  (машины Factory и стрелка выхода); `Resources/Textures/_Horizon/Mindustry/` — текстуры Mindustry.
+- Тесты: `Content.IntegrationTests/Tests/_Horizon/FactoryTest.cs` (19 штук; как запускать и известные проблемы окружения — в `MODLOG.md`).
 
-## Связь с Mindustry
+## Связь с Mindustry и лицензия
 
 Маршрут по гайду universal-modder `mashup-mods`, Pattern 1 «port the content»: механика
 Mindustry (буры по жилам, крафтеры с буфером входов, разгрузчик, ядро-приёмник, блокировка
-выхода) переписана как родной контент SS14. Код, спрайты и звуки Mindustry не копировались:
-игре не нужны ни Mindustry, ни её файлы.
+выхода, предметные турели) переписана как родной контент SS14. Код Mindustry не копировался.
+
+**Текстуры в `Resources/Textures/_Horizon/Mindustry/` — из Mindustry** (Anuke и контрибьюторы,
+https://github.com/Anuken/Mindustry), лицензия **GPL-3.0**. Она указана в `meta.json` каждого RSI;
+GPL-3.0 совместима с AGPL-3.0 этого репозитория (GPLv3 §13). Её нельзя менять на CC-BY-SA, и
+при правке спрайтов нужно сохранять лицензию и авторство. Звуки Mindustry не используются.
+
+RSI собирает `Tools/_Horizon/mindustry_sprites.py` из клона Mindustry: блоки 2×2 и 3×3
+уменьшаются до одной клетки, головы турелей и пули поворачиваются на 180°, пули тонируются
+цветами Mindustry. Пересборка:
+`python3 Tools/_Horizon/mindustry_sprites.py <путь к клону Mindustry>`.

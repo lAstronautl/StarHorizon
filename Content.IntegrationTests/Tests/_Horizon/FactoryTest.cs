@@ -2,7 +2,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Shared._Horizon.CCVar;
 using Content.Shared.Conveyor;
+using Content.Shared.Damage;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
 using Content.Server.Gravity;
 using Content.Shared.Gravity;
 using Content.Shared.Mining.Components;
@@ -498,6 +502,202 @@ public sealed class FactoryTest
             Assert.That(CountOnTile(entMan, grid, 0, -1, "SteelOre"), Is.EqualTo(1));
             Assert.That(CountOnTile(entMan, grid, 0, -1, "GoldOre"), Is.EqualTo(0), "The minority ore is not mined");
         });
+
+        await pair.CleanReturnAsync();
+    }
+    // ---- Mindustry resources, machines and turrets ----
+
+    private static readonly string[] MindustryPrototypes =
+    [
+        "MindustryCopper", "MindustryLead", "MindustryTitanium", "MindustryThorium", "MindustryScrap",
+        "MindustrySand", "MindustryGraphite", "MindustrySilicon", "MindustryMetaglass", "MindustryPlastanium",
+        "MindustryPhaseFabric", "MindustrySurgeAlloy", "MindustryPyratite",
+        "AsteroidRockMindustryCopper", "AsteroidRockMindustryLead", "AsteroidRockMindustryScrap",
+        "AsteroidRockMindustryTitanium", "AsteroidRockMindustryThorium",
+        "MindustryGraphitePress", "MindustrySiliconSmelter", "MindustryKiln", "MindustryPulverizer",
+        "MindustryPlastaniumCompressor", "MindustryPhaseWeaver", "MindustrySurgeSmelter", "MindustryPyratiteMixer",
+        "MindustryDuo", "MindustryHail", "MindustryScorch", "MindustryArc",
+    ];
+
+    [Test]
+    public async Task MindustryPrototypesSpawn()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+
+        await server.WaitPost(() =>
+        {
+            foreach (var proto in MindustryPrototypes)
+                entMan.DeleteEntity(entMan.SpawnEntity(proto, At(grid, 0, 0)));
+        });
+        await pair.RunTicksSync(5);
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SiliconChainRuns()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+
+        await server.WaitPost(() =>
+        {
+            var stacks = entMan.System<SharedStackSystem>();
+            // Pulverizer (0,0) drops sand straight onto the silicon smelter (0,-1) below it.
+            SpawnMachine(entMan, "MindustryPulverizer", At(grid, 0, 0));
+            SpawnMachine(entMan, "MindustrySiliconSmelter", At(grid, 0, -1));
+            stacks.SetCount(entMan.SpawnEntity("MindustryScrap1", At(grid, 0, 0)), 4);
+            stacks.SetCount(entMan.SpawnEntity("Coal1", At(grid, 0, -1)), 2);
+        });
+
+        await pair.RunTicksSync(Ticks(pair, 7f));
+
+        await server.WaitAssertion(() =>
+            Assert.That(CountOnTile(entMan, grid, 0, -2, "MindustrySilicon"), Is.EqualTo(2),
+                "4 scrap → 4 sand, then 2 coal + 4 sand → 2 silicon"));
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DrillMinesMindustryCopper()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+
+        await server.WaitPost(() =>
+        {
+            foreach (var (x, y) in new[] { (-1, 0), (1, 0) })
+                entMan.SpawnEntity("AsteroidRockMindustryCopper", At(grid, x, y));
+            SpawnMachine(entMan, "FactoryDrill", At(grid, 0, 0));
+        });
+
+        await pair.RunTicksSync(Ticks(pair, 5f));
+
+        await server.WaitAssertion(() =>
+            Assert.That(CountOnTile(entMan, grid, 0, -1, "MindustryCopper"), Is.EqualTo(1)));
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DuoLoadsAmmoFromItsTileAndFires()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+
+        EntityUid duo = default;
+        await server.WaitPost(() =>
+        {
+            duo = entMan.SpawnEntity("MindustryDuo", At(grid, 0, 0));
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryCopper1", At(grid, 0, 0)), 5);
+        });
+
+        await pair.RunTicksSync(Ticks(pair, 1f));
+
+        await server.WaitAssertion(() =>
+        {
+            var ammo = entMan.GetComponent<BasicEntityAmmoProviderComponent>(duo);
+            Assert.That(ammo.Count, Is.EqualTo(10), "5 copper * 2 shots");
+            Assert.That(ammo.Proto, Is.EqualTo("MindustryBulletCopper"));
+            Assert.That(CountOnTile(entMan, grid, 0, 0, "MindustryCopper"), Is.EqualTo(0));
+        });
+
+        // Another kind of ammo is refused while copper is loaded.
+        await server.WaitPost(() => entMan.SpawnEntity("MindustryGraphite1", At(grid, 0, 0)));
+        await pair.RunTicksSync(Ticks(pair, 1f));
+
+        await server.WaitPost(() =>
+        {
+            Assert.That(CountOnTile(entMan, grid, 0, 0, "MindustryGraphite"), Is.EqualTo(1));
+
+            var gun = entMan.GetComponent<GunComponent>(duo);
+            entMan.System<SharedGunSystem>().AttemptShoot(duo, duo, gun, At(grid, 0, -5));
+        });
+        await pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var ammo = entMan.GetComponent<BasicEntityAmmoProviderComponent>(duo);
+            Assert.That(ammo.Count, Is.LessThan(10), "Firing uses loaded shots");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// StarHorizon puts NPCs to sleep when no player is near; a test map has no players, so turret AI
+    /// needs that pause off. The pair reverts the cvar on clean return.
+    /// </summary>
+    private static async Task KeepNpcsAwake(Pair.TestPair pair)
+    {
+        await pair.Server.WaitPost(() =>
+            pair.Server.CfgMan.SetCVar(HorizonCCVars.NpcPauseWhenNoPlayersInRange, false));
+    }
+
+    [Test]
+    public async Task DuoShootsAHostileMob()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+        await KeepNpcsAwake(pair);
+
+        EntityUid carp = default;
+        EntityUid duo = default;
+        await server.WaitPost(() =>
+        {
+            duo = entMan.SpawnEntity("MindustryDuo", At(grid, 0, 0));
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryGraphite1", At(grid, 0, 0)), 10);
+            carp = entMan.SpawnEntity("MobCarp", At(grid, 0, -3));
+        });
+
+        await pair.RunTicksSync(Ticks(pair, 6f));
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<BasicEntityAmmoProviderComponent>(duo).Count, Is.LessThan(40),
+                "The turret AI should have fired graphite shots");
+            Assert.That(!entMan.EntityExists(carp)
+                        || entMan.GetComponent<DamageableComponent>(carp).TotalDamage > 0,
+                "The hostile carp should be hit");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ArcZapsAHostileMob()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+        await KeepNpcsAwake(pair);
+
+        EntityUid carp = default;
+        await server.WaitPost(() =>
+        {
+            SpawnMachine(entMan, "MindustryArc", At(grid, 0, 0));
+            carp = entMan.SpawnEntity("MobCarp", At(grid, 0, -3));
+        });
+
+        await pair.RunTicksSync(Ticks(pair, 6f));
+
+        await server.WaitAssertion(() =>
+            Assert.That(!entMan.EntityExists(carp)
+                        || entMan.GetComponent<DamageableComponent>(carp).Damage.DamageDict.GetValueOrDefault("Shock") > 0,
+                "The arc should shock the hostile carp"));
 
         await pair.CleanReturnAsync();
     }

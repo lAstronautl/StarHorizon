@@ -1,0 +1,313 @@
+# Mindustry resources. Sprites: Mindustry by Anuke and contributors, GPL-3.0.
+
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: MindustryItemBase
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/items.rsi
+  - type: Item
+    size: Small
+  - type: Tag
+    tags:
+    - RawMaterial
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryCopper
+  name: copper
+  description: The most basic structural material. Mindustry turrets eat it as ammo.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: copper
+  - type: Stack
+    stackType: MindustryCopper
+    count: 100
+  - type: StackPrice
+    price: 3
+
+- type: entity
+  parent: MindustryCopper
+  id: MindustryCopper1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryLead
+  name: lead
+  description: A dense, easily worked metal used in power and crafting machines.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: lead
+  - type: Stack
+    stackType: MindustryLead
+    count: 100
+  - type: StackPrice
+    price: 3
+
+- type: entity
+  parent: MindustryLead
+  id: MindustryLead1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryTitanium
+  name: titanium
+  description: A light, strong metal for advanced machines.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: titanium
+  - type: Stack
+    stackType: MindustryTitanium
+    count: 100
+  - type: StackPrice
+    price: 8
+
+- type: entity
+  parent: MindustryTitanium
+  id: MindustryTitanium1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryThorium
+  name: thorium
+  description: A dense, radioactive metal.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: thorium
+  - type: Stack
+    stackType: MindustryThorium
+    count: 100
+  - type: StackPrice
+    price: 12
+
+- type: entity
+  parent: MindustryThorium
+  id: MindustryThorium1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryScrap
+  name: scrap
+  description: Leftovers of old structures. A pulverizer turns it into sand.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: scrap
+  - type: Stack
+    stackType: MindustryScrap
+    count: 100
+  - type: StackPrice
+    price: 1
+
+- type: entity
+  parent: MindustryScrap
+  id: MindustryScrap1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustrySand
+  name: sand
+  description: Fine grains. Used to make silicon, metaglass and phase fabric.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: sand
+  - type: Stack
+    stackType: MindustrySand
+    count: 100
+  - type: StackPrice
+    price: 1
+
+- type: entity
+  parent: MindustrySand
+  id: MindustrySand1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryGraphite
+  name: graphite
+  description: Pressed carbon. Dense ammo and a crafting component.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: graphite
+  - type: Stack
+    stackType: MindustryGraphite
+    count: 100
+  - type: StackPrice
+    price: 6
+
+- type: entity
+  parent: MindustryGraphite
+  id: MindustryGraphite1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustrySilicon
+  name: silicon
+  description: A semiconductor. Used in electronics and as ammo.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: silicon
+  - type: Stack
+    stackType: MindustrySilicon
+    count: 100
+  - type: StackPrice
+    price: 10
+
+- type: entity
+  parent: MindustrySilicon
+  id: MindustrySilicon1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryMetaglass
+  name: metaglass
+  description: A tough glass compound.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: metaglass
+  - type: Stack
+    stackType: MindustryMetaglass
+    count: 100
+  - type: StackPrice
+    price: 9
+
+- type: entity
+  parent: MindustryMetaglass
+  id: MindustryMetaglass1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryPlastanium
+  name: plastanium
+  description: A light, ductile material for advanced armour.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: plastanium
+  - type: Stack
+    stackType: MindustryPlastanium
+    count: 100
+  - type: StackPrice
+    price: 30
+
+- type: entity
+  parent: MindustryPlastanium
+  id: MindustryPlastanium1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryPhaseFabric
+  name: phase fabric
+  description: A nearly weightless substance.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: phase-fabric
+  - type: Stack
+    stackType: MindustryPhaseFabric
+    count: 100
+  - type: StackPrice
+    price: 45
+
+- type: entity
+  parent: MindustryPhaseFabric
+  id: MindustryPhaseFabric1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustrySurgeAlloy
+  name: surge alloy
+  description: An advanced alloy with unique electrical properties.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: surge-alloy
+  - type: Stack
+    stackType: MindustrySurgeAlloy
+    count: 100
+  - type: StackPrice
+    price: 60
+
+- type: entity
+  parent: MindustrySurgeAlloy
+  id: MindustrySurgeAlloy1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1
+
+- type: entity
+  parent: MindustryItemBase
+  id: MindustryPyratite
+  name: pyratite
+  description: An extremely flammable substance. Incendiary ammo.
+  suffix: Full
+  components:
+  - type: Sprite
+    state: pyratite
+  - type: Stack
+    stackType: MindustryPyratite
+    count: 100
+  - type: StackPrice
+    price: 14
+
+- type: entity
+  parent: MindustryPyratite
+  id: MindustryPyratite1
+  suffix: Single
+  components:
+  - type: Stack
+    count: 1

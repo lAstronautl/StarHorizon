@@ -1,0 +1,164 @@
+# Mindustry turrets. Sprites: Mindustry by Anuke and contributors, GPL-3.0.
+
+- type: entity
+  abstract: true
+  parent: BaseWeaponTurret
+  id: MindustryTurretBase
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Anchorable
+    delay: 2
+  - type: Sprite
+    drawdepth: Mobs
+    granularLayersRendering: true
+    layers:
+    - state: base
+      renderingStrategy: NoRotation
+    - state: head
+  - type: NpcFactionMember
+    factions:
+    - NanoTrasen
+  - type: StaticPrice
+    price: 300
+
+- type: entity
+  abstract: true
+  parent: MindustryTurretBase
+  id: MindustryItemTurretBase
+  components:
+  - type: Appearance
+  - type: BasicEntityAmmoProvider
+    proto: MindustryBulletCopper
+    capacity: 60
+    count: 0
+
+- type: entity
+  parent: MindustryItemTurretBase
+  id: MindustryDuo
+  name: duo
+  description: A small double-barrelled turret. Load it with copper, graphite or silicon, by hand or by conveyor.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Turrets/duo.rsi
+  - type: Gun
+    fireRate: 3
+    projectileSpeed: 18
+    selectedMode: FullAuto
+    availableModes:
+    - FullAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/gun_sentry.ogg
+  - type: FactoryItemTurret
+    maxShots: 60
+    ammo:
+      MindustryCopper:
+        projectile: MindustryBulletCopper
+        shots: 2
+      MindustryGraphite:
+        projectile: MindustryBulletGraphite
+        shots: 4
+      MindustrySilicon:
+        projectile: MindustryBulletSilicon
+        shots: 5
+  - type: Construction
+    graph: MindustryDuoGraph
+    node: machine
+
+- type: entity
+  parent: MindustryItemTurretBase
+  id: MindustryHail
+  name: hail
+  description: A small artillery turret firing exploding shells. Load it with graphite, silicon or pyratite.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Turrets/hail.rsi
+  - type: Gun
+    fireRate: 1
+    projectileSpeed: 12
+    selectedMode: FullAuto
+    availableModes:
+    - FullAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/grenade_launcher.ogg
+  - type: FactoryItemTurret
+    maxShots: 60
+    ammo:
+      MindustryGraphite:
+        projectile: MindustryShellGraphite
+        shots: 1
+      MindustrySilicon:
+        projectile: MindustryShellSilicon
+        shots: 1
+      MindustryPyratite:
+        projectile: MindustryShellPyratite
+        shots: 1
+  - type: Construction
+    graph: MindustryHailGraph
+    node: machine
+
+- type: entity
+  parent: MindustryItemTurretBase
+  id: MindustryScorch
+  name: scorch
+  description: A short-range flamethrower turret. Burns coal or pyratite.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Turrets/scorch.rsi
+  - type: Gun
+    fireRate: 8
+    projectileSpeed: 14
+    selectedMode: FullAuto
+    availableModes:
+    - FullAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/flaregun.ogg
+  - type: FactoryItemTurret
+    maxShots: 60
+    ammo:
+      Coal:
+        projectile: MindustryFlame
+        shots: 3
+      MindustryPyratite:
+        projectile: MindustryFlamePyratite
+        shots: 6
+  - type: Construction
+    graph: MindustryScorchGraph
+    node: machine
+
+- type: entity
+  parent: MindustryTurretBase
+  id: MindustryArc
+  name: arc
+  description: A short-range turret that zaps targets with electric arcs. Runs on power from the grid.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/Turrets/arc.rsi
+  - type: Gun
+    projectileSpeed: 25
+    fireRate: 1.7
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/taser2.ogg
+  - type: ProjectileBatteryAmmoProvider
+    proto: MindustryArcBolt
+    fireCost: 100
+  - type: Battery
+    maxCharge: 2000
+    startingCharge: 2000
+  - type: ApcPowerReceiverBattery
+    idleLoad: 5
+    batteryRechargeRate: 200
+    batteryRechargeEfficiency: 1.0
+  - type: ApcPowerReceiver
+    powerLoad: 5
+  - type: ExtensionCableReceiver
+  - type: HTN
+    rootTask:
+      task: EnergyTurretCompound
+  - type: Construction
+    graph: MindustryArcGraph
+    node: machine

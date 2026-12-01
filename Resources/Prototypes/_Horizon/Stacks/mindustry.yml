@@ -1,0 +1,92 @@
+# Mindustry resources. Sprites: Mindustry by Anuke and contributors, GPL-3.0.
+
+- type: stack
+  id: MindustryCopper
+  name: stack-mindustry-copper
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: copper }
+  spawn: MindustryCopper1
+  maxCount: 100
+
+- type: stack
+  id: MindustryLead
+  name: stack-mindustry-lead
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: lead }
+  spawn: MindustryLead1
+  maxCount: 100
+
+- type: stack
+  id: MindustryTitanium
+  name: stack-mindustry-titanium
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: titanium }
+  spawn: MindustryTitanium1
+  maxCount: 100
+
+- type: stack
+  id: MindustryThorium
+  name: stack-mindustry-thorium
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: thorium }
+  spawn: MindustryThorium1
+  maxCount: 100
+
+- type: stack
+  id: MindustryScrap
+  name: stack-mindustry-scrap
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: scrap }
+  spawn: MindustryScrap1
+  maxCount: 100
+
+- type: stack
+  id: MindustrySand
+  name: stack-mindustry-sand
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: sand }
+  spawn: MindustrySand1
+  maxCount: 100
+
+- type: stack
+  id: MindustryGraphite
+  name: stack-mindustry-graphite
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: graphite }
+  spawn: MindustryGraphite1
+  maxCount: 100
+
+- type: stack
+  id: MindustrySilicon
+  name: stack-mindustry-silicon
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: silicon }
+  spawn: MindustrySilicon1
+  maxCount: 100
+
+- type: stack
+  id: MindustryMetaglass
+  name: stack-mindustry-metaglass
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: metaglass }
+  spawn: MindustryMetaglass1
+  maxCount: 100
+
+- type: stack
+  id: MindustryPlastanium
+  name: stack-mindustry-plastanium
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: plastanium }
+  spawn: MindustryPlastanium1
+  maxCount: 100
+
+- type: stack
+  id: MindustryPhaseFabric
+  name: stack-mindustry-phase-fabric
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: phase-fabric }
+  spawn: MindustryPhaseFabric1
+  maxCount: 100
+
+- type: stack
+  id: MindustrySurgeAlloy
+  name: stack-mindustry-surge-alloy
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: surge-alloy }
+  spawn: MindustrySurgeAlloy1
+  maxCount: 100
+
+- type: stack
+  id: MindustryPyratite
+  name: stack-mindustry-pyratite
+  icon: { sprite: _Horizon/Mindustry/items.rsi, state: pyratite }
+  spawn: MindustryPyratite1
+  maxCount: 100

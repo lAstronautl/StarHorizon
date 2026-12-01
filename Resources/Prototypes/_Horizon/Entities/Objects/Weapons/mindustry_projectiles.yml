@@ -1,0 +1,196 @@
+# Mindustry turret projectiles. Sprites: Mindustry by Anuke and contributors, GPL-3.0 (tinted).
+
+- type: entity
+  parent: BaseBullet
+  id: MindustryBulletCopper
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: bullet-copper
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 9
+  - type: TimedDespawn
+    lifetime: 0.8
+
+- type: entity
+  parent: BaseBullet
+  id: MindustryBulletGraphite
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: bullet-graphite
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 18
+  - type: TimedDespawn
+    lifetime: 0.8
+
+- type: entity
+  parent: BaseBullet
+  id: MindustryBulletSilicon
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: bullet-silicon
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 12
+  - type: TimedDespawn
+    lifetime: 0.8
+
+- type: entity
+  parent: BaseBulletTrigger
+  id: MindustryShellGraphite
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: shell-graphite
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Blunt: 10
+  - type: ExplodeOnTrigger
+  - type: Explosive
+    explosionType: Default
+    maxIntensity: 3
+    intensitySlope: 3
+    totalIntensity: 6
+    maxTileBreak: 0
+    canCreateVacuum: false
+  - type: TimedDespawn
+    lifetime: 1.2
+
+- type: entity
+  parent: BaseBulletTrigger
+  id: MindustryShellSilicon
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: shell-silicon
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Blunt: 10
+  - type: ExplodeOnTrigger
+  - type: Explosive
+    explosionType: Default
+    maxIntensity: 3
+    intensitySlope: 3
+    totalIntensity: 6
+    maxTileBreak: 0
+    canCreateVacuum: false
+  - type: TimedDespawn
+    lifetime: 1.2
+
+- type: entity
+  parent: BaseBulletTrigger
+  id: MindustryShellPyratite
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: shell-pyratite
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Blunt: 10
+  - type: ExplodeOnTrigger
+  - type: Explosive
+    explosionType: Default
+    maxIntensity: 3
+    intensitySlope: 3
+    totalIntensity: 8
+    maxTileBreak: 0
+    canCreateVacuum: false
+  - type: TimedDespawn
+    lifetime: 1.2
+  - type: IgniteOnCollide
+    fireStacks: 1
+
+- type: entity
+  parent: BaseBullet
+  id: MindustryFlame
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: flame
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Heat: 6
+  - type: IgniteOnCollide
+    fireStacks: 0.4
+  - type: TimedDespawn
+    lifetime: 0.3
+  - type: PointLight
+    radius: 1.5
+    energy: 1
+    color: "#ffd37f"
+
+- type: entity
+  parent: BaseBullet
+  id: MindustryFlamePyratite
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: flame
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Heat: 10
+  - type: IgniteOnCollide
+    fireStacks: 1
+  - type: TimedDespawn
+    lifetime: 0.3
+  - type: PointLight
+    radius: 1.5
+    energy: 1
+    color: "#ffd37f"
+
+- type: entity
+  parent: BaseBullet
+  id: MindustryArcBolt
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Mindustry/projectiles.rsi
+    layers:
+    - state: arc
+      shader: unshaded
+  - type: Projectile
+    damage:
+      types:
+        Shock: 20
+  - type: TimedDespawn
+    lifetime: 0.35
+  - type: PointLight
+    radius: 1.5
+    energy: 1.5
+    color: "#a9d8ff"

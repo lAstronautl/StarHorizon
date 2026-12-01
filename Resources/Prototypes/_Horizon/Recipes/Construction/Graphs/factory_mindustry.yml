@@ -1,0 +1,493 @@
+# Mindustry machines and turrets: built from Mindustry resources, taken apart with a crowbar.
+
+- type: constructionGraph
+  id: MindustryGraphitePressGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 40
+              doAfter: 1
+            - material: MindustryLead
+              amount: 15
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryGraphitePress
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 40
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 15
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustrySiliconSmelterGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 15
+              doAfter: 1
+            - material: MindustryLead
+              amount: 15
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustrySiliconSmelter
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 15
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 15
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryKilnGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 30
+              doAfter: 1
+            - material: MindustryGraphite
+              amount: 15
+              doAfter: 1
+            - material: MindustryLead
+              amount: 15
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryKiln
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 30
+            - !type:SpawnPrototype
+              prototype: MindustryGraphite1
+              amount: 15
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 15
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryPulverizerGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 15
+              doAfter: 1
+            - material: MindustryLead
+              amount: 15
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryPulverizer
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 15
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 15
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryPlastaniumCompressorGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustrySilicon
+              amount: 40
+              doAfter: 1
+            - material: MindustryLead
+              amount: 60
+              doAfter: 1
+            - material: MindustryGraphite
+              amount: 30
+              doAfter: 1
+            - material: MindustryTitanium
+              amount: 40
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryPlastaniumCompressor
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustrySilicon1
+              amount: 40
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 60
+            - !type:SpawnPrototype
+              prototype: MindustryGraphite1
+              amount: 30
+            - !type:SpawnPrototype
+              prototype: MindustryTitanium1
+              amount: 40
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryPhaseWeaverGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustrySilicon
+              amount: 65
+              doAfter: 1
+            - material: MindustryLead
+              amount: 60
+              doAfter: 1
+            - material: MindustryThorium
+              amount: 40
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryPhaseWeaver
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustrySilicon1
+              amount: 65
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 60
+            - !type:SpawnPrototype
+              prototype: MindustryThorium1
+              amount: 40
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustrySurgeSmelterGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustrySilicon
+              amount: 40
+              doAfter: 1
+            - material: MindustryLead
+              amount: 40
+              doAfter: 1
+            - material: MindustryThorium
+              amount: 35
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustrySurgeSmelter
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustrySilicon1
+              amount: 40
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 40
+            - !type:SpawnPrototype
+              prototype: MindustryThorium1
+              amount: 35
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryPyratiteMixerGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 25
+              doAfter: 1
+            - material: MindustryLead
+              amount: 15
+              doAfter: 1
+            - tool: Screwing
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryPyratiteMixer
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 25
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 15
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryDuoGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 20
+              doAfter: 1
+            - tool: Anchoring
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryDuo
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 20
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryHailGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 20
+              doAfter: 1
+            - material: MindustryGraphite
+              amount: 10
+              doAfter: 1
+            - tool: Anchoring
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryHail
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 20
+            - !type:SpawnPrototype
+              prototype: MindustryGraphite1
+              amount: 10
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryScorchGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 15
+              doAfter: 1
+            - material: MindustryGraphite
+              amount: 10
+              doAfter: 1
+            - tool: Anchoring
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryScorch
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 15
+            - !type:SpawnPrototype
+              prototype: MindustryGraphite1
+              amount: 10
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4
+
+- type: constructionGraph
+  id: MindustryArcGraph
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: machine
+          completed:
+            - !type:SnapToGrid {}
+            - !type:SetAnchor
+              value: true
+          steps:
+            - material: MindustryCopper
+              amount: 25
+              doAfter: 1
+            - material: MindustryLead
+              amount: 25
+              doAfter: 1
+            - tool: Anchoring
+              doAfter: 2
+
+    - node: machine
+      entity: MindustryArc
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: MindustryCopper1
+              amount: 25
+            - !type:SpawnPrototype
+              prototype: MindustryLead1
+              amount: 25
+            - !type:DeleteEntity {}
+          steps:
+            - tool: Screwing
+              doAfter: 2
+            - tool: Prying
+              doAfter: 4

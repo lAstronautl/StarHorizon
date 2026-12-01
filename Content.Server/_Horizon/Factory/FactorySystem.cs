@@ -16,6 +16,8 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Verbs;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
@@ -50,6 +52,7 @@ public sealed class FactorySystem : EntitySystem
     [Dependency] private readonly SharedAudioSystem _audio = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
     [Dependency] private readonly SharedAmbientSoundSystem _ambient = default!;
+    [Dependency] private readonly SharedGunSystem _gun = default!;
 
     /// <summary>
     /// Seconds between two intake scans of a machine's tile.
@@ -77,6 +80,8 @@ public sealed class FactorySystem : EntitySystem
         SubscribeLocalEvent<FactoryDrillComponent, ExaminedEvent>(OnDrillExamined);
         SubscribeLocalEvent<FactoryUnloaderComponent, ExaminedEvent>(OnUnloaderExamined);
         SubscribeLocalEvent<FactoryUnloaderComponent, GetVerbsEvent<AlternativeVerb>>(OnUnloaderVerbs);
+        SubscribeLocalEvent<FactoryItemTurretComponent, InteractUsingEvent>(OnTurretInteractUsing);
+        SubscribeLocalEvent<FactoryItemTurretComponent, ExaminedEvent>(OnTurretExamined);
     }
 
     public override void Update(float frameTime)
@@ -102,6 +107,18 @@ public sealed class FactorySystem : EntitySystem
 
         if (doIntake)
         {
+            var turrets = EntityQueryEnumerator<FactoryItemTurretComponent, TransformComponent>();
+            while (turrets.MoveNext(out var uid, out var turret, out var xform))
+            {
+                if (!xform.Anchored)
+                    continue;
+
+                foreach (var item in GetLooseItemsOnTile(uid, xform))
+                {
+                    TryLoadTurret(uid, turret, item);
+                }
+            }
+
             var collectors = EntityQueryEnumerator<FactoryCollectorComponent, StorageComponent, TransformComponent>();
             while (collectors.MoveNext(out var uid, out _, out var storage, out var xform))
             {
@@ -344,6 +361,80 @@ public sealed class FactorySystem : EntitySystem
         _popup.PopupEntity(index == null
             ? Loc.GetString("factory-crafter-verb-auto")
             : Loc.GetString("factory-crafter-selected", ("recipe", DescribeRecipe(crafter.Recipes[index.Value]))), uid, user);
+    }
+
+    #endregion
+
+    #region Item turret
+
+    /// <summary>
+    /// Turns as much of <paramref name="item"/> into shots as fits.
+    /// </summary>
+    /// <returns>How many units of the item were used.</returns>
+    private int TryLoadTurret(EntityUid uid, FactoryItemTurretComponent turret, EntityUid item)
+    {
+        if (GetItemKey(item) is not { } key
+            || !turret.Ammo.TryGetValue(key, out var ammo)
+            || !TryComp<BasicEntityAmmoProviderComponent>(uid, out var provider))
+            return 0;
+
+        var count = provider.Count ?? 0;
+
+        // One kind of ammo at a time, like a single Mindustry ammo slot.
+        if (count > 0 && provider.Proto != ammo.Projectile.Id)
+            return 0;
+
+        var room = (turret.MaxShots - count) / Math.Max(1, ammo.Shots);
+        if (room <= 0)
+            return 0;
+
+        int used;
+        if (TryComp<StackComponent>(item, out var stack))
+        {
+            used = Math.Min(room, stack.Count);
+            _stack.Use(item, used, stack);
+        }
+        else
+        {
+            used = 1;
+            QueueDel(item);
+        }
+
+        provider.Proto = ammo.Projectile;
+        _gun.UpdateBasicEntityAmmoCount(uid, count + used * ammo.Shots, provider);
+        return used;
+    }
+
+    private void OnTurretInteractUsing(EntityUid uid, FactoryItemTurretComponent turret, InteractUsingEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        var used = TryLoadTurret(uid, turret, args.Used);
+        if (used <= 0)
+        {
+            _popup.PopupEntity(Loc.GetString("factory-turret-rejected"), uid, args.User);
+            return;
+        }
+
+        args.Handled = true;
+        _popup.PopupEntity(Loc.GetString("factory-crafter-inserted", ("amount", used)), uid, args.User);
+    }
+
+    private void OnTurretExamined(EntityUid uid, FactoryItemTurretComponent turret, ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        using (args.PushGroup(nameof(FactoryItemTurretComponent)))
+        {
+            var ammo = string.Join(", ", turret.Ammo.Select(a =>
+                Loc.GetString("factory-turret-ammo-entry", ("item", GetKeyName(a.Key)), ("shots", a.Value.Shots))));
+            args.PushMarkup(Loc.GetString("factory-turret-ammo-list", ("ammo", ammo)));
+
+            var count = CompOrNull<BasicEntityAmmoProviderComponent>(uid)?.Count ?? 0;
+            args.PushMarkup(Loc.GetString("factory-turret-shots", ("count", count), ("max", turret.MaxShots)));
+        }
     }
 
     #endregion

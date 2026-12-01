@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "license": "GPL-3.0",
+  "copyright": "Taken from Mindustry by Anuke and contributors, https://github.com/Anuken/Mindustry (core/assets-raw/sprites/blocks/production/pyratite-mixer.png), GPL-3.0. Converted for StarHorizon by Tools/_Horizon/mindustry_sprites.py (shrunk to one tile with a box filter).",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "base"
+    },
+    {
+      "name": "icon"
+    }
+  ]
+}

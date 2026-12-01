@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "GPL-3.0",
+  "copyright": "Taken from Mindustry by Anuke and contributors, https://github.com/Anuken/Mindustry (core/assets-raw/sprites/blocks/environment/ore-*1.png), GPL-3.0. Converted for StarHorizon by Tools/_Horizon/mindustry_sprites.py (copied unchanged, drawn over asteroid rock).",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "copper"
+    },
+    {
+      "name": "lead"
+    },
+    {
+      "name": "titanium"
+    },
+    {
+      "name": "thorium"
+    },
+    {
+      "name": "scrap"
+    }
+  ]
+}

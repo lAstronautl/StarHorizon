@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "GPL-3.0",
+  "copyright": "Taken from Mindustry by Anuke and contributors, https://github.com/Anuken/Mindustry (core/assets-raw/sprites/effects/bullet*.png, shell*.png, circle-bullet*.png), GPL-3.0. Converted for StarHorizon by Tools/_Horizon/mindustry_sprites.py (tinted with Mindustry's ammo colours, scaled and turned 180 degrees).",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "bullet-copper"
+    },
+    {
+      "name": "bullet-graphite"
+    },
+    {
+      "name": "bullet-silicon"
+    },
+    {
+      "name": "shell-graphite"
+    },
+    {
+      "name": "shell-silicon"
+    },
+    {
+      "name": "shell-pyratite"
+    },
+    {
+      "name": "flame"
+    },
+    {
+      "name": "arc"
+    }
+  ]
+}
