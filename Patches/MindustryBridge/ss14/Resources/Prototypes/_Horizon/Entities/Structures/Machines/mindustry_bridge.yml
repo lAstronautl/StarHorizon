@@ -78,3 +78,54 @@
   - type: Construction
     graph: MindustryRiftGraph
     node: machine
+
+# Stand-ins for structures built on the Mindustry side of the rift. The bridge places and removes them;
+# clients draw them with the Mindustry sprite the bridge relays (the rift icon shows until it arrives).
+
+- type: entity
+  id: MindustryRiftBlock
+  name: Mindustry structure
+  description: Something built on the other side of the rift, in Mindustry. You can see it and bump into it, but it lives over there.
+  categories: [ HideSpawnMenu ]
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 100
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/rift.rsi
+    drawdepth: Objects
+    noRot: true
+    layers:
+    - state: base
+  - type: MindustryRiftProxy
+
+- type: entity
+  parent: ConveyorBelt
+  id: MindustryRiftConveyor
+  name: Mindustry conveyor
+  description: A conveyor built on the other side of the rift, in Mindustry. It carries things here too.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: Conveyor
+    state: Forward
+    powered: true
+  - type: MindustryRiftProxy
+

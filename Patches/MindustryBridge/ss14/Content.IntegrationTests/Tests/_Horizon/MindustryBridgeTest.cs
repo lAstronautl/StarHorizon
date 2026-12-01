@@ -444,6 +444,173 @@ public sealed class MindustryBridgeTest
         await pair.CleanReturnAsync();
     }
 
+    // ---- Rift: a line between the worlds; each side's structures anywhere in it ----
+
+    [Test]
+    public async Task RiftSceneCarriesSs14FloorStructuresAndPeople()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        await server.WaitPost(() =>
+        {
+            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            entMan.SpawnEntity("WallSolid", At(grid, -1, 0));                 // SS14's own half
+            var belt = entMan.SpawnEntity("ConveyorBelt", At(grid, 1, 0));    // built on Mindustry's half
+            entMan.System<SharedTransformSystem>().SetLocalRotation(belt, Angle.FromDegrees(90));
+            entMan.SpawnEntity("MobHuman", At(grid, 0, -1));
+        });
+
+        var spriteKeys = new HashSet<string>();
+        JsonObject? scene = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("sprite-file") is { } f)
+                spriteKeys.Add((string) f["key"]!);
+            if (fake.Take("scene") is { } got && got["builds"] is JsonArray b && b.Count >= 2)
+                scene = got;
+            return scene != null;
+        }), "Mindustry should get SS14's scene");
+
+        var floors = ((JsonArray) scene!["floors"]!).OfType<JsonArray>().ToList();
+        Assert.That(floors, Is.Not.Empty);
+        Assert.That(floors.All(f => (int) f[0]! < 0), "only SS14's own (west) half of the floor");
+        Assert.That(floors.All(f => ((string) f[2]!).StartsWith("ss14:tex:") && spriteKeys.Contains((string) f[2]!)),
+            "floor textures are sent before the scene");
+
+        var builds = ((JsonArray) scene["builds"]!).OfType<JsonArray>().ToList();
+        var wall = builds.Single(b => (int) b[0]! == -1 && (int) b[1]! == 0);
+        Assert.That((string) wall[2]!, Is.EqualTo("wall"));
+        var conveyor = builds.Single(b => (int) b[0]! == 1 && (int) b[1]! == 0);
+        Assert.That((string) conveyor[2]!, Is.EqualTo("conveyor"), "SS14 structures on Mindustry's half are sent too");
+        Assert.That((float) conveyor[3]!, Is.EqualTo(90f));
+        foreach (var b in builds)
+        {
+            var layer = (JsonArray) ((JsonArray) b[5]!)[0]!;
+            Assert.That((string) layer[0]!, Does.StartWith("ss14:rsi:"));
+            Assert.That(spriteKeys, Does.Contain((string) layer[0]!), "each structure's RSI goes across whole");
+        }
+
+        JsonObject? person = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("players")?["list"] is JsonArray list && list.Count > 0)
+                person = (JsonObject) list[0]!;
+            return person != null;
+        }));
+        Assert.That((string?) person!["key"], Is.EqualTo(MindustryBridgeSystem.HumanRsiKey));
+        Assert.That((float) person["y"]!, Is.EqualTo(-1f).Within(0.05f));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task MindustryStructuresBecomeProxiesDrawnWithMindustrySprites()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        await server.WaitPost(() =>
+        {
+            entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
+            entMan.SpawnEntity("WallSolid", At(grid, 1, -1));   // SS14 holds this tile
+        });
+
+        JsonArray Build(int x, int y, string kind, float rot, int size, string key, string file) =>
+            new(x, y, kind, rot, size, new JsonArray(new JsonArray(key, file)));
+
+        var sceneMsg = new JsonObject
+        {
+            ["type"] = "scene", ["w"] = 10, ["h"] = 8,
+            ["floors"] = new JsonArray(new JsonArray(0, 0, "md:floor:grass", "grass1.png"), new JsonArray(-3, 0, "md:floor:grass", "grass1.png")),
+            ["builds"] = new JsonArray(
+                Build(-2, 0, "conveyor", 90, 1, "md:block:conveyor", "conveyor-0-0.png"),   // on SS14's half, facing north
+                Build(2, 2, "block", 0, 2, "md:block:kiln", "kiln.png"),                    // 2x2
+                Build(1, -1, "wall", 0, 1, "md:block:copper-wall", "copper-wall.png")),     // tile SS14 holds
+        };
+        fake.Send(sceneMsg);
+
+        Assert.That(await RunUntil(pair, () => OnTile(entMan, "MindustryRiftConveyor", -2, 0).Count == 1
+                                              && OnTile(entMan, "MindustryRiftBlock", 2, 2).Count == 1),
+            "Mindustry structures should get proxies, on SS14's half too");
+        await server.WaitAssertion(() =>
+        {
+            var belt = OnTile(entMan, "MindustryRiftConveyor", -2, 0).Single();
+            Assert.That(MindustryBridgeSystem.ToMindustryRotation(entMan.GetComponent<TransformComponent>(belt).LocalRotation), Is.EqualTo(1),
+                "a Mindustry conveyor facing north carries things north here");
+            // 2x2 at (2, 2): Mindustry covers (2..3, 2..3); one main proxy, three solid parts.
+            var parts = new[] { (3, 2), (2, 3), (3, 3) }.Sum(t => OnTile(entMan, "MindustryRiftBlock", t.Item1, t.Item2).Count);
+            Assert.That(parts, Is.EqualTo(3));
+            Assert.That(OnTile(entMan, "MindustryRiftBlock", 1, -1), Is.Empty, "SS14's own wall keeps its tile");
+        });
+
+        // SS14 asks Mindustry for the sprites; once they arrive the client draws the proxy with them.
+        var asked = new HashSet<string>();
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("sprite-request") is { } r)
+                asked.Add((string) r["key"]!);
+            return asked.Contains("md:block:conveyor") && asked.Contains("md:floor:grass");
+        }), "SS14 should ask for the Mindustry sprites it has to draw");
+
+        fake.Send(new JsonObject
+        {
+            ["type"] = "sprite-file", ["key"] = "md:block:conveyor", ["name"] = "conveyor-0-0.png", ["index"] = 0, ["count"] = 1,
+            ["data"] = Convert.ToBase64String(TestPng(120, 120, 130)),
+        });
+        fake.Send(new JsonObject
+        {
+            ["type"] = "sprite-file", ["key"] = "md:floor:grass", ["name"] = "grass1.png", ["index"] = 0, ["count"] = 1,
+            ["data"] = Convert.ToBase64String(TestPng(60, 160, 60)),
+        });
+        fake.Send(sceneMsg);
+
+        var visuals = pair.Client.System<MindustryRiftProxyVisualsSystem>();
+        var overlay = pair.Client.System<MindustryRiftOverlaySystem>();
+        var drawn = false;
+        for (var tries = 0; tries < 80 && !drawn; tries++)
+        {
+            await pair.RunTicksSync(5);
+            await pair.Client.WaitPost(() =>
+            {
+                var cq = pair.Client.EntMan.EntityQueryEnumerator<MindustryRiftProxyComponent>();
+                while (cq.MoveNext(out var uid, out var comp))
+                {
+                    if (comp.Key == "md:block:conveyor" && visuals.IsDrawn(uid))
+                        drawn = true;
+                }
+            });
+        }
+        Assert.That(drawn, "the SS14 client draws the Mindustry conveyor with Mindustry's sprite");
+
+        await pair.Client.WaitAssertion(() =>
+        {
+            Assert.That(overlay.Scene, Is.Not.Null);
+            Assert.That(overlay.Scene!.Floors.Select(f => (int) f.X), Is.EquivalentTo(new[] { 0 }),
+                "only Mindustry's own (east) half of its floor is drawn");
+        });
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>
     /// End to end with a real Mindustry dedicated server running the horizon-bridge mod and a map.
     /// HORIZON_MINDUSTRY_E2E = "host:port;token;FIFO piped into the Mindustry server console[;Mindustry server log]".

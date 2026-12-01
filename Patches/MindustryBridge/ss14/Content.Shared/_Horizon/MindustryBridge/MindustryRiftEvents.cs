@@ -1,9 +1,10 @@
+using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Horizon.MindustryBridge;
 
-// Server → client events for drawing the Mindustry half of the rift. The server relays what the linked
-// Mindustry server sends; positions are in tiles relative to the rift anchor (x east, y north).
+// Server → client events and state for the rift. The server relays what the linked Mindustry server sends;
+// positions are in tiles relative to the rift anchor (x east, y north).
 
 /// <summary>
 /// Server → client: a set of Mindustry sprites is available under <see cref="Key"/>; <see cref="Hash"/> identifies
@@ -37,41 +38,26 @@ public sealed class MindustrySpriteBundleEvent : EntityEventArgs
     public Dictionary<string, byte[]> Files = new();
 }
 
+/// <summary>
+/// One Mindustry sprite to draw: the set, the region file in it, and where.
+/// </summary>
 [Serializable, NetSerializable]
-public struct RiftTile
-{
-    public short X, Y;
-    public string Key;
-}
-
-[Serializable, NetSerializable]
-public struct RiftBuild
-{
-    public short X, Y;
-    public string Key;
-
-    /// <summary>
-    /// Degrees counter-clockwise; the sprite's own "up" is drawn facing north at 0.
-    /// </summary>
-    public float Rotation;
-
-    /// <summary>
-    /// Size in tiles; X/Y is the centre of the block.
-    /// </summary>
-    public float Size;
-}
-
-[Serializable, NetSerializable]
-public struct RiftUnit
+public struct RiftSprite
 {
     public float X, Y;
     public string Key;
+    public string File;
+
+    /// <summary>
+    /// Degrees counter-clockwise.
+    /// </summary>
     public float Rotation;
+
     public string Name;
 }
 
 /// <summary>
-/// The Mindustry half of the rift: floors and buildings. Replaces the previous scene.
+/// The Mindustry floor of the east half of the rift. Replaces the previous one.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class MindustrySceneEvent : EntityEventArgs
@@ -79,8 +65,7 @@ public sealed class MindustrySceneEvent : EntityEventArgs
     public NetEntity Rift;
     public int HalfWidth;
     public int HalfHeight;
-    public List<RiftTile> Floors = new();
-    public List<RiftBuild> Builds = new();
+    public List<RiftSprite> Floors = new();
 }
 
 /// <summary>
@@ -90,5 +75,34 @@ public sealed class MindustrySceneEvent : EntityEventArgs
 public sealed class MindustryUnitsEvent : EntityEventArgs
 {
     public NetEntity Rift;
-    public List<RiftUnit> Units = new();
+    public List<RiftSprite> Units = new();
+}
+
+/// <summary>
+/// A structure built in Mindustry, standing in for it on this tile of the rift. The client draws it with the
+/// Mindustry sprite <see cref="Key"/>/<see cref="File"/> turned by <see cref="Rotation"/>.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
+public sealed partial class MindustryRiftProxyComponent : Component
+{
+    [DataField, AutoNetworkedField]
+    public string Kind = "";
+
+    [DataField, AutoNetworkedField]
+    public string Key = "";
+
+    [DataField, AutoNetworkedField]
+    public string File = "";
+
+    /// <summary>
+    /// Mindustry rotation in degrees counter-clockwise (0 = as the sprite is drawn).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float Rotation;
+
+    /// <summary>
+    /// Size of the Mindustry block in tiles (multi-tile blocks are one proxy, drawn over all their tiles).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int Size = 1;
 }

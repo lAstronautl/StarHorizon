@@ -21,8 +21,12 @@ public sealed class MindustrySpriteCacheSystem : EntitySystem
     private static readonly ResPath DiskCache = new("/mindustry_bridge_cache");
     private const string CompleteMarker = ".complete";
 
-    private readonly MemoryContentRoot _memory = new();
-    private static bool _rootMounted;
+    /// <summary>
+    /// One in-memory root, mounted once per resource manager (tests run several clients in one process).
+    /// </summary>
+    private static readonly MemoryContentRoot Memory = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IResourceManager, object> Mounted = new();
+    private MemoryContentRoot _memory => Memory;
 
     /// <summary>
     /// Ready sets: key → (hash, file names).
@@ -34,10 +38,10 @@ public sealed class MindustrySpriteCacheSystem : EntitySystem
     {
         base.Initialize();
 
-        if (!_rootMounted)
+        if (!Mounted.TryGetValue(_res, out _))
         {
-            _res.AddRoot(Root, _memory);
-            _rootMounted = true;
+            _res.AddRoot(Root, Memory);
+            Mounted.Add(_res, new object());
         }
 
         SubscribeNetworkEvent<MindustrySpriteAvailableEvent>(OnAvailable);

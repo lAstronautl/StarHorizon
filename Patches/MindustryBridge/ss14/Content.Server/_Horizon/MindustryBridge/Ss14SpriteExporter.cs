@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using System.Text.Json;
 using Content.Shared.Maps;
@@ -35,6 +36,93 @@ public sealed class Ss14SpriteExporter
         _res = res;
         _proto = proto;
         _tiles = tiles;
+    }
+
+    private readonly Dictionary<string, List<(string Rsi, string State)>?> _layers = new();
+
+    /// <summary>
+    /// The visible RSI layers (RSI path, state) of a prototype's Sprite component as written in YAML, at most four,
+    /// or null if it has none to draw.
+    /// </summary>
+    public List<(string Rsi, string State)>? PrototypeLayers(string id)
+    {
+        if (_layers.TryGetValue(id, out var cached))
+            return cached;
+
+        List<(string Rsi, string State)>? result = null;
+        string? spriteRsi = null, iconRsi = null, iconState = null;
+        if (_proto.TryGetMapping(typeof(EntityPrototype), id, out var mapping)
+            && mapping.TryGet("components", out SequenceDataNode? components))
+        {
+            foreach (var node in components)
+            {
+                if (node is MappingDataNode icon && icon.TryGet("type", out ValueDataNode? iconType) && iconType.Value == "Icon")
+                {
+                    iconRsi = Value(icon, "sprite");
+                    iconState = Value(icon, "state");
+                }
+
+                if (node is not MappingDataNode comp || !comp.TryGet("type", out ValueDataNode? type) || type.Value != "Sprite")
+                    continue;
+
+                var rsi = Value(comp, "sprite");
+                spriteRsi = rsi;
+                result = new();
+                if (comp.TryGet("layers", out SequenceDataNode? layerNodes))
+                {
+                    foreach (var l in layerNodes)
+                    {
+                        if (l is not MappingDataNode layer || Value(layer, "visible") == "false" || result.Count >= 4)
+                            continue;
+                        var layerRsi = Value(layer, "sprite") ?? rsi;
+                        var state = Value(layer, "state");
+                        if (layerRsi != null && state != null)
+                            result.Add((layerRsi, state));
+                    }
+                }
+                else if (rsi != null && Value(comp, "state") is { } state)
+                {
+                    result.Add((rsi, state));
+                }
+            }
+        }
+
+        // No state in YAML (smoothing walls, visualizer-driven sprites): take the Icon's, else a sensible state of the RSI.
+        if (result is not { Count: > 0 } && (iconRsi ?? spriteRsi) is { } fallbackRsi)
+        {
+            var state = iconState ?? DefaultState(fallbackRsi);
+            result = state != null ? new() { (fallbackRsi, state) } : null;
+        }
+
+        if (result is { Count: 0 })
+            result = null;
+        _layers[id] = result;
+        return result;
+    }
+
+    /// <summary>
+    /// "full", then "icon", then the first state of an RSI, or null.
+    /// </summary>
+    private string? DefaultState(string rsi)
+    {
+        var path = new ResPath(rsi);
+        var dir = path.IsRooted ? path : Textures / path;
+        try
+        {
+            if (!_res.TryContentFileRead(dir / "meta.json", out var stream))
+                return null;
+            using (stream)
+            using (var meta = JsonDocument.Parse(stream))
+            {
+                var names = meta.RootElement.GetProperty("states").EnumerateArray()
+                    .Select(st => st.GetProperty("name").GetString()).Where(n => n != null).ToList();
+                return names.Contains("full") ? "full" : names.Contains("icon") ? "icon" : names.FirstOrDefault();
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

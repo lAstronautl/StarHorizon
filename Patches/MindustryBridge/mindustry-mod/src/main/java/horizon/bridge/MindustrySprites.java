@@ -70,6 +70,24 @@ public class MindustrySprites{
         return img;
     }
 
+    private Set<String> names;
+
+    /** The first of these region names that exists in the atlas, or null. */
+    public synchronized String firstExisting(String... candidates){
+        try{
+            if(!available()) return null;
+            load();
+            if(names == null){
+                names = new HashSet<>();
+                for(TextureAtlasData.Region r : regions) names.add(r.name);
+            }
+            for(String c : candidates) if(names.contains(c)) return c;
+        }catch(IOException e){
+            Log.err("[horizon-bridge] @", e.getMessage());
+        }
+        return null;
+    }
+
     /** All regions of a set as PNG files ("&lt;region&gt;.png"), or null if the set is empty or unknown. */
     public synchronized Map<String, byte[]> bundle(String key){
         if(cache.containsKey(key)) return cache.get(key);

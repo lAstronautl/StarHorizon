@@ -1,37 +1,41 @@
 package horizon.bridge;
 
-import arc.func.Prov;
-import mindustry.entities.units.AIController;
-import mindustry.gen.UnitEntity;
+import mindustry.gen.Building;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
-import mindustry.type.UnitType;
 import mindustry.world.Block;
 import mindustry.world.meta.BuildVisibility;
 
 import static mindustry.content.Items.*;
 import static mindustry.type.ItemStack.with;
 
-/** Content for the SS14 rift: its anchor block, the stand-in for SS14 structures and the SS14 person hologram. */
+/** Content for the SS14 rift: its anchor block and the stand-in for SS14 structures. */
 public final class RiftContent{
     public static Block rift, structure;
-    public static UnitType human;
 
     private RiftContent(){
     }
 
-    /** An AI that does nothing: the bridge moves hologram units. */
-    public static class MirrorAI extends AIController{
-        @Override
-        public void updateMovement(){
+    /**
+     * Stand-in for an SS14 structure. Solid, so Mindustry units bump into SS14 walls and machines; it draws nothing
+     * itself, because the client draws the SS14 structure's own sprite on its tile (RiftClient).
+     */
+    public static class Ss14Structure extends Block{
+        public Ss14Structure(String name){
+            super(name);
+            size = 1;
+            solid = true;
+            update = false;
+            destructible = true;
+            health = 1000;
+            rebuildable = false;
+            requirements(Category.defense, BuildVisibility.hidden, ItemStack.empty);
         }
 
-        @Override
-        public void updateTargeting(){
-        }
-
-        @Override
-        public void updateWeapons(){
+        public class StructureBuild extends Building{
+            @Override
+            public void draw(){
+            }
         }
     }
 
@@ -45,39 +49,6 @@ public final class RiftContent{
             requirements(Category.effect, BuildVisibility.shown, with(copper, 50, lead, 30));
         }};
 
-        structure = new Block("ss14-structure"){{
-            size = 1;
-            solid = true;
-            update = false;
-            destructible = true;
-            health = 1000;
-            rebuildable = false;
-            requirements(Category.defense, BuildVisibility.hidden, ItemStack.empty);
-        }};
-
-        human = new UnitType("ss14-human"){{
-            constructor = (Prov<UnitEntity>)UnitEntity::create;
-            aiController = MirrorAI::new;
-            controller = u -> new MirrorAI();
-            flying = true;
-            lowAltitude = true;
-            speed = 0f;
-            health = 1000000f;
-            hittable = false;
-            targetable = false;
-            killable = false;
-            physics = false;
-            hidden = true;
-            useUnitCap = false;
-            playerControllable = false;
-            logicControllable = false;
-            allowedInPayloads = false;
-            createWreck = false;
-            createScorch = false;
-            drawCell = false;
-            canDrown = false;
-            isEnemy = false;
-            engineSize = 0f; // a hologram has no engine flame
-        }};
+        structure = new Ss14Structure("ss14-structure");
     }
 }
