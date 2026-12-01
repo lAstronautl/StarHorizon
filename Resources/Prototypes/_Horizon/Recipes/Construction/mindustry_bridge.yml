@@ -1,0 +1,27 @@
+# Mindustry bridge blocks.
+
+- type: construction
+  id: MindustryBridgeTransmitter
+  graph: MindustryBridgeTransmitterGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryBridgeReceiver
+  graph: MindustryBridgeReceiverGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: true
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked

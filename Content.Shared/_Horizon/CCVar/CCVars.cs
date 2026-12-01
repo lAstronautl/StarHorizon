@@ -156,5 +156,22 @@ namespace Content.Shared._Horizon.CCVar
         public static readonly CVarDef<bool> EvacBlocked =
             CVarDef.Create("shuttle.evac_blocked", true, CVar.SERVERONLY);
 
+        /// <summary>
+        /// Мост с сервером Mindustry: включён ли он вообще.
+        /// </summary>
+        public static readonly CVarDef<bool> MindustryBridgeEnabled =
+            CVarDef.Create("mindustrybridge.enabled", false, CVar.SERVERONLY);
+
+        /// <summary>
+        /// Адрес мода horizon-bridge на сервере Mindustry, host:port.
+        /// </summary>
+        public static readonly CVarDef<string> MindustryBridgeAddress =
+            CVarDef.Create("mindustrybridge.address", "127.0.0.1:6570", CVar.SERVERONLY);
+
+        /// <summary>
+        /// Общий секрет с модом horizon-bridge. С пустым токеном мост не подключается.
+        /// </summary>
+        public static readonly CVarDef<string> MindustryBridgeToken =
+            CVarDef.Create("mindustrybridge.token", "", CVar.SERVERONLY | CVar.CONFIDENTIAL);
     }
 }

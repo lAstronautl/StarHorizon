@@ -714,12 +714,12 @@ public sealed class FactorySystem : EntitySystem
         return new Vector2(MathF.Round(dir.X), MathF.Round(dir.Y));
     }
 
-    private static EntityCoordinates GetOutputCoordinates(TransformComponent xform)
+    public static EntityCoordinates GetOutputCoordinates(TransformComponent xform)
     {
         return xform.Coordinates.Offset(GetFacing(xform));
     }
 
-    private int CountItemsAt(EntityCoordinates coordinates)
+    public int CountItemsAt(EntityCoordinates coordinates)
     {
         var mapCoords = _transform.ToMapCoordinates(coordinates);
         _items.Clear();
@@ -733,7 +733,7 @@ public sealed class FactorySystem : EntitySystem
     /// <summary>
     /// Items lying on the machine's tile, not held, not inside anything and not anchored.
     /// </summary>
-    private List<EntityUid> GetLooseItemsOnTile(EntityUid uid, TransformComponent xform)
+    public List<EntityUid> GetLooseItemsOnTile(EntityUid uid, TransformComponent xform)
     {
         var mapCoords = _transform.GetMapCoordinates(uid, xform);
         _items.Clear();
@@ -758,7 +758,7 @@ public sealed class FactorySystem : EntitySystem
     /// Recipes and filters name stackable items by stack type (so any stack size matches)
     /// and anything else by prototype id.
     /// </summary>
-    private string? GetItemKey(EntityUid item)
+    public string? GetItemKey(EntityUid item)
     {
         if (TryComp<StackComponent>(item, out var stack))
             return stack.StackTypeId;
@@ -766,7 +766,7 @@ public sealed class FactorySystem : EntitySystem
         return MetaData(item).EntityPrototype?.ID;
     }
 
-    private string GetKeyName(string key)
+    public string GetKeyName(string key)
     {
         if (_proto.TryIndex<StackPrototype>(key, out var stack))
             return Loc.GetString(stack.Name);
@@ -777,7 +777,7 @@ public sealed class FactorySystem : EntitySystem
         return key;
     }
 
-    private void SpawnProduct(EntProtoId proto, int amount, EntityCoordinates coordinates)
+    public void SpawnProduct(EntProtoId proto, int amount, EntityCoordinates coordinates)
     {
         if (_proto.Index(proto).TryGetComponent<StackComponent>(out _, Factory))
         {
@@ -791,7 +791,7 @@ public sealed class FactorySystem : EntitySystem
         }
     }
 
-    private void SetWorking(EntityUid uid, bool working)
+    public void SetWorking(EntityUid uid, bool working)
     {
         _appearance.SetData(uid, FactoryVisuals.Working, working);
 

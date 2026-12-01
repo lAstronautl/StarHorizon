@@ -1,0 +1,345 @@
+#nullable enable
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading;
+using Content.Server._Horizon.MindustryBridge;
+using Content.Shared._Horizon.CCVar;
+using Content.Shared.Stacks;
+using Robust.Shared.GameObjects;
+using static Content.IntegrationTests.Tests._Horizon.FactoryTest;
+
+namespace Content.IntegrationTests.Tests._Horizon;
+
+/// <summary>
+/// The SS14 side of the Mindustry bridge against a fake Mindustry peer that speaks the protocol in
+/// <c>Content.Server/_Horizon/MindustryBridge/CONTRACT.md</c>, plus one optional run against a real Mindustry
+/// server with the horizon-bridge mod (set HORIZON_MINDUSTRY_E2E).
+/// </summary>
+[TestFixture]
+public sealed class MindustryBridgeTest
+{
+    private const string Token = "test-token";
+
+    /// <summary>
+    /// A stand-in for the horizon-bridge Mindustry mod: listens on an ephemeral port, answers the handshake
+    /// and records every line SS14 sends.
+    /// </summary>
+    private sealed class FakeMindustry : IDisposable
+    {
+        public readonly int Port;
+        public readonly ConcurrentQueue<JsonObject> Received = new();
+        public volatile bool PeerClosed;
+
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private TcpClient? _client;
+        private StreamWriter? _writer;
+
+        public FakeMindustry()
+        {
+            _listener.Start();
+            Port = ((IPEndPoint) _listener.LocalEndpoint).Port;
+        }
+
+        public Task AcceptAsync(string token, string session = "fake-session-1")
+        {
+            return Task.Run(async () =>
+            {
+                _client = await _listener.AcceptTcpClientAsync();
+                var stream = _client.GetStream();
+                _writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+                Send(new JsonObject
+                {
+                    ["type"] = "hello", ["proto"] = BridgeConnection.ProtocolName,
+                    ["version"] = BridgeConnection.ProtocolVersion, ["side"] = "mindustry",
+                    ["session"] = session, ["token"] = token,
+                });
+
+                _ = Task.Run(async () =>
+                {
+                    using var reader = new StreamReader(stream, Encoding.UTF8);
+                    try
+                    {
+                        while (await reader.ReadLineAsync() is { } line)
+                        {
+                            if (JsonNode.Parse(line) is JsonObject obj)
+                                Received.Enqueue(obj);
+                        }
+                    }
+                    catch (IOException)
+                    {
+                    }
+
+                    PeerClosed = true;
+                });
+            });
+        }
+
+        public void Send(JsonObject message)
+        {
+            lock (this)
+            {
+                _writer!.WriteLine(message.ToJsonString());
+            }
+        }
+
+        /// <summary>
+        /// Removes and returns the first received message of a type, if any.
+        /// </summary>
+        public JsonObject? Take(string type)
+        {
+            var kept = new List<JsonObject>();
+            JsonObject? found = null;
+            while (Received.TryDequeue(out var msg))
+            {
+                if (found == null && (string?) msg["type"] == type)
+                    found = msg;
+                else
+                    kept.Add(msg);
+            }
+
+            foreach (var msg in kept)
+                Received.Enqueue(msg);
+            return found;
+        }
+
+        public void Dispose()
+        {
+            _client?.Dispose();
+            _listener.Stop();
+        }
+    }
+
+    private static async Task Enable(Pair.TestPair pair, string address, string token)
+    {
+        await pair.Server.WaitPost(() =>
+        {
+            pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeToken, token);
+            pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeAddress, address);
+            pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeEnabled, true);
+        });
+    }
+
+    /// <summary>
+    /// Runs the server until <paramref name="condition"/> holds (checked on the server thread) or time runs out.
+    /// </summary>
+    private static async Task<bool> RunUntil(Pair.TestPair pair, Func<bool> condition, float seconds = 10f)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(seconds);
+        while (DateTime.UtcNow < deadline)
+        {
+            await pair.RunTicksSync(5);
+            var done = false;
+            await pair.Server.WaitPost(() => done = condition());
+            if (done)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static async Task<JsonObject?> RunUntilReceived(Pair.TestPair pair, FakeMindustry fake, string type, float seconds = 10f)
+    {
+        JsonObject? got = null;
+        await RunUntil(pair, () => (got = fake.Take(type)) != null, seconds);
+        return got;
+    }
+
+    private static async Task Disable(Pair.TestPair pair)
+    {
+        await pair.Server.WaitPost(() => pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeEnabled, false));
+        await pair.RunTicksSync(2);
+    }
+
+    [Test]
+    public async Task TransmitterShipsItemsAndForgetsThemOnAck()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        var accept = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+
+        Assert.That(await RunUntil(pair, () => bridge.Connected), "SS14 should connect and finish the handshake");
+        var hello = await RunUntilReceived(pair, fake, "hello");
+        Assert.That(hello, Is.Not.Null);
+        Assert.That((string?) hello!["token"], Is.EqualTo(Token));
+        Assert.That((string?) hello["side"], Is.EqualTo("ss14"));
+
+        await server.WaitPost(() =>
+        {
+            SpawnMachine(entMan, "MindustryBridgeTransmitter", At(grid, 0, 0));
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryCopper1", At(grid, 0, 0)), 5);
+            // Not in the bridge table: stays on the floor.
+            entMan.SpawnEntity("SheetSteel1", At(grid, 0, 0));
+        });
+
+        var items = await RunUntilReceived(pair, fake, "items");
+        Assert.That(items, Is.Not.Null, "The transmitter should ship the copper");
+        Assert.That((string?) items!["item"], Is.EqualTo("copper"));
+        Assert.That((int?) items["amount"], Is.EqualTo(5));
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(CountOnTile(entMan, grid, 0, 0, "MindustryCopper"), Is.EqualTo(0));
+            Assert.That(CountOnTile(entMan, grid, 0, 0, "Steel"), Is.EqualTo(1), "Unmapped items stay");
+            Assert.That(bridge.PendingUnits, Is.EqualTo(5), "Held until Mindustry acknowledges");
+        });
+
+        fake.Send(new JsonObject { ["type"] = "ack", ["id"] = (long) items["id"]! });
+        Assert.That(await RunUntil(pair, () => bridge.PendingUnits == 0), "An ack hands the items over to Mindustry");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ReceiverDropsIncomingItemsOnceAndRefusesUnknownOnes()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        // No receiver yet: Mindustry keeps the items.
+        fake.Send(new JsonObject { ["type"] = "items", ["id"] = 1L, ["item"] = "lead", ["amount"] = 3 });
+        var nack = await RunUntilReceived(pair, fake, "nack");
+        Assert.That((string?) nack?["reason"], Is.EqualTo("no_receiver"));
+
+        await server.WaitPost(() => SpawnMachine(entMan, "MindustryBridgeReceiver", At(grid, 0, 0)));
+        await pair.RunTicksSync(2);
+
+        fake.Send(new JsonObject { ["type"] = "items", ["id"] = 2L, ["item"] = "lead", ["amount"] = 3 });
+        var ack = await RunUntilReceived(pair, fake, "ack");
+        Assert.That((long?) ack?["id"], Is.EqualTo(2L));
+
+        // The same shipment again (its ack got lost): acknowledged, not dropped twice.
+        fake.Send(new JsonObject { ["type"] = "items", ["id"] = 2L, ["item"] = "lead", ["amount"] = 3 });
+        Assert.That((long?) (await RunUntilReceived(pair, fake, "ack"))?["id"], Is.EqualTo(2L));
+
+        fake.Send(new JsonObject { ["type"] = "items", ["id"] = 3L, ["item"] = "spore-pod", ["amount"] = 1 });
+        Assert.That((string?) (await RunUntilReceived(pair, fake, "nack"))?["reason"], Is.EqualTo("unknown_item"));
+
+        await pair.RunTicksSync(Ticks(pair, 1f));
+        await server.WaitAssertion(() =>
+            Assert.That(CountOnTile(entMan, grid, 0, -1, "MindustryLead"), Is.EqualTo(3), "3 lead dropped exactly once"));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RefusedShipmentIsSentAgain()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        await server.WaitPost(() =>
+        {
+            SpawnMachine(entMan, "MindustryBridgeTransmitter", At(grid, 0, 0));
+            entMan.SpawnEntity("Coal1", At(grid, 0, 0));
+        });
+
+        var first = await RunUntilReceived(pair, fake, "items");
+        Assert.That((string?) first?["item"], Is.EqualTo("coal"));
+        fake.Send(new JsonObject { ["type"] = "nack", ["id"] = (long) first!["id"]!, ["reason"] = "core_full" });
+
+        var again = await RunUntilReceived(pair, fake, "items", 10f);
+        Assert.That(again, Is.Not.Null, "A refused shipment is retried");
+        Assert.That((long?) again!["id"], Is.EqualTo((long) first["id"]!), "with the same id, so Mindustry can drop repeats");
+
+        fake.Send(new JsonObject { ["type"] = "ack", ["id"] = (long) again["id"]! });
+        Assert.That(await RunUntil(pair, () => bridge.PendingUnits == 0));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task WrongTokenIsRejected()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var bridge = pair.Server.System<MindustryBridgeSystem>();
+
+        // The bridge logs the mismatch as an error on purpose; don't fail the test on that line.
+        await pair.Server.WaitPost(() =>
+            pair.Server.CfgMan.SetCVar(Robust.UnitTesting.RTCVars.FailureLogLevel, Robust.Shared.Log.LogLevel.Fatal));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync("not-the-token");
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+
+        Assert.That(await RunUntil(pair, () => fake.PeerClosed, 10f), "SS14 should hang up on a peer with the wrong token");
+        await pair.Server.WaitAssertion(() => Assert.That(bridge.Connected, Is.False));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// End to end with a real Mindustry dedicated server running the horizon-bridge mod and a map.
+    /// HORIZON_MINDUSTRY_E2E = "host:port;token;path to a FIFO piped into the Mindustry server console".
+    /// </summary>
+    [Test]
+    public async Task RealMindustryRoundTrip()
+    {
+        var spec = Environment.GetEnvironmentVariable("HORIZON_MINDUSTRY_E2E");
+        if (string.IsNullOrEmpty(spec))
+            Assert.Ignore("Set HORIZON_MINDUSTRY_E2E to run against a real Mindustry server.");
+
+        var parts = spec!.Split(';');
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+        var (grid, _) = await MakeFloor(pair);
+
+        await Enable(pair, parts[0], parts[1]);
+        Assert.That(await RunUntil(pair, () => bridge.Connected, 20f), "Should connect to the real Mindustry server");
+        Assert.That(await RunUntil(pair, () => bridge.CoreItems != null, 15f), "Mindustry should report its core");
+
+        var copperBefore = 0;
+        await server.WaitPost(() =>
+        {
+            copperBefore = bridge.CoreItems!.GetValueOrDefault("copper");
+            SpawnMachine(entMan, "MindustryBridgeTransmitter", At(grid, 0, 0));
+            SpawnMachine(entMan, "MindustryBridgeReceiver", At(grid, 1, 1));
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryCopper1", At(grid, 0, 0)), 7);
+        });
+
+        Assert.That(await RunUntil(pair, () => bridge.CoreItems?.GetValueOrDefault("copper") == copperBefore + 7, 20f),
+            "7 copper from SS14 should land in the Mindustry core");
+        await server.WaitAssertion(() => Assert.That(bridge.PendingUnits, Is.EqualTo(0)));
+
+        // Mindustry → SS14, through the mod's admin command that ships items like an uplink does.
+        await File.AppendAllTextAsync(parts[2], "horizonbridge send lead:4\n");
+        Assert.That(await RunUntil(pair, () => CountOnTile(entMan, grid, 1, 0, "MindustryLead") == 4, 20f),
+            "4 lead from Mindustry should drop out of the receiver");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+}

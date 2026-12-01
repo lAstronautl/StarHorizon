@@ -53,6 +53,16 @@ dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj --no-build 
   Mindustry, Дуо заряжается с клетки и стреляет, Дуо и Дуга сами (ИИ) стреляют по враждебному карпу.
   Итого 19 тестов, все проходят.
 
+## Мост с настоящим Mindustry (ветка `mindustry-bridge`)
+- Полный порт Mindustry в SS14 не делаем: это воссоздание чужой игры. Вместо него маршрут
+  `mashup-mods` Pattern 2 (passthrough): обе игры работают, между ними ходят предметы. Контракт, по
+  гайду написанный до кода: `Content.Server/_Horizon/MindustryBridge/CONTRACT.md`; запуск: `README.md` там же.
+- Сервер Mindustry собран из исходников (`./gradlew server:dist`, коммит `19a0f40`). GitHub Releases из
+  контейнера закрыт (403).
+- Мод `Tools/_Horizon/MindustryBridge` (Java, `gradle jar -PmindustryDir=...`): TCP на 127.0.0.1, JSON по
+  строкам, токен, `ack`/`nack`, повторы по id.
+- Оракул: 4 теста против поддельного Mindustry и 1 сквозной против настоящего сервера (прошёл).
+
 ## Грабли
 1. **Все интеграционные тесты (и YAML-линтер) падают при старте пула в чистом окружении** с ошибкой
    «migration 'AdminLogs' cannot be executed in a transaction». EF пишет WARN при миграции SQLite, а
@@ -78,6 +88,12 @@ dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj --no-build 
    (`KeepNpcsAwake`). В игре турели работают, пока рядом есть игрок.
 8. **`MaterialArbitrageTest` падает** с `KeyNotFoundException: 'upgraded'` — на чистом коммите
    без изменений фабрики тоже. Это сломанные графы апгрейда мехов, к фабрике отношения не имеет.
+
+9. **Сборка Mindustry падает с 429 Too Many Requests от Maven Central.** Это троттлинг общего IP прокси,
+   он плавает. Помогли init-скрипт Gradle с Plugin Portal первым (`pluginManagement.repositories {
+   gradlePluginPortal(); mavenCentral() }`), сборка в один поток (`--max-workers=1`) и повтор с паузой.
+10. **Неверный токен пишет `[ERRO]`, и тест на него падает от самого лога.** В этом тесте пул
+    переключается на `RTCVars.FailureLogLevel = Fatal` (из `Robust.UnitTesting`; пара откатит).
 
 ## Дальше
 - Баланс времени крафта, потребления и стоимости постройки.

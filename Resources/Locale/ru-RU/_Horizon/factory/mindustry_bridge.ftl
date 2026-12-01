@@ -1,0 +1,11 @@
+mindustry-bridge-disabled = Мост в Mindustry на этом сервере [color=gray]выключен[/color].
+mindustry-bridge-connected = Мост в Mindustry [color=green]подключён[/color].
+mindustry-bridge-disconnected = Мост в Mindustry [color=red]не подключён[/color]. Предметы ждут подключения.
+mindustry-bridge-pending = Ждут подтверждения от Mindustry: {$count}.
+mindustry-bridge-core = Ядро Mindustry: {$items}.
+mindustry-bridge-queued = Ждут выгрузки: {$count}.
+
+ent-MindustryBridgeTransmitter = передатчик моста в Mindustry
+    .desc = Отправляет доставленные на него предметы в ядро связанного сервера Mindustry. Неизвестные мосту предметы остаются на полу.
+ent-MindustryBridgeReceiver = приёмник моста из Mindustry
+    .desc = Выкладывает по стрелке предметы, которые присылает аплинк связанного сервера Mindustry.

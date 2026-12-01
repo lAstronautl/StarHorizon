@@ -61,7 +61,7 @@ public sealed class FactoryTest
         new(0, 0), new(0, 1), new(0, -1), new(0, -2), new(0, -3), new(1, 0), new(-1, 0), new(1, 1), new(-1, 1), new(2, 0), new(1, -1), new(-1, -1),
     ];
 
-    private static async Task<(EntityUid Grid, MapGridComponent GridComp)> MakeFloor(Pair.TestPair pair)
+    internal static async Task<(EntityUid Grid, MapGridComponent GridComp)> MakeFloor(Pair.TestPair pair)
     {
         var map = await pair.CreateTestMap();
         var server = pair.Server;
@@ -79,9 +79,9 @@ public sealed class FactoryTest
         return (map.Grid.Owner, map.Grid.Comp);
     }
 
-    private static EntityCoordinates At(EntityUid grid, int x, int y) => new(grid, x + 0.5f, y + 0.5f);
+    internal static EntityCoordinates At(EntityUid grid, int x, int y) => new(grid, x + 0.5f, y + 0.5f);
 
-    private static EntityUid SpawnMachine(IEntityManager entMan, string proto, EntityCoordinates coords)
+    internal static EntityUid SpawnMachine(IEntityManager entMan, string proto, EntityCoordinates coords)
     {
         var uid = entMan.SpawnEntity(proto, coords);
         entMan.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
@@ -91,7 +91,7 @@ public sealed class FactoryTest
     /// <summary>
     /// Total units (stack counts) of a stack type lying loose on a tile.
     /// </summary>
-    private static int CountOnTile(IEntityManager entMan, EntityUid grid, int x, int y, string stackType)
+    internal static int CountOnTile(IEntityManager entMan, EntityUid grid, int x, int y, string stackType)
     {
         var lookup = entMan.System<EntityLookupSystem>();
         var xformSys = entMan.System<SharedTransformSystem>();
@@ -107,7 +107,7 @@ public sealed class FactoryTest
         return total;
     }
 
-    private static int Ticks(Pair.TestPair pair, float seconds)
+    internal static int Ticks(Pair.TestPair pair, float seconds)
     {
         return (int) (seconds * pair.Server.ResolveDependency<IGameTiming>().TickRate);
     }

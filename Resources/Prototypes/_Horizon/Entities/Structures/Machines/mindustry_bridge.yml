@@ -1,0 +1,31 @@
+# Mindustry bridge blocks. Sprites: original pixel art for StarHorizon.
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryBridgeTransmitter
+  name: Mindustry bridge transmitter
+  description: Sends the items delivered onto it to the core of the linked Mindustry server. Items the bridge doesn't know stay on the floor.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/bridge_transmitter.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 2000
+  - type: MindustryBridgeTransmitter
+  - type: Construction
+    graph: MindustryBridgeTransmitterGraph
+    node: machine
+
+- type: entity
+  parent: FactoryMachineBase
+  id: MindustryBridgeReceiver
+  name: Mindustry bridge receiver
+  description: Drops the items the linked Mindustry server's uplink sends where its arrow points.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/bridge_receiver.rsi
+  - type: ApcPowerReceiver
+    powerLoad: 2000
+  - type: MindustryBridgeReceiver
+  - type: Construction
+    graph: MindustryBridgeReceiverGraph
+    node: machine

@@ -1,0 +1,28 @@
+// Builds the horizon-bridge Mindustry mod jar.
+//   gradle jar -PmindustryDir=<path to an Anuken/Mindustry checkout built with 'gradlew server:dist'>
+// The jar goes into the Mindustry server's config/mods folder.
+plugins {
+    id 'java'
+}
+
+def mindustryDir = file(findProperty('mindustryDir') ?: '../../../../anuken/mindustry')
+def arcHash = new Properties().with { p -> file("$mindustryDir/gradle.properties").withInputStream { p.load(it) }; p.getProperty('archash') }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://jitpack.io' }
+}
+
+dependencies {
+    compileOnly files("$mindustryDir/core/build/libs/core-release.jar")
+    compileOnly "com.github.Anuken.Arc:arc-core:$arcHash"
+}
+
+jar {
+    archiveFileName = 'horizon-bridge.jar'
+}

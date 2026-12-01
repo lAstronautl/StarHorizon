@@ -1,0 +1,19 @@
+# Mindustry bridge (see Content.Server/_Horizon/MindustryBridge/CONTRACT.md).
+# Mindustry item name -> SS14 stack type. One unit is one unit. Items not listed don't cross the bridge.
+- type: mindustryBridgeItems
+  id: Default
+  items:
+    copper: MindustryCopper
+    lead: MindustryLead
+    titanium: MindustryTitanium
+    thorium: MindustryThorium
+    scrap: MindustryScrap
+    sand: MindustrySand
+    coal: Coal
+    graphite: MindustryGraphite
+    silicon: MindustrySilicon
+    metaglass: MindustryMetaglass
+    plastanium: MindustryPlastanium
+    phase-fabric: MindustryPhaseFabric
+    surge-alloy: MindustrySurgeAlloy
+    pyratite: MindustryPyratite
