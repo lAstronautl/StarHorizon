@@ -17,7 +17,7 @@ namespace Content.Server._Horizon.MindustryBridge;
 public sealed class BridgeConnection : IDisposable
 {
     public const string ProtocolName = "horizon-mindustry-bridge";
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
 
     /// <summary>
     /// Longest line accepted, so a misbehaving peer can't make us buffer forever.

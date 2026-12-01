@@ -2,9 +2,18 @@ package horizon.bridge;
 
 import arc.Core;
 import arc.util.Log;
+import arc.util.Strings;
 import arc.util.serialization.Jval;
 import mindustry.Vars;
+import mindustry.content.Blocks;
+import mindustry.gen.Building;
+import mindustry.gen.Groups;
+import mindustry.gen.Unit;
 import mindustry.type.Item;
+import mindustry.world.Block;
+import mindustry.world.Tile;
+import mindustry.world.blocks.defense.Wall;
+import mindustry.world.blocks.distribution.Conveyor;
 import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 
 import java.io.*;
@@ -19,7 +28,7 @@ import java.util.*;
  */
 public class BridgeServer{
     public static final String PROTOCOL = "horizon-mindustry-bridge";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final int MAX_UNACKED = 64;
     private static final long PING_MS = 5000, DEAD_MS = 15000, HELLO_MS = 5000, NACK_RETRY_MS = 2000;
     private static final int MAX_LINE = 64 * 1024, SEEN_CAPACITY = 4096;
@@ -40,6 +49,15 @@ public class BridgeServer{
     private final List<Shipment> toSend = new ArrayList<>();
     /** Items taken in by uplinks and not yet packed into a shipment. */
     private final Map<String, Integer> buffered = new LinkedHashMap<>();
+
+    /** Half size of the shared rift square, in tiles. Matches SS14's MindustryRiftComponent.Radius. */
+    public static final int RIFT_RADIUS = 6;
+
+    /** Stand-ins this side placed for SS14 structures, by packed offset from the rift, with their kind and rotation. */
+    private final Map<Integer, String> proxies = new HashMap<>();
+    /** Hologram units for SS14 people, by SS14 id. */
+    private final Map<String, Unit> mirrors = new HashMap<>();
+    private long lastPlayers;
 
     private final Set<Long> seen = new HashSet<>();
     private final ArrayDeque<Long> seenOrder = new ArrayDeque<>();
@@ -183,6 +201,8 @@ public class BridgeServer{
                 break;
             }
             case "status": send(Json.object("type", "status", "core", coreItems())); break;
+            case "rift": handleRift(msg.get("tiles")); break;
+            case "players": handlePlayers(msg.get("list")); break;
             case "ping": send(Json.object("type", "pong")); break;
             case "pong": break;
             default: Log.warn("[horizon-bridge] Unknown message '@'", type);
@@ -270,6 +290,8 @@ public class BridgeServer{
             send(Json.object("type", "ping"));
         }
 
+        sendRift();
+
         // Pack what the uplinks took in into shipments, one per item kind.
         for(Map.Entry<String, Integer> e : buffered.entrySet()){
             toSend.add(new Shipment(nextId++, e.getKey(), e.getValue()));
@@ -284,6 +306,188 @@ public class BridgeServer{
             unacked.put(s.id, s);
             it.remove();
         }
+    }
+
+    // ---- rift ----
+
+    private Building findRift(){
+        Building found = null;
+        for(Building b : Groups.build){
+            if(b.block == RiftContent.rift && b.team == Vars.state.rules.defaultTeam && (found == null || b.id < found.id)) found = b;
+        }
+        return found;
+    }
+
+    private static int pack(int x, int y){
+        return (x + 1024) * 2048 + (y + 1024);
+    }
+
+    private static String kindOf(Block block){
+        if(block instanceof Conveyor) return "conveyor";
+        if(block instanceof Wall) return "wall";
+        return "block";
+    }
+
+    private static Block blockFor(String kind){
+        switch(kind){
+            case "conveyor": return Blocks.conveyor;
+            case "wall": return Blocks.copperWall;
+            default: return RiftContent.structure;
+        }
+    }
+
+    /** Runs every 0.1 s on the game thread: player snapshot. */
+    public void fastTick(){
+        if(!connected()) return;
+        if(!mirrors.isEmpty() && System.currentTimeMillis() - lastPlayers > 2000) clearMirrors();
+
+        List<Object> list = new ArrayList<>();
+        Building rift = findRift();
+        if(rift != null){
+            float range = RIFT_RADIUS + 0.5f;
+            Groups.player.each(p -> {
+                if(p.dead()) return;
+                Unit u = p.unit();
+                float dx = (u.x - rift.x) / Vars.tilesize, dy = (u.y - rift.y) / Vars.tilesize;
+                if(Math.abs(dx) > range || Math.abs(dy) > range) return;
+                Map<String, Object> e = new LinkedHashMap<>();
+                e.put("id", String.valueOf(p.id));
+                e.put("name", Strings.stripColors(p.name));
+                e.put("x", Math.round(dx * 100f) / 100f);
+                e.put("y", Math.round(dy * 100f) / 100f);
+                list.add(e);
+            });
+        }
+        send(Json.object("type", "players", "list", list));
+    }
+
+    /** Sends the structures Mindustry players built in the rift. */
+    private void sendRift(){
+        List<Object> tiles = new ArrayList<>();
+        Building rift = findRift();
+        if(rift != null){
+            for(int dx = -RIFT_RADIUS; dx <= RIFT_RADIUS; dx++){
+                for(int dy = -RIFT_RADIUS; dy <= RIFT_RADIUS; dy++){
+                    if(dx == 0 && dy == 0) continue;
+                    Tile tile = Vars.world.tile(rift.tileX() + dx, rift.tileY() + dy);
+                    if(tile == null || tile.build == null || proxies.containsKey(pack(dx, dy))) continue;
+                    Building b = tile.build;
+                    if(b.team != Vars.state.rules.defaultTeam || b.block == RiftContent.rift) continue;
+                    Map<String, Object> e = new LinkedHashMap<>();
+                    e.put("x", dx);
+                    e.put("y", dy);
+                    e.put("kind", kindOf(b.block));
+                    e.put("rot", b.block instanceof Conveyor ? b.rotation : 0);
+                    tiles.add(e);
+                }
+            }
+        }
+        send(Json.object("type", "rift", "radius", rift == null ? 0 : RIFT_RADIUS, "tiles", tiles));
+    }
+
+    /** Makes the stand-ins match SS14's latest snapshot of its structures in the rift. */
+    private void handleRift(Jval tiles){
+        Building rift = findRift();
+        if(rift == null || tiles == null || !tiles.isArray()){
+            clearProxies();
+            return;
+        }
+
+        Map<Integer, String> wanted = new HashMap<>();
+        Map<Integer, int[]> where = new HashMap<>();
+        for(Jval e : tiles.asArray()){
+            int x = e.getInt("x", 99), y = e.getInt("y", 99);
+            String kind = e.getString("kind", "");
+            if(Math.abs(x) > RIFT_RADIUS || Math.abs(y) > RIFT_RADIUS || (x == 0 && y == 0)) continue;
+            if(!kind.equals("conveyor") && !kind.equals("wall") && !kind.equals("block")) continue;
+            int rot = ((e.getInt("rot", 0) % 4) + 4) % 4;
+            wanted.put(pack(x, y), kind + ":" + rot);
+            where.put(pack(x, y), new int[]{x, y, rot});
+        }
+
+        // Remove stand-ins SS14 no longer has.
+        for(Integer key : new ArrayList<>(proxies.keySet())){
+            if(wanted.containsKey(key) && wanted.get(key).equals(proxies.get(key))) continue;
+            int x = key / 2048 - 1024, y = key % 2048 - 1024;
+            Tile tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+            if(tile != null && tile.build != null) tile.setNet(Blocks.air);
+            proxies.remove(key);
+        }
+
+        // Place missing ones, and put back any a player took apart.
+        for(Map.Entry<Integer, String> w : wanted.entrySet()){
+            int[] xyr = where.get(w.getKey());
+            Tile tile = Vars.world.tile(rift.tileX() + xyr[0], rift.tileY() + xyr[1]);
+            if(tile == null) continue;
+            String kind = w.getValue().substring(0, w.getValue().indexOf(':'));
+            Block block = blockFor(kind);
+
+            if(proxies.containsKey(w.getKey())){
+                if(tile.block() == block) continue;
+                proxies.remove(w.getKey());
+            }
+
+            // A structure built here in Mindustry keeps its tile; terrain walls and deep water are skipped too.
+            if(tile.block() != Blocks.air || tile.floor().isDeep()) continue;
+
+            tile.setNet(block, Vars.state.rules.defaultTeam, kind.equals("conveyor") ? xyr[2] : 0);
+            proxies.put(w.getKey(), w.getValue());
+        }
+    }
+
+    private void clearProxies(){
+        Building rift = findRift();
+        if(rift != null){
+            for(Integer key : proxies.keySet()){
+                int x = key / 2048 - 1024, y = key % 2048 - 1024;
+                Tile tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+                if(tile != null && tile.build != null) tile.setNet(Blocks.air);
+            }
+        }
+        proxies.clear();
+    }
+
+    /** Places one hologram unit per SS14 person in the rift and removes the ones that left. */
+    private void handlePlayers(Jval list){
+        lastPlayers = System.currentTimeMillis();
+        Building rift = findRift();
+        if(rift == null || list == null || !list.isArray()){
+            clearMirrors();
+            return;
+        }
+
+        Set<String> present = new HashSet<>();
+        for(Jval e : list.asArray()){
+            String id = e.getString("id", null);
+            if(id == null) continue;
+            float x = (float)e.getDouble("x", Double.NaN), y = (float)e.getDouble("y", Double.NaN);
+            if(Float.isNaN(x) || Float.isNaN(y) || Math.abs(x) > 500 || Math.abs(y) > 500) continue;
+            present.add(id);
+
+            float wx = rift.x + x * Vars.tilesize, wy = rift.y + y * Vars.tilesize;
+            Unit u = mirrors.get(id);
+            if(u == null || !u.isValid()){
+                u = RiftContent.human.create(Vars.state.rules.defaultTeam);
+                u.set(wx, wy);
+                u.add();
+                mirrors.put(id, u);
+            }else{
+                u.set(wx, wy);
+            }
+        }
+
+        for(String id : new ArrayList<>(mirrors.keySet())){
+            if(present.contains(id)) continue;
+            Unit u = mirrors.remove(id);
+            if(u != null && u.isValid()) u.remove();
+        }
+    }
+
+    private void clearMirrors(){
+        for(Unit u : mirrors.values()){
+            if(u != null && u.isValid()) u.remove();
+        }
+        mirrors.clear();
     }
 
     private boolean send(String line){
@@ -307,6 +511,8 @@ public class BridgeServer{
         socket = null;
         writer = null;
         handshaken = false;
+        clearProxies();
+        clearMirrors();
         try{
             s.close();
         }catch(IOException ignored){

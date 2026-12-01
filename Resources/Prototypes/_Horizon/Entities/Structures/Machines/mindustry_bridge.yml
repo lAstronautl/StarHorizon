@@ -29,3 +29,134 @@
   - type: Construction
     graph: MindustryBridgeReceiverGraph
     node: machine
+
+- type: entity
+  id: MindustryRift
+  name: Mindustry rift
+  description: Joins the tiles around it with the tiles around the rift on the linked Mindustry server. What is built here shows up there and back, and people and drones see each other through it.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.45,-0.45,0.45,0.45"
+        hard: false
+        layer:
+        - LowImpassable
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/rift.rsi
+    drawdepth: FloorObjects
+    layers:
+    - state: base
+    - state: working
+      shader: unshaded
+  - type: PointLight
+    radius: 2
+    energy: 1.2
+    color: "#b496ff"
+  - type: MindustryRift
+  - type: Damageable
+    damageContainer: StructuralInorganic
+    damageModifierSet: StructuralMetallic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: Construction
+    graph: MindustryRiftGraph
+    node: machine
+
+- type: entity
+  id: MindustryDroneMirror
+  name: Mindustry drone hologram
+  description: A projection of a Mindustry player's drone. It isn't really here.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Transform
+    noRot: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/drone_mirror.rsi
+    drawdepth: Mobs
+    layers:
+    - state: base
+      shader: unshaded
+  - type: PointLight
+    radius: 1.5
+    energy: 0.8
+    color: "#5ae6dc"
+  - type: MindustryMirror
+
+# Stand-ins for structures built on the Mindustry side of the rift. The bridge places and removes them.
+
+- type: entity
+  parent: ConveyorBelt
+  id: MindustryRiftConveyor
+  suffix: Mindustry rift
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: Conveyor
+    state: Forward
+    powered: true
+  - type: MindustryRiftProxy
+
+- type: entity
+  parent: WallSolid
+  id: MindustryRiftWall
+  suffix: Mindustry rift
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: MindustryRiftProxy
+
+- type: entity
+  id: MindustryRiftBlock
+  name: Mindustry structure
+  description: Something built on the other side of the rift, in Mindustry. You can see it and bump into it, but it lives over there.
+  categories: [ HideSpawnMenu ]
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 100
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/rift_block.rsi
+    drawdepth: Objects
+    layers:
+    - state: base
+      shader: unshaded
+  - type: PointLight
+    radius: 1
+    energy: 0.6
+    color: "#b496ff"
+  - type: MindustryRiftProxy

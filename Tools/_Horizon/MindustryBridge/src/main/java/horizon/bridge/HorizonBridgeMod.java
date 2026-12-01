@@ -20,6 +20,7 @@ public class HorizonBridgeMod extends Mod{
     @Override
     public void loadContent(){
         uplink = new Ss14Uplink("ss14-uplink");
+        RiftContent.load();
     }
 
     @Override
@@ -36,6 +37,7 @@ public class HorizonBridgeMod extends Mod{
         bridge = new BridgeServer(port, token);
         bridge.start();
         Timer.schedule(() -> Core.app.post(bridge::tick), 0.5f, 0.5f);
+        Timer.schedule(() -> Core.app.post(bridge::fastTick), 0.1f, 0.1f);
     }
 
     @Override

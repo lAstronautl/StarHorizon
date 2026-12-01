@@ -1,5 +1,6 @@
 package horizon.bridge;
 
+import java.util.List;
 import java.util.Map;
 
 /** Writes the flat JSON objects of the bridge protocol (strings, numbers, one nested object of numbers). */
@@ -24,6 +25,15 @@ final class Json{
             out.append("null");
         }else if(value instanceof Number || value instanceof Boolean){
             out.append(value);
+        }else if(value instanceof List){
+            out.append('[');
+            boolean first = true;
+            for(Object item : (List<?>)value){
+                if(!first) out.append(',');
+                first = false;
+                value(out, item);
+            }
+            out.append(']');
         }else if(value instanceof Map){
             out.append('{');
             boolean first = true;
