@@ -71,9 +71,14 @@ public sealed class MindustryBridgeSystem : EntitySystem
     private const float SceneInterval = 0.5f;
 
     /// <summary>
-    /// Largest sprite accepted from Mindustry, in bytes.
+    /// Largest sprite set accepted from Mindustry, in bytes.
     /// </summary>
-    private const int MaxSpriteBytes = 256 * 1024;
+    private const int MaxSpriteBytes = Ss14SpriteExporter.MaxBundleBytes;
+
+    /// <summary>
+    /// Most files one sprite set may have.
+    /// </summary>
+    private const int MaxSpriteFiles = 256;
 
     public const string HumanSpriteKey = "ss14:human";
 
@@ -116,14 +121,32 @@ public sealed class MindustryBridgeSystem : EntitySystem
     private readonly HashSet<string> _spritesEmpty = new();
 
     /// <summary>
-    /// Mindustry sprites received, kept for clients that join later.
+    /// Complete Mindustry sprite sets, with the hash clients use to check their disk cache.
     /// </summary>
-    private readonly Dictionary<string, byte[]> _mindustrySprites = new();
+    private readonly Dictionary<string, (string Hash, Dictionary<string, byte[]> Files)> _mindustryBundles = new();
 
     /// <summary>
-    /// Mindustry sprite keys received so far.
+    /// Sprite sets still arriving file by file: how many files to expect and those received.
     /// </summary>
-    public IReadOnlyCollection<string> MindustrySpriteKeys => _mindustrySprites.Keys;
+    private readonly Dictionary<string, (int Count, Dictionary<string, byte[]> Files)> _incomingBundles = new();
+
+    /// <summary>
+    /// Mindustry sprite sets asked for on this connection.
+    /// </summary>
+    private readonly HashSet<string> _requestedBundles = new();
+
+    /// <summary>
+    /// Mindustry sprite set keys received so far.
+    /// </summary>
+    public IReadOnlyCollection<string> MindustrySpriteKeys => _mindustryBundles.Keys;
+
+    /// <summary>
+    /// Files of a received Mindustry sprite set, or null.
+    /// </summary>
+    public IReadOnlyDictionary<string, byte[]>? GetMindustryBundle(string key)
+    {
+        return _mindustryBundles.TryGetValue(key, out var bundle) ? bundle.Files : null;
+    }
 
     /// <summary>
     /// The last Mindustry half scene relayed to clients.
@@ -165,6 +188,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
         LoadItemTable();
         _exporter = new Ss14SpriteExporter(_res, _proto, _tileDefs);
         _players.PlayerStatusChanged += OnPlayerStatusChanged;
+        SubscribeNetworkEvent<MindustrySpriteRequestEvent>(OnClientSpriteRequest);
     }
 
     public override void Shutdown()
@@ -324,6 +348,8 @@ public sealed class MindustryBridgeSystem : EntitySystem
         _handshaken = false;
         CoreItems = null;
         _spritesSent.Clear();
+        _requestedBundles.Clear();
+        _incomingBundles.Clear();
 
         // Everything not acknowledged goes back in line for the next connection.
         foreach (var shipment in _unacked.Values.OrderBy(s => s.Id))
@@ -382,8 +408,12 @@ public sealed class MindustryBridgeSystem : EntitySystem
                     CoreItems = null;
                 }
                 break;
-            case "sprite":
-                HandleSprite(message);
+            case "sprite-file":
+                HandleSpriteFile(message);
+                break;
+            case "sprite-request":
+                if ((string?) message["key"] is { Length: > 0 and <= 256 } requested)
+                    SendBundle(requested);
                 break;
             case "scene":
                 HandleScene(message);
@@ -522,16 +552,46 @@ public sealed class MindustryBridgeSystem : EntitySystem
         if (_spritesEmpty.Contains(key) || _conn == null)
             return false;
 
-        var png = _exporter.Export(key);
-        if (png == null)
+        if (!SendBundle(key))
         {
             _spritesEmpty.Add(key);
             return false;
         }
 
-        _conn.Send(new JsonObject { ["type"] = "sprite", ["key"] = key, ["png"] = Convert.ToBase64String(png) });
+        return true;
+    }
+
+    /// <summary>
+    /// Sends every file of one of our sprite sets, one file per message. False if there is nothing to send.
+    /// </summary>
+    private bool SendBundle(string key)
+    {
+        if (_conn == null || _exporter.ExportBundle(key) is not { Count: > 0 } files)
+            return false;
+
+        var index = 0;
+        foreach (var (name, bytes) in files)
+        {
+            _conn.Send(new JsonObject
+            {
+                ["type"] = "sprite-file", ["key"] = key, ["name"] = name,
+                ["index"] = index++, ["count"] = files.Count, ["data"] = Convert.ToBase64String(bytes),
+            });
+        }
+
         _spritesSent.Add(key);
         return true;
+    }
+
+    /// <summary>
+    /// Asks Mindustry for one of its sprite sets (once per connection), unless we already have it.
+    /// </summary>
+    public void RequestMindustrySprite(string key)
+    {
+        if (_mindustryBundles.ContainsKey(key) || !Connected || _conn == null || !_requestedBundles.Add(key))
+            return;
+
+        _conn.Send(new JsonObject { ["type"] = "sprite-request", ["key"] = key });
     }
 
     /// <summary>
@@ -633,26 +693,70 @@ public sealed class MindustryBridgeSystem : EntitySystem
         _conn.Send(new JsonObject { ["type"] = "players", ["list"] = list });
     }
 
-    private void HandleSprite(JsonObject message)
+    /// <summary>
+    /// One file of a Mindustry sprite set; when the last one arrives the set is announced to clients.
+    /// </summary>
+    private void HandleSpriteFile(JsonObject message)
     {
-        if ((string?) message["key"] is not { Length: > 0 and <= 128 } key || (string?) message["png"] is not { } base64)
+        if ((string?) message["key"] is not { Length: > 0 and <= 256 } key
+            || (string?) message["name"] is not { Length: > 0 and <= 128 } name
+            || name.Contains('/') || name.Contains('\\') || name.Contains("..")
+            || (int?) message["count"] is not { } count || count <= 0 || count > MaxSpriteFiles
+            || (string?) message["data"] is not { } base64)
             return;
 
-        byte[] png;
+        byte[] data;
         try
         {
-            png = Convert.FromBase64String(base64);
+            data = Convert.FromBase64String(base64);
         }
         catch (FormatException)
         {
             return;
         }
 
-        if (png.Length > MaxSpriteBytes)
+        if (!_incomingBundles.TryGetValue(key, out var incoming) || incoming.Count != count)
+            incoming = (count, new Dictionary<string, byte[]>());
+
+        incoming.Files[name] = data;
+        if (incoming.Files.Values.Sum(f => f.Length) > MaxSpriteBytes)
+        {
+            _incomingBundles.Remove(key);
+            return;
+        }
+
+        if (incoming.Files.Count < count)
+        {
+            _incomingBundles[key] = incoming;
+            return;
+        }
+
+        _incomingBundles.Remove(key);
+        var hash = HashBundle(incoming.Files);
+        _mindustryBundles[key] = (hash, incoming.Files);
+        RaiseNetworkEvent(new MindustrySpriteAvailableEvent { Key = key, Hash = hash });
+    }
+
+    private static string HashBundle(Dictionary<string, byte[]> files)
+    {
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        foreach (var (name, data) in files.OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            var nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+            sha.TransformBlock(nameBytes, 0, nameBytes.Length, null, 0);
+            sha.TransformBlock(data, 0, data.Length, null, 0);
+        }
+
+        sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+        return Convert.ToHexString(sha.Hash!)[..32];
+    }
+
+    private void OnClientSpriteRequest(MindustrySpriteRequestEvent ev, EntitySessionEventArgs args)
+    {
+        if (!_mindustryBundles.TryGetValue(ev.Key, out var bundle))
             return;
 
-        _mindustrySprites[key] = png;
-        RaiseNetworkEvent(new MindustrySpriteEvent { Key = key, Png = png });
+        RaiseNetworkEvent(new MindustrySpriteBundleEvent { Key = ev.Key, Hash = bundle.Hash, Files = bundle.Files }, args.SenderSession);
     }
 
     private void HandleScene(JsonObject message)
@@ -719,8 +823,8 @@ public sealed class MindustryBridgeSystem : EntitySystem
         if (args.NewStatus != SessionStatus.InGame)
             return;
 
-        foreach (var (key, png) in _mindustrySprites)
-            RaiseNetworkEvent(new MindustrySpriteEvent { Key = key, Png = png }, args.Session);
+        foreach (var (key, bundle) in _mindustryBundles)
+            RaiseNetworkEvent(new MindustrySpriteAvailableEvent { Key = key, Hash = bundle.Hash }, args.Session);
 
         if (LastScene != null)
             RaiseNetworkEvent(LastScene, args.Session);

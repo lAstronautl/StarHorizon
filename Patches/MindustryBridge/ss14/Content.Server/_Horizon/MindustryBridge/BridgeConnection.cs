@@ -20,9 +20,9 @@ public sealed class BridgeConnection : IDisposable
     public const int ProtocolVersion = 2;
 
     /// <summary>
-    /// Longest line accepted, so a misbehaving peer can't make us buffer forever.
+    /// Longest line accepted, so a misbehaving peer can't make us buffer forever. A sprite file (base64) fits.
     /// </summary>
-    private const int MaxLineLength = 64 * 1024;
+    private const int MaxLineLength = 4 * 1024 * 1024;
 
     public readonly ConcurrentQueue<JsonObject> Inbox = new();
 

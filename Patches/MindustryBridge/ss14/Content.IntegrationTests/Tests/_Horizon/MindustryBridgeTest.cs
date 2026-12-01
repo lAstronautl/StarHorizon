@@ -12,6 +12,9 @@ using Content.Server._Horizon.MindustryBridge;
 using Content.Shared._Horizon.CCVar;
 using Content.Shared._Horizon.MindustryBridge;
 using Content.Shared.Stacks;
+using Content.Client._Horizon.MindustryBridge;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Robust.Shared.Maths;
 using Robust.Shared.Map;
 using Robust.Shared.GameObjects;
@@ -341,9 +344,109 @@ public sealed class MindustryBridgeTest
         return found;
     }
 
+    // ---- Sprites across the bridge ----
+
+    [Test]
+    public async Task MindustryGetsWholeRsiFromSs14()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var bridge = pair.Server.System<MindustryBridgeSystem>();
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        const string key = "ss14:rsi:Structures/Walls/solid.rsi";
+        fake.Send(new JsonObject { ["type"] = "sprite-request", ["key"] = key });
+
+        var files = new Dictionary<string, byte[]>();
+        var count = -1;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("sprite-file") is { } f)
+            {
+                if ((string?) f["key"] != key)
+                    continue;
+                count = (int) f["count"]!;
+                files[(string) f["name"]!] = Convert.FromBase64String((string) f["data"]!);
+            }
+
+            return count > 0 && files.Count == count;
+        }), "SS14 should send every file of the RSI");
+
+        using var meta = System.Text.Json.JsonDocument.Parse(files["meta.json"]);
+        var states = meta.RootElement.GetProperty("states").EnumerateArray().Select(st => st.GetProperty("name").GetString() + ".png").ToList();
+        Assert.That(states, Is.Not.Empty);
+        Assert.That(files.Keys.Where(k => k != "meta.json"), Is.EquivalentTo(states), "every state of the RSI, nothing else");
+        foreach (var state in states)
+            Assert.That(Image.Identify(files[state]), Is.Not.Null, $"{state} is a PNG");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    private static byte[] TestPng(byte r, byte g, byte b)
+    {
+        using var img = new Image<Rgba32>(32, 32, new Rgba32(r, g, b, 255));
+        using var stream = new MemoryStream();
+        img.SaveAsPng(stream);
+        return stream.ToArray();
+    }
+
+    [Test]
+    public async Task MindustrySpriteSetReachesSs14Clients()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var bridge = pair.Server.System<MindustryBridgeSystem>();
+        var clientSprites = pair.Client.System<MindustrySpriteCacheSystem>();
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        // SS14 asks Mindustry for a set and Mindustry answers file by file.
+        const string key = "md:block:test-block";
+        await pair.Server.WaitPost(() => bridge.RequestMindustrySprite(key));
+        var request = await RunUntilReceived(pair, fake, "sprite-request");
+        Assert.That((string?) request?["key"], Is.EqualTo(key));
+
+        var pngs = new Dictionary<string, byte[]> { ["test-block.png"] = TestPng(200, 80, 40), ["test-block-top.png"] = TestPng(40, 80, 200) };
+        var i = 0;
+        foreach (var (name, data) in pngs)
+        {
+            fake.Send(new JsonObject
+            {
+                ["type"] = "sprite-file", ["key"] = key, ["name"] = name, ["index"] = i++, ["count"] = pngs.Count,
+                ["data"] = Convert.ToBase64String(data),
+            });
+        }
+
+        Assert.That(await RunUntil(pair, () => bridge.GetMindustryBundle(key) is { Count: 2 }), "the server assembles the set");
+
+        var ready = false;
+        for (var tries = 0; tries < 60 && !ready; tries++)
+        {
+            await pair.RunTicksSync(5);
+            await pair.Client.WaitPost(() => ready = clientSprites.IsReady(key));
+        }
+        Assert.That(ready, "the set reaches the connected SS14 client");
+
+        await pair.Client.WaitAssertion(() =>
+        {
+            Assert.That(clientSprites.GetFiles(key), Is.EquivalentTo(pngs.Keys));
+            Assert.That(clientSprites.TryGetTexture(key, "test-block-top.png", out var texture));
+            Assert.That(texture.Size, Is.EqualTo(new Vector2i(32, 32)));
+        });
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>
     /// End to end with a real Mindustry dedicated server running the horizon-bridge mod and a map.
-    /// HORIZON_MINDUSTRY_E2E = "host:port;token;FIFO piped into the Mindustry server console".
+    /// HORIZON_MINDUSTRY_E2E = "host:port;token;FIFO piped into the Mindustry server console[;Mindustry server log]".
     /// </summary>
     [Test]
     public async Task RealMindustryRoundTrip()
@@ -389,6 +492,29 @@ public sealed class MindustryBridgeTest
             "Vars.world.tile(x, y).setNet(Vars.content.block(\"horizon-bridge-ss14-uplink\"), Team.sharded, 0); \"uplink placed\"\n");
         Assert.That(await RunUntil(pair, () => CountOnTile(entMan, grid, 1, 0, "MindustryCopper") > 0, 30f),
             "Copper fed into the Mindustry uplink by a conveyor should drop out of the receiver");
+
+        // Sprites: SS14 asks for Mindustry's conveyor (all its regions, from the Mindustry jar on that machine)...
+        await server.WaitPost(() => bridge.RequestMindustrySprite("md:block:conveyor"));
+        Assert.That(await RunUntil(pair, () => bridge.GetMindustryBundle("md:block:conveyor") is { } c
+                && c.ContainsKey("conveyor-0-0.png") && c.Keys.Count(k => k.StartsWith("conveyor-0-")) >= 2, 30f),
+            "SS14 should get the conveyor's sprite regions, animation frames included, from the real Mindustry");
+
+        // ...and Mindustry asks SS14 for the solid wall RSI.
+        await File.AppendAllTextAsync(parts[2],
+            "horizonbridge request ss14:rsi:Structures/Walls/solid.rsi\n");
+        if (parts.Length > 3)
+        {
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+            var seen = false;
+            while (!seen && DateTime.UtcNow < deadline)
+            {
+                await pair.RunTicksSync(Ticks(pair, 1f));
+                await File.AppendAllTextAsync(parts[2], "horizonbridge sprites\n");
+                await Task.Delay(500);
+                seen = File.ReadLines(parts[3]).Any(l => l.Contains("ss14:rsi:Structures/Walls/solid.rsi"));
+            }
+            Assert.That(seen, "Mindustry should get the SS14 wall RSI");
+        }
 
 
         await Disable(pair);

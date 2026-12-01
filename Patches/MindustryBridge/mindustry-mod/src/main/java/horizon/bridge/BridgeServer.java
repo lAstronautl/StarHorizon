@@ -7,6 +7,8 @@ import arc.util.serialization.Jval;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.gen.Building;
+import mindustry.gen.Call;
+import mindustry.gen.Player;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
 import mindustry.type.Item;
@@ -31,7 +33,7 @@ public class BridgeServer{
     public static final int VERSION = 2;
     public static final int MAX_UNACKED = 64;
     private static final long PING_MS = 5000, DEAD_MS = 15000, HELLO_MS = 5000, NACK_RETRY_MS = 2000;
-    private static final int MAX_LINE = 64 * 1024, SEEN_CAPACITY = 4096;
+    private static final int MAX_LINE = 4 * 1024 * 1024, SEEN_CAPACITY = 4096;
 
     private final int port;
     private final String token;
@@ -58,6 +60,19 @@ public class BridgeServer{
     /** Hologram units for SS14 people, by SS14 id. */
     private final Map<String, Unit> mirrors = new HashMap<>();
     private long lastPlayers;
+
+    /** Mindustry's own sprites, read from a client jar; null if none was configured. */
+    public MindustrySprites sprites;
+
+    /** Complete SS14 sprite sets (all files, base64) with their hash, kept for Mindustry clients. */
+    private final Map<String, String[]> ss14Hashes = new HashMap<>();
+    private final Map<String, Map<String, String>> ss14Bundles = new HashMap<>();
+    private final Map<String, Map<String, String>> ss14Incoming = new HashMap<>();
+    private final Map<String, Integer> ss14IncomingCount = new HashMap<>();
+    private final Set<String> ss14Requested = new HashSet<>();
+
+    /** Packets to Mindustry clients carry at most this many characters of base64 each. */
+    private static final int CHUNK = 30000;
 
     private final Set<Long> seen = new HashSet<>();
     private final ArrayDeque<Long> seenOrder = new ArrayDeque<>();
@@ -203,6 +218,8 @@ public class BridgeServer{
             case "status": send(Json.object("type", "status", "core", coreItems())); break;
             case "rift": handleRift(msg.get("tiles")); break;
             case "players": handlePlayers(msg.get("list")); break;
+            case "sprite-request": sendBundle(msg.getString("key", "")); break;
+            case "sprite-file": handleSpriteFile(msg); break;
             case "ping": send(Json.object("type", "pong")); break;
             case "pong": break;
             default: Log.warn("[horizon-bridge] Unknown message '@'", type);
@@ -305,6 +322,112 @@ public class BridgeServer{
             if(!send(Json.object("type", "items", "id", s.id, "item", s.item, "amount", s.amount))) return;
             unacked.put(s.id, s);
             it.remove();
+        }
+    }
+
+    // ---- sprites ----
+
+    /** Sends one of Mindustry's sprite sets to SS14, one file per message. */
+    private void sendBundle(String key){
+        Map<String, byte[]> files = sprites == null || key.length() > 256 ? null : sprites.bundle(key);
+        if(files == null){
+            send(Json.object("type", "sprite-missing", "key", key));
+            return;
+        }
+        int i = 0;
+        for(Map.Entry<String, byte[]> f : files.entrySet()){
+            send(Json.object("type", "sprite-file", "key", key, "name", f.getKey(), "index", i++, "count", files.size(),
+                "data", Base64.getEncoder().encodeToString(f.getValue())));
+        }
+    }
+
+    /** Asks SS14 for one of its sprite sets, once per connection. */
+    public void requestSs14(String key){
+        if(!connected() || ss14Bundles.containsKey(key) || !ss14Requested.add(key)) return;
+        send(Json.object("type", "sprite-request", "key", key));
+    }
+
+    public int ss14SpriteCount(){
+        return ss14Bundles.size();
+    }
+
+    public Set<String> ss14SpriteKeys(){
+        return ss14Bundles.keySet();
+    }
+
+    private static boolean safeName(String n){
+        return n != null && !n.isEmpty() && n.length() <= 128 && !n.contains("/") && !n.contains("\\") && !n.contains("..");
+    }
+
+    /** One file of an SS14 sprite set; when the last one arrives, Mindustry clients are told it exists. */
+    private void handleSpriteFile(Jval msg){
+        String key = msg.getString("key", ""), name = msg.getString("name", ""), data = msg.getString("data", null);
+        int count = msg.getInt("count", 0);
+        if(key.isEmpty() || key.length() > 256 || !safeName(name) || data == null || count <= 0 || count > 256) return;
+
+        Integer expected = ss14IncomingCount.get(key);
+        if(expected == null || expected != count){
+            ss14IncomingCount.put(key, count);
+            ss14Incoming.put(key, new LinkedHashMap<>());
+        }
+        Map<String, String> files = ss14Incoming.get(key);
+        files.put(name, data);
+        long size = 0;
+        for(String v : files.values()) size += v.length();
+        if(size > MindustrySprites.MAX_BUNDLE_BYTES * 4L / 3 + 1024){
+            ss14Incoming.remove(key);
+            ss14IncomingCount.remove(key);
+            return;
+        }
+        if(files.size() < count) return;
+
+        ss14Incoming.remove(key);
+        ss14IncomingCount.remove(key);
+        ss14Bundles.put(key, files);
+        String hash = hashOf(files);
+        ss14Hashes.put(key, new String[]{hash});
+        Call.clientPacketReliable("hb-avail", key + "\n" + hash);
+    }
+
+    private static String hashOf(Map<String, String> files){
+        try{
+            java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+            List<String> names = new ArrayList<>(files.keySet());
+            Collections.sort(names);
+            for(String n : names){
+                sha.update(n.getBytes(StandardCharsets.UTF_8));
+                sha.update(files.get(n).getBytes(StandardCharsets.US_ASCII));
+            }
+            StringBuilder hex = new StringBuilder();
+            for(byte b : sha.digest()) hex.append(String.format("%02x", b));
+            return hex.substring(0, 32);
+        }catch(java.security.NoSuchAlgorithmException e){
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** A Mindustry client asked for an SS14 sprite set: send it in chunks. */
+    public void sendBundleToPlayer(Player player, String key){
+        Map<String, String> files = ss14Bundles.get(key);
+        if(files == null) return;
+        String hash = ss14Hashes.get(key)[0];
+        int fileIndex = 0;
+        for(Map.Entry<String, String> f : files.entrySet()){
+            String data = f.getValue();
+            int chunks = Math.max(1, (data.length() + CHUNK - 1) / CHUNK);
+            for(int c = 0; c < chunks; c++){
+                String part = data.substring(c * CHUNK, Math.min(data.length(), (c + 1) * CHUNK));
+                Call.clientPacketReliable(player.con, "hb-file",
+                    key + "\n" + hash + "\n" + f.getKey() + "\n" + fileIndex + "\n" + files.size() + "\n" + c + "\n" + chunks + "\n" + part);
+            }
+            fileIndex++;
+        }
+    }
+
+    /** Tells a joining Mindustry player which SS14 sprite sets exist. */
+    public void announceTo(Player player){
+        for(Map.Entry<String, String[]> e : ss14Hashes.entrySet()){
+            Call.clientPacketReliable(player.con, "hb-avail", e.getKey() + "\n" + e.getValue()[0]);
         }
     }
 
@@ -511,6 +634,9 @@ public class BridgeServer{
         socket = null;
         writer = null;
         handshaken = false;
+        ss14Requested.clear();
+        ss14Incoming.clear();
+        ss14IncomingCount.clear();
         clearProxies();
         clearMirrors();
         try{

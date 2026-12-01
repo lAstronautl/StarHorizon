@@ -38,6 +38,80 @@ public sealed class Ss14SpriteExporter
     }
 
     /// <summary>
+    /// Most bytes one sprite set may have, so a huge RSI can't flood the bridge.
+    /// </summary>
+    public const int MaxBundleBytes = 2 * 1024 * 1024;
+
+    /// <summary>
+    /// Every file of a sprite set, by file name, or null if there is none:
+    /// <c>ss14:rsi:&lt;path&gt;</c> gives <c>meta.json</c> and every state PNG (all directions, frames and delays
+    /// stay in them), <c>ss14:tex:&lt;path&gt;</c> gives <c>texture.png</c>, and any other key gives <c>image.png</c>.
+    /// </summary>
+    public Dictionary<string, byte[]>? ExportBundle(string key)
+    {
+        try
+        {
+            if (key.StartsWith("ss14:rsi:"))
+                return Rsi(new ResPath(key["ss14:rsi:".Length..]));
+
+            if (key.StartsWith("ss14:tex:"))
+            {
+                var path = new ResPath(key["ss14:tex:".Length..]);
+                var full = path.IsRooted ? path : Textures / path;
+                return _res.TryContentFileRead(full, out var stream)
+                    ? new Dictionary<string, byte[]> { ["texture.png"] = ReadAll(stream) }
+                    : null;
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
+
+        return Export(key) is { } png ? new Dictionary<string, byte[]> { ["image.png"] = png } : null;
+    }
+
+    private Dictionary<string, byte[]>? Rsi(ResPath rsi)
+    {
+        var dir = rsi.IsRooted ? rsi : Textures / rsi;
+        if (!_res.TryContentFileRead(dir / "meta.json", out var metaStream))
+            return null;
+
+        var files = new Dictionary<string, byte[]> { ["meta.json"] = ReadAll(metaStream) };
+        var total = files["meta.json"].Length;
+
+        using var meta = JsonDocument.Parse(files["meta.json"]);
+        foreach (var state in meta.RootElement.GetProperty("states").EnumerateArray())
+        {
+            var name = state.GetProperty("name").GetString();
+            if (string.IsNullOrEmpty(name) || name.Contains('/') || name.Contains(".."))
+                continue;
+
+            if (!_res.TryContentFileRead(dir / $"{name}.png", out var png))
+                continue;
+
+            var bytes = ReadAll(png);
+            total += bytes.Length;
+            if (total > MaxBundleBytes)
+                return null;
+
+            files[$"{name}.png"] = bytes;
+        }
+
+        return files;
+    }
+
+    private static byte[] ReadAll(Stream stream)
+    {
+        using (stream)
+        using (var memory = new MemoryStream())
+        {
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }
+    }
+
+    /// <summary>
     /// PNG bytes for a key, or null if there is nothing to draw.
     /// </summary>
     public byte[]? Export(string key)

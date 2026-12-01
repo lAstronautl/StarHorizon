@@ -6,13 +6,35 @@ namespace Content.Shared._Horizon.MindustryBridge;
 // Mindustry server sends; positions are in tiles relative to the rift anchor (x east, y north).
 
 /// <summary>
-/// A Mindustry sprite (PNG) the client should know under <see cref="Key"/>. Sent once per key.
+/// Server → client: a set of Mindustry sprites is available under <see cref="Key"/>; <see cref="Hash"/> identifies
+/// its exact content. A client that has it cached loads it from disk, others ask with
+/// <see cref="MindustrySpriteRequestEvent"/>.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class MindustrySpriteEvent : EntityEventArgs
+public sealed class MindustrySpriteAvailableEvent : EntityEventArgs
 {
     public string Key = "";
-    public byte[] Png = Array.Empty<byte>();
+    public string Hash = "";
+}
+
+/// <summary>
+/// Client → server: send me the files of this sprite set.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class MindustrySpriteRequestEvent : EntityEventArgs
+{
+    public string Key = "";
+}
+
+/// <summary>
+/// Server → client: every file of a sprite set (PNG regions of a Mindustry block, unit or floor), by file name.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class MindustrySpriteBundleEvent : EntityEventArgs
+{
+    public string Key = "";
+    public string Hash = "";
+    public Dictionary<string, byte[]> Files = new();
 }
 
 [Serializable, NetSerializable]

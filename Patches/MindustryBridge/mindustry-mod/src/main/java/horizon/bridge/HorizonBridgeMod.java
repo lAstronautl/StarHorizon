@@ -25,7 +25,10 @@ public class HorizonBridgeMod extends Mod{
 
     @Override
     public void init(){
-        if(!Vars.headless) return; // the bridge runs on the dedicated server only
+        if(!Vars.headless){
+            RiftClient.init(); // clients only receive and draw what the server relays
+            return;
+        }
 
         String token = env("HORIZON_BRIDGE_TOKEN", Core.settings.getString("horizonbridge-token", ""));
         int port = Strings.parseInt(env("HORIZON_BRIDGE_PORT", ""), Core.settings.getInt("horizonbridge-port", 6570));
@@ -35,6 +38,15 @@ public class HorizonBridgeMod extends Mod{
         }
 
         bridge = new BridgeServer(port, token);
+        String spritesJar = env("HORIZON_BRIDGE_MINDUSTRY_JAR", Core.settings.getString("horizonbridge-mindustry-jar", ""));
+        if(!spritesJar.isEmpty()){
+            bridge.sprites = new MindustrySprites(new java.io.File(spritesJar));
+            if(!bridge.sprites.available()) Log.warn("[horizon-bridge] Mindustry jar for sprites not found: @", spritesJar);
+        }else{
+            Log.warn("[horizon-bridge] No Mindustry client jar set (HORIZON_BRIDGE_MINDUSTRY_JAR); SS14 won't get Mindustry sprites.");
+        }
+        Vars.netServer.addPacketHandler("hb-req", (player, key) -> bridge.sendBundleToPlayer(player, key));
+        arc.Events.on(mindustry.game.EventType.PlayerJoin.class, e -> bridge.announceTo(e.player));
         bridge.start();
         Timer.schedule(() -> Core.app.post(bridge::tick), 0.5f, 0.5f);
         Timer.schedule(() -> Core.app.post(bridge::fastTick), 0.1f, 0.1f);
@@ -59,6 +71,17 @@ public class HorizonBridgeMod extends Mod{
                     for(int i = 0; i < amount; i++) bridge.offer(item);
                     Log.info("[horizon-bridge] Queued @ @ for SS14", amount, item.name);
                 }
+            }else if(args.length == 2 && args[0].equals("mindustry-jar")){
+                Core.settings.put("horizonbridge-mindustry-jar", args[1]);
+                Log.info("[horizon-bridge] Mindustry jar for sprites saved. Restart the server to apply.");
+            }else if(args.length == 2 && args[0].equals("request")){
+                if(bridge == null) Log.err("[horizon-bridge] Bridge off");
+                else{
+                    bridge.requestSs14(args[1]);
+                    Log.info("[horizon-bridge] Asked SS14 for @", args[1]);
+                }
+            }else if(args.length == 1 && args[0].equals("sprites")){
+                Log.info("[horizon-bridge] SS14 sprite sets: @ @", bridge == null ? 0 : bridge.ss14SpriteCount(), bridge == null ? "" : bridge.ss14SpriteKeys());
             }else if(args.length == 2 && args[0].equals("port")){
                 Core.settings.put("horizonbridge-port", Strings.parseInt(args[1], 6570));
                 Log.info("[horizon-bridge] Port saved. Restart the server to apply.");
