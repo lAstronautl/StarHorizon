@@ -1,0 +1,66 @@
+# MODLOG: заводы в духе Mindustry
+
+Журнал работы по циклу `mod-any-game` из [universal-modder](https://github.com/rehan-remade/universal-modder).
+Что делает модуль, описано в `README.md`. Здесь записано, как его проверять и обо что спотыкались.
+
+## Маршрут
+- Поиск по базе знаний (`um kb search`): заметок по SS14/RobustToolbox нет. Есть заметка по Mindustry
+  (её мод-API) и по Factorio-конвейерам в Minecraft (идеи блокировки и сканирования).
+- Выбран `mashup-mods` → Pattern 1 «port the content». Правила Mindustry переписаны как родной
+  контент SS14: C#-система, YAML-рецепты, собственные спрайты. Mindustry не запускается и не
+  поставляется. Passthrough (две игры одновременно) отвергнут: нужна механика, а не внешний вид.
+- Не ломать то, что уже есть: конвейеры SS14 используются как есть, разгрузчик умеет
+  разгружать бункер существующего `OreMiningDrill`.
+
+## Оракул: интеграционные тесты
+`Content.IntegrationTests/Tests/_Horizon/FactoryTest.cs`, 13 тестов на настоящем сервере:
+
+| Тест | Что доказывает |
+|---|---|
+| `OreFromCrateEndsUpAsSheetsInCollector` | Целая линия через настоящий конвейер: ящик → разгрузчик → лента → плавильня → приёмник |
+| `SmelterTurnsOreIntoSheets`, `AlloyFurnaceNeedsBothInputs` | Рецепты, в том числе с двумя входами |
+| `UnpoweredMachineDoesNothing` | Без питания машина стоит |
+| `BlockedOutputStallsAndResumes` | Заваленный выход останавливает машину, после расчистки она продолжает |
+| `BufferTakesOnlyWhatRecipesNeed` | Буфер берёт не больше 10 крафтов и не трогает ненужное |
+| `RotatedMachineOutputsWhereItsArrowPoints` | Выход по стрелке после поворота |
+| `UnloaderEmptiesCrateBehindIt`, `UnloaderFilterPullsOnlyOneKind` | Разгрузчик и его фильтр |
+| `LockedRecipeIsTheOnlyOneRun` | Закреплённый рецепт |
+| `DrillMinesAdjacentVeins`, `DrillMinesTheDominantOre` | Бур, выбор руды, порода не разрушается |
+| `CollectorStoresDeliveredItems` | Приёмник |
+
+Запуск:
+```
+dotnet build Content.IntegrationTests/Content.IntegrationTests.csproj
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj --no-build \
+  --filter "FullyQualifiedName~FactoryTest" --logger trx
+```
+Ещё проверено:
+- `MaterialArbitrageTest` проходит;
+- YAML-линтер не находит ошибок в новых файлах;
+- `um publish check` по всем 36 файлам против клона Mindustry: PASS, ни одного скопированного файла.
+
+**Не проверено:** игра живым человеком, внешний вид при настоящем освещении, баланс.
+
+## Грабли
+1. **Все интеграционные тесты (и YAML-линтер) падают при старте пула в чистом окружении** с ошибкой
+   «migration 'AdminLogs' cannot be executed in a transaction». EF пишет WARN при миграции SQLite, а
+   пул валит тест на любом WARN. Существующие тесты падают так же. Для локального прогона можно
+   временно поднять `FailureLogLevel` до `Error` в `PoolManager.cs`. В репозиторий это не закоммичено.
+2. **Тест «Skipped» без причины.** Пара не возвращена в пул, срабатывает `Assert.Warn("Test was
+   dirty-disposed.")`, а vstest показывает предупреждение как Skipped. Каждый тест должен
+   заканчиваться `await pair.CleanReturnAsync();`.
+3. **Предмет лежит на работающем конвейере и не едет.** На тестовой сетке нет гравитации, а в
+   невесомости конвейеры SS14 ничего не двигают. В тестах гравитация включается в `MakeFloor`. На
+   станциях она есть.
+4. **Разгрузчик не видит ящик позади себя.** Ящики обычно не заякорены, поэтому поиск идёт через
+   `EntityLookupSystem` по клетке, а не через заякоренные сущности.
+5. **Сборка `Robust.Shared` с сотнями CS0246** (Lidgren, NetSerializer): нужны вложенные сабмодули,
+   `git submodule update --init --recursive` внутри `RobustToolbox`.
+6. **Запуск в контейнере** (если понадобится): нет IPv6, поэтому `--cvar net.bindto=0.0.0.0`;
+   `auth.mode` — число (`2`). Клиенту под Xvfb нужен `ALSOFT_DRIVERS=null`, иначе он падает на
+   загрузке звуков с ключом 0.
+
+## Дальше
+- Баланс времени крафта, потребления и стоимости постройки.
+- Сортировщик и переливной затвор (sorter и overflow gate из Mindustry).
+- Возможно, открывать машины через исследования, а не бесплатной постройкой.

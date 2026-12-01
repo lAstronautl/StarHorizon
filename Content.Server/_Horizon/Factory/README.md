@@ -37,7 +37,7 @@
 - Прототипы: `Resources/Prototypes/_Horizon/Entities/Structures/Machines/factory.yml`,
   постройка: `Resources/Prototypes/_Horizon/Recipes/Construction/{factory.yml,Graphs/factory.yml}`.
 - Спрайты: `Resources/Textures/_Horizon/Structures/Machines/Factory/` — собственный пиксель-арт.
-- Тесты: `Content.IntegrationTests/Tests/_Horizon/FactoryTest.cs`.
+- Тесты: `Content.IntegrationTests/Tests/_Horizon/FactoryTest.cs` (13 штук; как запускать и известные проблемы окружения — в `MODLOG.md`).
 
 ## Связь с Mindustry
 
