@@ -17,7 +17,11 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using System.Numerics;
 using Robust.Shared.Configuration;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Enums;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
+using Content.Shared.SubFloor;
 
 namespace Content.Server._Horizon.MindustryBridge;
 
@@ -39,6 +43,9 @@ public sealed class MindustryBridgeSystem : EntitySystem
     [Dependency] private readonly MobStateSystem _mobState = default!;
     [Dependency] private readonly SharedMapSystem _map = default!;
     [Dependency] private readonly TagSystem _tag = default!;
+    [Dependency] private readonly IResourceManager _res = default!;
+    [Dependency] private readonly ITileDefinitionManager _tileDefs = default!;
+    [Dependency] private readonly ISharedPlayerManager _players = default!;
 
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
 
@@ -61,24 +68,14 @@ public sealed class MindustryBridgeSystem : EntitySystem
     /// </summary>
     private const float PlayersInterval = 0.1f;
 
-    /// <summary>
-    /// Mirrors disappear when no snapshot came for this long.
-    /// </summary>
-    private static readonly TimeSpan MirrorTimeout = TimeSpan.FromSeconds(2);
-
-    public const string MirrorPrototype = "MindustryDroneMirror";
-
-    private const float RiftInterval = 0.5f;
+    private const float SceneInterval = 0.5f;
 
     /// <summary>
-    /// Stand-in prototypes for each structure kind built on the Mindustry side of the rift.
+    /// Largest sprite accepted from Mindustry, in bytes.
     /// </summary>
-    private static readonly Dictionary<string, string> ProxyPrototypes = new()
-    {
-        ["conveyor"] = "MindustryRiftConveyor",
-        ["wall"] = "MindustryRiftWall",
-        ["block"] = "MindustryRiftBlock",
-    };
+    private const int MaxSpriteBytes = 256 * 1024;
+
+    public const string HumanSpriteKey = "ss14:human";
 
     /// <summary>
     /// How many received ids to remember for dropping repeats.
@@ -108,15 +105,30 @@ public sealed class MindustryBridgeSystem : EntitySystem
 
     private float _accumulator;
     private float _playersAccumulator;
-    private float _riftAccumulator;
+    private float _sceneAccumulator;
+
+    private Ss14SpriteExporter _exporter = default!;
 
     /// <summary>
-    /// Proxies placed for Mindustry structures, by offset from the rift anchor.
+    /// Our sprite keys Mindustry already has on this connection (or that have nothing to draw).
     /// </summary>
-    private readonly Dictionary<Vector2i, EntityUid> _proxies = new();
+    private readonly HashSet<string> _spritesSent = new();
+    private readonly HashSet<string> _spritesEmpty = new();
 
-    private readonly Dictionary<string, EntityUid> _mirrors = new();
-    private DateTime _lastPlayers;
+    /// <summary>
+    /// Mindustry sprites received, kept for clients that join later.
+    /// </summary>
+    private readonly Dictionary<string, byte[]> _mindustrySprites = new();
+
+    /// <summary>
+    /// Mindustry sprite keys received so far.
+    /// </summary>
+    public IReadOnlyCollection<string> MindustrySpriteKeys => _mindustrySprites.Keys;
+
+    /// <summary>
+    /// The last Mindustry half scene relayed to clients.
+    /// </summary>
+    public MindustrySceneEvent? LastScene { get; private set; }
 
     private Dictionary<string, string> _toStack = new();
     private Dictionary<string, string> _toMindustry = new();
@@ -151,11 +163,14 @@ public sealed class MindustryBridgeSystem : EntitySystem
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
 
         LoadItemTable();
+        _exporter = new Ss14SpriteExporter(_res, _proto, _tileDefs);
+        _players.PlayerStatusChanged += OnPlayerStatusChanged;
     }
 
     public override void Shutdown()
     {
         base.Shutdown();
+        _players.PlayerStatusChanged -= OnPlayerStatusChanged;
         Disconnect("shutdown");
     }
 
@@ -190,15 +205,13 @@ public sealed class MindustryBridgeSystem : EntitySystem
         {
             _playersAccumulator = 0f;
             SendPlayers();
-            if (_mirrors.Count > 0 && DateTime.UtcNow - _lastPlayers > MirrorTimeout)
-                ClearMirrors();
         }
 
-        _riftAccumulator += frameTime;
-        if (_riftAccumulator >= RiftInterval)
+        _sceneAccumulator += frameTime;
+        if (_sceneAccumulator >= SceneInterval)
         {
-            _riftAccumulator = 0f;
-            SendRift();
+            _sceneAccumulator = 0f;
+            SendScene();
         }
 
         _accumulator += frameTime;
@@ -310,8 +323,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
         _helloSent = false;
         _handshaken = false;
         CoreItems = null;
-        ClearMirrors();
-        ClearProxies();
+        _spritesSent.Clear();
 
         // Everything not acknowledged goes back in line for the next connection.
         foreach (var shipment in _unacked.Values.OrderBy(s => s.Id))
@@ -370,13 +382,15 @@ public sealed class MindustryBridgeSystem : EntitySystem
                     CoreItems = null;
                 }
                 break;
-            case "rift":
-                if (message["tiles"] is JsonArray tiles)
-                    HandleRift(tiles);
+            case "sprite":
+                HandleSprite(message);
+                break;
+            case "scene":
+                HandleScene(message);
                 break;
             case "players":
                 if (message["list"] is JsonArray list)
-                    HandlePlayers(list);
+                    HandleUnits(list);
                 break;
             case "ping":
                 _conn?.Send(new JsonObject { ["type"] = "pong" });
@@ -463,7 +477,21 @@ public sealed class MindustryBridgeSystem : EntitySystem
 
     #endregion
 
-    #region Players
+    #region Rift
+
+    /// <summary>
+    /// Mindustry rotation (0 east, 1 north, 2 west, 3 south) of an SS14 rotation (0° faces south).
+    /// </summary>
+    public static int ToMindustryRotation(Angle angle)
+    {
+        var quarter = (int) Math.Round(angle.Reduced().Degrees / 90.0);
+        return ((quarter - 1) % 4 + 4) % 4;
+    }
+
+    public static Angle FromMindustryRotation(int rotation)
+    {
+        return Angle.FromDegrees(((rotation % 4 + 4) % 4 + 1) * 90 % 360);
+    }
 
     /// <summary>
     /// The rift that anchors the shared frame, or null. With several, the oldest one wins.
@@ -485,7 +513,87 @@ public sealed class MindustryBridgeSystem : EntitySystem
     }
 
     /// <summary>
-    /// Sends the living humanoids inside the rift, in tiles relative to its anchor (x east, y north).
+    /// Sends a sprite to Mindustry unless it already has it. False if the key has nothing to draw.
+    /// </summary>
+    private bool EnsureSpriteSent(string key)
+    {
+        if (_spritesSent.Contains(key))
+            return true;
+        if (_spritesEmpty.Contains(key) || _conn == null)
+            return false;
+
+        var png = _exporter.Export(key);
+        if (png == null)
+        {
+            _spritesEmpty.Add(key);
+            return false;
+        }
+
+        _conn.Send(new JsonObject { ["type"] = "sprite", ["key"] = key, ["png"] = Convert.ToBase64String(png) });
+        _spritesSent.Add(key);
+        return true;
+    }
+
+    /// <summary>
+    /// Sends SS14's half of the rift (west of the line): floor tiles and anchored structures, with their sprites.
+    /// </summary>
+    private void SendScene()
+    {
+        if (!Connected || _conn == null)
+            return;
+
+        var floors = new JsonArray();
+        var builds = new JsonArray();
+        int halfWidth = 0, halfHeight = 0;
+
+        if (FindRift() is { } rift && rift.Comp2.GridUid is { } gridUid && TryComp(gridUid, out MapGridComponent? grid))
+        {
+            halfWidth = rift.Comp1.HalfWidth;
+            halfHeight = rift.Comp1.HalfHeight;
+            var center = _map.TileIndicesFor(gridUid, grid, rift.Comp2.Coordinates);
+
+            for (var x = -halfWidth; x < 0; x++)
+            {
+                for (var y = -halfHeight; y <= halfHeight; y++)
+                {
+                    var tile = center + new Vector2i(x, y);
+                    var tileRef = _map.GetTileRef(gridUid, grid, tile);
+                    if (tileRef.Tile.IsEmpty)
+                        continue;
+
+                    var floorKey = "ss14:tile:" + _tileDefs[tileRef.Tile.TypeId].ID;
+                    if (EnsureSpriteSent(floorKey))
+                        floors.Add(new JsonArray(x, y, floorKey));
+
+                    var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
+                    var count = 0;
+                    while (anchored.MoveNext(out var ent) && count < 4)
+                    {
+                        var uid = ent.Value;
+                        if (HasComp<SubFloorHideComponent>(uid) || HasComp<MindustryRiftComponent>(uid)
+                            || MetaData(uid).EntityPrototype is not { } proto)
+                            continue;
+
+                        var key = "ss14:proto:" + proto.ID;
+                        if (!EnsureSpriteSent(key))
+                            continue;
+
+                        var degrees = MathF.Round((float) Transform(uid).LocalRotation.Reduced().Degrees);
+                        builds.Add(new JsonArray(x, y, key, degrees, 1));
+                        count++;
+                    }
+                }
+            }
+        }
+
+        _conn.Send(new JsonObject
+        {
+            ["type"] = "scene", ["w"] = halfWidth, ["h"] = halfHeight, ["floors"] = floors, ["builds"] = builds,
+        });
+    }
+
+    /// <summary>
+    /// Sends the living people in the rift rectangle (both halves), in tiles relative to the anchor.
     /// </summary>
     private void SendPlayers()
     {
@@ -493,11 +601,12 @@ public sealed class MindustryBridgeSystem : EntitySystem
             return;
 
         var list = new JsonArray();
-        if (FindRift() is { } rift)
+        if (FindRift() is { } rift && EnsureSpriteSent(HumanSpriteKey))
         {
             var origin = rift.Comp2.LocalPosition;
             var grid = rift.Comp2.GridUid;
-            var range = rift.Comp1.Radius + 0.5f;
+            var rangeX = rift.Comp1.HalfWidth + 0.5f;
+            var rangeY = rift.Comp1.HalfHeight + 0.5f;
 
             var query = EntityQueryEnumerator<HumanoidAppearanceComponent, TransformComponent>();
             while (query.MoveNext(out var uid, out _, out var xform))
@@ -506,7 +615,7 @@ public sealed class MindustryBridgeSystem : EntitySystem
                     continue;
 
                 var offset = xform.LocalPosition - origin;
-                if (MathF.Abs(offset.X) > range || MathF.Abs(offset.Y) > range)
+                if (MathF.Abs(offset.X) > rangeX || MathF.Abs(offset.Y) > rangeY)
                     continue;
 
                 list.Add(new JsonObject
@@ -515,6 +624,8 @@ public sealed class MindustryBridgeSystem : EntitySystem
                     ["name"] = Name(uid),
                     ["x"] = MathF.Round(offset.X, 2),
                     ["y"] = MathF.Round(offset.Y, 2),
+                    ["key"] = HumanSpriteKey,
+                    ["rot"] = 0,
                 });
             }
         }
@@ -522,246 +633,97 @@ public sealed class MindustryBridgeSystem : EntitySystem
         _conn.Send(new JsonObject { ["type"] = "players", ["list"] = list });
     }
 
-    /// <summary>
-    /// Places one mirror per Mindustry player in the rift and removes the ones that left.
-    /// </summary>
-    private void HandlePlayers(JsonArray list)
+    private void HandleSprite(JsonObject message)
     {
-        _lastPlayers = DateTime.UtcNow;
+        if ((string?) message["key"] is not { Length: > 0 and <= 128 } key || (string?) message["png"] is not { } base64)
+            return;
 
-        if (FindRift() is not { } rift)
+        byte[] png;
+        try
         {
-            ClearMirrors();
+            png = Convert.FromBase64String(base64);
+        }
+        catch (FormatException)
+        {
             return;
         }
 
-        var seen = new HashSet<string>();
+        if (png.Length > MaxSpriteBytes)
+            return;
+
+        _mindustrySprites[key] = png;
+        RaiseNetworkEvent(new MindustrySpriteEvent { Key = key, Png = png });
+    }
+
+    private void HandleScene(JsonObject message)
+    {
+        if (FindRift() is not { } rift)
+            return;
+
+        var scene = new MindustrySceneEvent
+        {
+            Rift = GetNetEntity(rift.Owner),
+            HalfWidth = Math.Clamp((int?) message["w"] ?? 0, 0, 64),
+            HalfHeight = Math.Clamp((int?) message["h"] ?? 0, 0, 64),
+        };
+
+        if (message["floors"] is JsonArray floors)
+        {
+            foreach (var node in floors)
+            {
+                if (node is JsonArray f && f.Count >= 3 && (int?) f[0] is { } x && (int?) f[1] is { } y && (string?) f[2] is { } key)
+                    scene.Floors.Add(new RiftTile { X = (short) x, Y = (short) y, Key = key });
+            }
+        }
+
+        if (message["builds"] is JsonArray builds)
+        {
+            foreach (var node in builds)
+            {
+                if (node is JsonArray b && b.Count >= 5 && (float?) b[0] is { } x && (float?) b[1] is { } y
+                    && (string?) b[2] is { } key && (float?) b[3] is { } rot && (float?) b[4] is { } size)
+                    scene.Builds.Add(new RiftBuild { X = (short) MathF.Round(x), Y = (short) MathF.Round(y), Key = key, Rotation = rot, Size = size });
+            }
+        }
+
+        LastScene = scene;
+        RaiseNetworkEvent(scene);
+    }
+
+    private void HandleUnits(JsonArray list)
+    {
+        if (FindRift() is not { } rift)
+            return;
+
+        var units = new MindustryUnitsEvent { Rift = GetNetEntity(rift.Owner) };
         foreach (var node in list)
         {
-            if (node is not JsonObject entry
-                || (string?) entry["id"] is not { } id
-                || (float?) entry["x"] is not { } x
-                || (float?) entry["y"] is not { } y
-                || !float.IsFinite(x) || !float.IsFinite(y)
-                || MathF.Abs(x) > 500 || MathF.Abs(y) > 500)
+            if (node is not JsonObject e || (float?) e["x"] is not { } x || (float?) e["y"] is not { } y
+                || !float.IsFinite(x) || !float.IsFinite(y) || (string?) e["key"] is not { } key)
                 continue;
 
-            seen.Add(id);
-            var coords = new EntityCoordinates(rift.Comp2.ParentUid, rift.Comp2.LocalPosition + new Vector2(x, y));
-
-            if (!_mirrors.TryGetValue(id, out var mirror) || TerminatingOrDeleted(mirror))
+            units.Units.Add(new RiftUnit
             {
-                mirror = Spawn(MirrorPrototype, coords);
-                EnsureComp<MindustryMirrorComponent>(mirror).RemoteId = id;
-                _mirrors[id] = mirror;
-            }
-            else
-            {
-                _transform.SetCoordinates(mirror, coords);
-            }
-
-            var name = (string?) entry["name"];
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                var label = Loc.GetString("mindustry-bridge-mirror-name", ("name", name.Length > 32 ? name[..32] : name));
-                if (Name(mirror) != label)
-                    _meta.SetEntityName(mirror, label);
-            }
+                X = x, Y = y, Key = key, Rotation = (float?) e["rot"] ?? 0f, Name = (string?) e["name"] ?? "",
+            });
         }
 
-        foreach (var (id, mirror) in _mirrors.ToArray())
-        {
-            if (seen.Contains(id))
-                continue;
-
-            QueueDel(mirror);
-            _mirrors.Remove(id);
-        }
-    }
-
-    private void ClearMirrors()
-    {
-        foreach (var mirror in _mirrors.Values)
-            QueueDel(mirror);
-        _mirrors.Clear();
-    }
-
-    #endregion
-
-    #region Rift structures
-
-    /// <summary>
-    /// Mindustry rotation (0 east, 1 north, 2 west, 3 south) of an SS14 rotation (0° faces south).
-    /// </summary>
-    public static int ToMindustryRotation(Angle angle)
-    {
-        var quarter = (int) Math.Round(angle.Reduced().Degrees / 90.0);
-        return ((quarter - 1) % 4 + 4) % 4;
-    }
-
-    public static Angle FromMindustryRotation(int rotation)
-    {
-        return Angle.FromDegrees(((rotation % 4 + 4) % 4 + 1) * 90 % 360);
+        RaiseNetworkEvent(units);
     }
 
     /// <summary>
-    /// What kind of rift structure an SS14 entity is, or null if it doesn't cross the rift.
+    /// A player who just joined gets every Mindustry sprite received so far.
     /// </summary>
-    private (string Kind, int Rotation)? Classify(EntityUid uid)
+    private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
     {
-        if (HasComp<MindustryRiftProxyComponent>(uid) || HasComp<MindustryRiftComponent>(uid) || HasComp<MindustryMirrorComponent>(uid))
-            return null;
-
-        if (HasComp<ConveyorComponent>(uid))
-            return ("conveyor", ToMindustryRotation(Transform(uid).LocalRotation));
-
-        if (_tag.HasTag(uid, WallTag))
-            return ("wall", 0);
-
-        if (HasComp<FactoryCrafterComponent>(uid) || HasComp<FactoryDrillComponent>(uid) || HasComp<FactoryUnloaderComponent>(uid)
-            || HasComp<FactoryCollectorComponent>(uid) || HasComp<FactoryItemTurretComponent>(uid)
-            || HasComp<MindustryBridgeTransmitterComponent>(uid) || HasComp<MindustryBridgeReceiverComponent>(uid))
-            return ("block", 0);
-
-        return null;
-    }
-
-    /// <summary>
-    /// The SS14 structure on a tile that crosses the rift: conveyors first, then walls, then other blocks.
-    /// </summary>
-    private (string Kind, int Rotation)? OwnStructureAt(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
-    {
-        (string Kind, int Rotation)? best = null;
-        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
-        while (anchored.MoveNext(out var ent))
-        {
-            if (Classify(ent.Value) is not { } found)
-                continue;
-
-            if (best == null || Priority(found.Kind) < Priority(best.Value.Kind))
-                best = found;
-        }
-
-        return best;
-
-        static int Priority(string kind) => kind switch { "conveyor" => 0, "wall" => 1, _ => 2 };
-    }
-
-    private bool TryGetRiftTile(out Entity<MindustryRiftComponent, TransformComponent> rift, out EntityUid gridUid,
-        out MapGridComponent grid, out Vector2i center)
-    {
-        rift = default;
-        gridUid = default;
-        grid = default!;
-        center = default;
-
-        if (FindRift() is not { } found || found.Comp2.GridUid is not { } g || !TryComp(g, out MapGridComponent? gridComp))
-            return false;
-
-        rift = found;
-        gridUid = g;
-        grid = gridComp;
-        center = _map.TileIndicesFor(g, gridComp, found.Comp2.Coordinates);
-        return true;
-    }
-
-    /// <summary>
-    /// Sends the structures SS14 players built in the rift (not the proxies the bridge placed).
-    /// </summary>
-    private void SendRift()
-    {
-        if (!Connected || _conn == null)
+        if (args.NewStatus != SessionStatus.InGame)
             return;
 
-        var tiles = new JsonArray();
-        var radius = 0;
-        if (TryGetRiftTile(out var rift, out var gridUid, out var grid, out var center))
-        {
-            radius = rift.Comp1.Radius;
-            for (var x = -radius; x <= radius; x++)
-            {
-                for (var y = -radius; y <= radius; y++)
-                {
-                    if (OwnStructureAt(gridUid, grid, center + new Vector2i(x, y)) is not { } found)
-                        continue;
+        foreach (var (key, png) in _mindustrySprites)
+            RaiseNetworkEvent(new MindustrySpriteEvent { Key = key, Png = png }, args.Session);
 
-                    tiles.Add(new JsonObject { ["x"] = x, ["y"] = y, ["kind"] = found.Kind, ["rot"] = found.Rotation });
-                }
-            }
-        }
-
-        _conn.Send(new JsonObject { ["type"] = "rift", ["radius"] = radius, ["tiles"] = tiles });
-    }
-
-    /// <summary>
-    /// Makes the proxies match the Mindustry side's latest snapshot of its structures in the rift.
-    /// </summary>
-    private void HandleRift(JsonArray tiles)
-    {
-        if (!TryGetRiftTile(out var rift, out var gridUid, out var grid, out var center))
-        {
-            ClearProxies();
-            return;
-        }
-
-        var radius = rift.Comp1.Radius;
-        var wanted = new Dictionary<Vector2i, (string Kind, int Rotation)>();
-        foreach (var node in tiles)
-        {
-            if (node is not JsonObject entry
-                || (int?) entry["x"] is not { } x || (int?) entry["y"] is not { } y
-                || Math.Abs(x) > radius || Math.Abs(y) > radius
-                || (string?) entry["kind"] is not { } kind || !ProxyPrototypes.ContainsKey(kind))
-                continue;
-
-            wanted[new Vector2i(x, y)] = (kind, (int?) entry["rot"] ?? 0);
-        }
-
-        // Drop proxies that are gone on the Mindustry side, changed, or were removed here.
-        foreach (var (offset, proxy) in _proxies.ToArray())
-        {
-            if (!TerminatingOrDeleted(proxy)
-                && wanted.TryGetValue(offset, out var want)
-                && TryComp<MindustryRiftProxyComponent>(proxy, out var comp)
-                && comp.Kind == want.Kind && comp.Rotation == want.Rotation)
-                continue;
-
-            if (!TerminatingOrDeleted(proxy))
-                QueueDel(proxy);
-            _proxies.Remove(offset);
-        }
-
-        foreach (var (offset, want) in wanted)
-        {
-            if (_proxies.ContainsKey(offset))
-                continue;
-
-            var tile = center + offset;
-            // A structure built here in SS14 keeps its tile; Mindustry's shows only in Mindustry.
-            if (OwnStructureAt(gridUid, grid, tile) != null)
-                continue;
-
-            var coords = _map.GridTileToLocal(gridUid, grid, tile);
-            var proxy = Spawn(ProxyPrototypes[want.Kind], coords);
-            if (want.Kind == "conveyor")
-                _transform.SetLocalRotation(proxy, FromMindustryRotation(want.Rotation));
-
-            var proxyComp = EnsureComp<MindustryRiftProxyComponent>(proxy);
-            proxyComp.Kind = want.Kind;
-            proxyComp.Rotation = want.Rotation;
-            _proxies[offset] = proxy;
-        }
-    }
-
-    private void ClearProxies()
-    {
-        foreach (var proxy in _proxies.Values)
-        {
-            if (!TerminatingOrDeleted(proxy))
-                QueueDel(proxy);
-        }
-
-        _proxies.Clear();
+        if (LastScene != null)
+            RaiseNetworkEvent(LastScene, args.Session);
     }
 
     #endregion

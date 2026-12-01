@@ -77,6 +77,7 @@ public final class RiftContent{
             drawCell = false;
             canDrown = false;
             isEnemy = false;
+            engineSize = 0f; // a hologram has no engine flame
         }};
     }
 }
