@@ -121,9 +121,9 @@ public sealed class MindustryBridgeTest
     {
         await pair.Server.WaitPost(() =>
         {
-            pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeToken, token);
-            pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeAddress, address);
-            pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeEnabled, true);
+            pair.Server.CfgMan.SetCVar(MindustryBridgeCVars.Token, token);
+            pair.Server.CfgMan.SetCVar(MindustryBridgeCVars.Address, address);
+            pair.Server.CfgMan.SetCVar(MindustryBridgeCVars.Enabled, true);
         });
     }
 
@@ -154,7 +154,7 @@ public sealed class MindustryBridgeTest
 
     private static async Task Disable(Pair.TestPair pair)
     {
-        await pair.Server.WaitPost(() => pair.Server.CfgMan.SetCVar(HorizonCCVars.MindustryBridgeEnabled, false));
+        await pair.Server.WaitPost(() => pair.Server.CfgMan.SetCVar(MindustryBridgeCVars.Enabled, false));
         await pair.RunTicksSync(2);
     }
 

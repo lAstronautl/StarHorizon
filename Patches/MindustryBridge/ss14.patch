@@ -1,0 +1,37 @@
+diff --git a/Content.Server/_Horizon/Medical/Surgery/OrganSystem.cs b/Content.Server/_Horizon/Medical/Surgery/OrganSystem.cs
+index f8ea0ab0a..bf2105dc8 100644
+--- a/Content.Server/_Horizon/Medical/Surgery/OrganSystem.cs
++++ b/Content.Server/_Horizon/Medical/Surgery/OrganSystem.cs
+@@ -117,7 +117,8 @@ private void OnTongueImplanted(Entity<OrganTongueComponent> ent, ref OrganAddedT
+     private void OnTongueExtracted(Entity<OrganTongueComponent> ent, ref OrganRemovedFromBodyEvent args)
+     {
+         ent.Comp.IsMuted = true;
+-        if (HasComp<MutedComponent>(args.OldBody))
++        // The body is being deleted (round cleanup, gibbing): nothing to mute.
++        if (TerminatingOrDeleted(args.OldBody) || HasComp<MutedComponent>(args.OldBody))
+             return;
+ 
+         AddComp<MutedComponent>(args.OldBody);
+diff --git a/Resources/Prototypes/_NF/Entities/Markers/Spawners/Random/Salvage/minerals.yml b/Resources/Prototypes/_NF/Entities/Markers/Spawners/Random/Salvage/minerals.yml
+index dbedeb09a..cf6071ed6 100644
+--- a/Resources/Prototypes/_NF/Entities/Markers/Spawners/Random/Salvage/minerals.yml
++++ b/Resources/Prototypes/_NF/Entities/Markers/Spawners/Random/Salvage/minerals.yml
+@@ -858,6 +858,18 @@
+       weight: 0.01
+     - id: NFAsteroidRockElementalSpawner
+       weight: 0.08
++    # Horizon: Mindustry ores
++    - id: AsteroidRockMindustryCopper
++      weight: 0.04
++    - id: AsteroidRockMindustryLead
++      weight: 0.04
++    - id: AsteroidRockMindustryScrap
++      weight: 0.03
++    - id: AsteroidRockMindustryTitanium
++      weight: 0.02
++    - id: AsteroidRockMindustryThorium
++      weight: 0.01
++    # End Horizon
+ 
+ - type: entity
+   id: NFAsteroidMineralSoft

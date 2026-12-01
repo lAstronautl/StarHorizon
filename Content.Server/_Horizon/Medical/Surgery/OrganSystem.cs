@@ -117,8 +117,7 @@ public sealed class OrganSystem : EntitySystem
     private void OnTongueExtracted(Entity<OrganTongueComponent> ent, ref OrganRemovedFromBodyEvent args)
     {
         ent.Comp.IsMuted = true;
-        // The body is being deleted (round cleanup, gibbing): nothing to mute.
-        if (TerminatingOrDeleted(args.OldBody) || HasComp<MutedComponent>(args.OldBody))
+        if (HasComp<MutedComponent>(args.OldBody))
             return;
 
         AddComp<MutedComponent>(args.OldBody);

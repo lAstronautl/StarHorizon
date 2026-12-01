@@ -154,9 +154,9 @@ public sealed class MindustryBridgeSystem : EntitySystem
     {
         base.Initialize();
 
-        Subs.CVar(_cfg, HorizonCCVars.MindustryBridgeEnabled, v => _enabled = v, true);
-        Subs.CVar(_cfg, HorizonCCVars.MindustryBridgeAddress, v => _address = v, true);
-        Subs.CVar(_cfg, HorizonCCVars.MindustryBridgeToken, v => _token = v, true);
+        Subs.CVar(_cfg, MindustryBridgeCVars.Enabled, v => _enabled = v, true);
+        Subs.CVar(_cfg, MindustryBridgeCVars.Address, v => _address = v, true);
+        Subs.CVar(_cfg, MindustryBridgeCVars.Token, v => _token = v, true);
 
         SubscribeLocalEvent<MindustryBridgeTransmitterComponent, ExaminedEvent>(OnTransmitterExamined);
         SubscribeLocalEvent<MindustryBridgeReceiverComponent, ExaminedEvent>(OnReceiverExamined);
