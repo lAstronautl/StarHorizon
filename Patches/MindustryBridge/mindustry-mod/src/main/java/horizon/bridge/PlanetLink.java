@@ -20,15 +20,16 @@ import java.util.*;
  *
  * SS14 sends a square of its planet around the outpost (`planet`), then what changes on it (`planet-diff`). Each cell
  * is ground or water with an SS14 floor, and maybe a thing standing on it: rock (a static wall nobody can remove,
- * which every unit goes around) or anything else (trees, SS14 buildings: a prop the player's drone can break, which
- * enemy units neither shoot nor walk through). The Mindustry core stands where the outpost is, enemy waves come from
+ * which every unit goes around), a tree or SS14 building that blocks SS14 mobs (a solid prop the player's drone can
+ * break, which enemy units neither shoot nor walk through), or a door or other thing SS14 mobs walk through (a prop
+ * units walk through too). The Mindustry core stands where the outpost is, enemy waves come from
  * the map's edges and walk around everything to reach it. When a drone breaks a prop, SS14 is told (`planet-break`)
  * and the thing goes there too.
  *
  * Clients get the same data (`hb-planet`, `hb-planet-diff`) and draw every cell with SS14's own sprites (RiftClient).
  */
 public final class PlanetLink{
-    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3;
+    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6;
     private static final int CORE_CLEAR = 3; // tiles kept clear around the core's centre
 
     private final BridgeServer bridge;
@@ -53,6 +54,9 @@ public final class PlanetLink{
             case "rock": return ROCK;
             case "tree": return TREE;
             case "water": return WATER;
+            case "deco": return DECO;
+            case "building": return BUILDING;
+            case "door": return DOOR;
             default: return NONE;
         }
     }
@@ -62,6 +66,9 @@ public final class PlanetLink{
             case ROCK: return "rock";
             case TREE: return "tree";
             case WATER: return "water";
+            case DECO: return "deco";
+            case BUILDING: return "building";
+            case DOOR: return "door";
             default: return "";
         }
     }
@@ -173,7 +180,14 @@ public final class PlanetLink{
     // ---- the Mindustry map ----
 
     private Block wallFor(int kind){
-        return kind == ROCK ? RiftContent.planetRock : kind == TREE ? RiftContent.planetTree : Blocks.air;
+        switch(kind){
+            case ROCK: return RiftContent.planetRock;
+            case TREE: return RiftContent.planetTree;
+            case DECO: return RiftContent.planetDeco;
+            case BUILDING: return RiftContent.planetBuilding;
+            case DOOR: return RiftContent.planetDoor;
+            default: return Blocks.air;
+        }
     }
 
     private Block floorFor(int kind){
@@ -185,15 +199,27 @@ public final class PlanetLink{
     }
 
     /** Brings one map tile in line with the SS14 cell; Mindustry's own buildings on it stay. */
+    private static boolean isTeamKind(int kind){
+        return kind == BUILDING || kind == DOOR;
+    }
+
+    private static boolean ours(Block block){
+        return block == RiftContent.planetBuilding || block == RiftContent.planetDoor;
+    }
+
+    /** Brings one map tile in line with the SS14 cell; buildings Mindustry players put there stay. */
     private void applyCell(int x, int y){
         Tile tile = Vars.world.tile(x, y);
         if(tile == null) return;
         int kind = kinds[y * width + x];
+        if(tile.build != null && !ours(tile.block())) return;
         Block floor = floorFor(kind);
         if(tile.floor() != floor && tile.build == null) tile.setFloorNet(floor);
-        if(tile.build != null || nearCore(x, y)) return;
+        if(nearCore(x, y)) return;
         Block wall = wallFor(kind);
-        if(tile.block() != wall) tile.setNet(wall);
+        if(tile.block() == wall) return;
+        if(isTeamKind(kind)) tile.setNet(wall, Vars.state.rules.defaultTeam, 0);
+        else tile.setNet(wall);
     }
 
     private void buildWorld(){
@@ -205,24 +231,60 @@ public final class PlanetLink{
             for(int y = 0; y < height; y++){
                 for(int x = 0; x < width; x++){
                     int kind = kinds[y * width + x];
-                    Block wall = nearCore(x, y) ? Blocks.air : wallFor(kind);
+                    Block wall = nearCore(x, y) || isTeamKind(kind) ? Blocks.air : wallFor(kind);
                     Block floor = nearCore(x, y) ? RiftContent.planetGround : floorFor(kind);
                     tiles.set(x, y, new Tile(x, y, floor.id, Blocks.air.id, wall.id));
                 }
             }
 
+            // SS14 buildings stand as Sharded buildings.
+            for(int y = 0; y < height; y++){
+                for(int x = 0; x < width; x++){
+                    int kind = kinds[y * width + x];
+                    if(isTeamKind(kind) && !nearCore(x, y)) tiles.getn(x, y).setBlock(wallFor(kind), Team.sharded);
+                }
+            }
+
             tiles.getn(width / 2, height / 2).setBlock(Blocks.coreShard, Team.sharded);
 
-            // Waves come from the middle of each edge, from the first open ground inward.
-            int[][] starts = {{width / 2, 2, 0, 1}, {width / 2, height - 3, 0, -1}, {2, height / 2, 1, 0}, {width - 3, height / 2, -1, 0}};
-            for(int[] s : starts){
-                for(int step = 0; step < Math.min(width, height) / 2 - CORE_CLEAR - 2; step++){
-                    int x = s[0] + s[2] * step, y = s[1] + s[3] * step;
-                    Tile t = tiles.get(x, y);
-                    if(t != null && t.block() == Blocks.air && !t.floor().isDeep()){
-                        t.setOverlay(Blocks.spawn);
-                        break;
+            // Waves come from near the middle of each edge, but only from ground connected to the core: rock and trees
+            // are never crossed, SS14 buildings are (enemies shoot their way through), so a pocket walled in by rock
+            // gets no spawn.
+            boolean[] reach = new boolean[width * height];
+            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            int start = (height / 2) * width + width / 2;
+            reach[start] = true;
+            queue.add(start);
+            while(!queue.isEmpty()){
+                int i = queue.poll(), x = i % width, y = i / width;
+                int[][] next = {{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}};
+                for(int[] n : next){
+                    if(n[0] < 0 || n[1] < 0 || n[0] >= width || n[1] >= height) continue;
+                    int j = n[1] * width + n[0];
+                    if(reach[j]) continue;
+                    int kind = kinds[j];
+                    if(!nearCore(n[0], n[1]) && (kind == ROCK || kind == TREE || kind == WATER)) continue;
+                    reach[j] = true;
+                    queue.add(j);
+                }
+            }
+
+            int[][] edges = {{width / 2, 0}, {width / 2, height - 1}, {0, height / 2}, {width - 1, height / 2}};
+            for(int[] e : edges){
+                int best = -1;
+                float bestDist = Float.MAX_VALUE;
+                for(int i = 0; i < reach.length; i++){
+                    int x = i % width, y = i / width;
+                    if(!reach[i] || kinds[i] != NONE || x < 2 || y < 2 || x > width - 3 || y > height - 3) continue;
+                    float d = arc.math.Mathf.dst(x, y, e[0], e[1]);
+                    if(d < bestDist){
+                        bestDist = d;
+                        best = i;
                     }
+                }
+                // Not right by the core: a spawn too close would be no defence at all.
+                if(best >= 0 && arc.math.Mathf.dst(best % width, best / width, width / 2f, height / 2f) > Math.min(width, height) / 4f){
+                    tiles.getn(best % width, best / width).setOverlay(Blocks.spawn);
                 }
             }
         });
@@ -241,15 +303,58 @@ public final class PlanetLink{
         reloader.end();
     }
 
+    private boolean rebuildPending;
+
+    /**
+     * Another map was loaded (the server moves on to its next map after a lost game): the planet is the map, so it is
+     * built again as the SS14 planet stands now and the defence starts over.
+     */
+    public void onWorldLoad(){
+        if(!active || rebuildPending || (Vars.world.width() == width && Vars.world.height() == height)) return;
+        rebuildPending = true;
+        arc.util.Timer.schedule(() -> arc.Core.app.post(() -> {
+            rebuildPending = false;
+            if(active && (Vars.world.width() != width || Vars.world.height() != height || Vars.state.isMenu())){
+                Log.info("[horizon-bridge] Another map was loaded; building the SS14 planet again");
+                buildWorld();
+                bridge.relay("hb-planet", clientJson());
+            }
+        }), 2f);
+    }
+
     /** A drone broke something standing on the planet: it goes in SS14 too. */
     public void onBuildEnd(Tile tile, boolean breaking){
         if(!active || !breaking || tile == null || tile.x >= width || tile.y >= height) return;
         int i = tile.y * width + tile.x;
-        if(kinds[i] != TREE) return;
+        if(kinds[i] != TREE && kinds[i] != DECO && !isTeamKind(kinds[i])) return;
         kinds[i] = NONE;
         lookOf[i] = -1;
         bridge.send(Json.object("type", "planet-break", "x", (int)tile.x, "y", (int)tile.y));
         bridge.relay("hb-planet-diff", Json.object("cells", Collections.singletonList(Arrays.asList((int)tile.x, (int)tile.y, "", -1))));
+    }
+
+    // ---- enemy fire on SS14 buildings ----
+
+    /** Hits on SS14 buildings since the last flush: tile pos -> kind -> amount. */
+    private final Map<Integer, Map<String, Float>> hits = new HashMap<>();
+
+    public void structureHit(Tile tile, String kind, float amount){
+        if(!active || tile == null || tile.x >= width || tile.y >= height) return;
+        hits.computeIfAbsent(tile.pos(), k -> new HashMap<>()).merge(kind, amount, Float::sum);
+    }
+
+    /** Sends the gathered hits to SS14: planet-damage {hits: [[x, y, kind, amount]]}. */
+    public void flushHits(){
+        if(hits.isEmpty()) return;
+        List<Object> list = new ArrayList<>();
+        for(Map.Entry<Integer, Map<String, Float>> e : hits.entrySet()){
+            int x = arc.math.geom.Point2.x(e.getKey()), y = arc.math.geom.Point2.y(e.getKey());
+            for(Map.Entry<String, Float> k : e.getValue().entrySet()){
+                list.add(Arrays.asList(x, y, k.getKey(), Math.round(k.getValue() * 100f) / 100f));
+            }
+        }
+        hits.clear();
+        bridge.send(Json.object("type", "planet-damage", "hits", list));
     }
 
     // ---- clients ----

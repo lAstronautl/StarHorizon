@@ -30,7 +30,7 @@ namespace Content.Server._Horizon.MindustryBridge;
 /// <paramref name="Dir"/> is a fixed RSI direction (0 S, 1 N, 2 E, 3 W) or -1 to follow the entity's rotation;
 /// <paramref name="Color"/> is a tint as <c>#rrggbbaa</c>, or null.
 /// </summary>
-public readonly record struct RiftLayer(string Rsi, string State, int Dir = -1, string? Color = null, int OffsetX = 0, int OffsetY = 0);
+public readonly record struct RiftLayer(string Rsi, string State, int Dir = -1, string? Color = null, float OffsetX = 0, float OffsetY = 0);
 
 /// <summary>
 /// Works out on the server what the SS14 client would draw for an entity, so Mindustry shows the same thing:
@@ -61,7 +61,7 @@ public sealed class RiftVisualsSystem : EntitySystem
         public string? State;
         public bool Visible = true;
         public string? Color;
-        public int OffsetX, OffsetY;
+        public float OffsetX, OffsetY;
         public readonly List<string> Map = new();
     }
 
@@ -71,6 +71,11 @@ public sealed class RiftVisualsSystem : EntitySystem
     {
         public string? Rsi;
         public readonly List<ProtoLayer> Layers = new();
+
+        /// <summary>
+        /// The Sprite component's own offset (a tree stands 0.9 tiles above its tile's centre).
+        /// </summary>
+        public Vector2 Offset;
         public string? IconRsi, IconState;
 
         /// <summary>
@@ -214,7 +219,7 @@ public sealed class RiftVisualsSystem : EntitySystem
         foreach (var l in layers)
         {
             if (l.Visible && l.Rsi != null && l.State != null && result.Count < MaxLayers)
-                result.Add(new RiftLayer(l.Rsi, l.State, -1, l.Color, l.OffsetX, l.OffsetY));
+                result.Add(new RiftLayer(l.Rsi, l.State, -1, l.Color, l.OffsetX + v.Offset.X, l.OffsetY + v.Offset.Y));
         }
 
         if (v.HasSmooth && v.Rsi != null)
@@ -726,6 +731,14 @@ public sealed class RiftVisualsSystem : EntitySystem
     private static void ReadSprite(MappingDataNode comp, ProtoVisuals v)
     {
         v.Rsi = Value(comp, "sprite");
+        if (Value(comp, "offset") is { } offset)
+        {
+            var parts = offset.Split(',');
+            if (parts.Length == 2
+                && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ox)
+                && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var oy))
+                v.Offset = new Vector2(ox, oy);
+        }
         if (comp.TryGet("layers", out SequenceDataNode? layerNodes))
         {
             foreach (var l in layerNodes)

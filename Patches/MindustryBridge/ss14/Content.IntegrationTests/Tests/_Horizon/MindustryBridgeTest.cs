@@ -922,11 +922,12 @@ public sealed class MindustryBridgeTest
             wall = entMan.SpawnEntity("WallSolid", At(grid, -2, 1));
         });
 
-        // Mindustry: a duo bullet (pierce) and a splash hit (blast) on the SS14 wall's stand-in.
+        // Mindustry: a duo bullet (pierce) and a splash hit (blast) on the SS14 wall's stand-in. The wall takes 10 off
+        // each damage type before anything else, so the blast must be big enough to leave something of both halves.
         fake.Send(new JsonObject
         {
             ["type"] = "damage",
-            ["hits"] = new JsonArray(new JsonArray(-2, 1, "pierce", 30f), new JsonArray(-2, 1, "blast", 20f)),
+            ["hits"] = new JsonArray(new JsonArray(-2, 1, "pierce", 30f), new JsonArray(-2, 1, "blast", 60f)),
         });
         Assert.That(await RunUntil(pair, () =>
             entMan.GetComponent<DamageableComponent>(wall).Damage.GetTotal() > FixedPoint2.Zero));
@@ -1024,22 +1025,33 @@ public sealed class MindustryBridgeTest
             return diff != null;
         }), "the broken tree should be gone from the planet");
 
-        // An SS14 player builds a wall on open ground: it comes over as a "tree" (breakable, walked around).
+        // An SS14 player builds a wall on open ground: it comes over as a Sharded building enemies may shoot.
         var link = bridge.PlanetLink!.Value;
         var open = Enumerable.Range(0, 48 * 48).Select(i => (X: i % 48, Y: i / 48))
             .First(p => p.X > 2 && p.Y > 2 && !cells.Any(c => (int) c[0]! == p.X && (int) c[1]! == p.Y)
                         && Math.Abs(p.X - tx) + Math.Abs(p.Y - ty) > 3);
+        EntityUid wall = default;
         await server.WaitPost(() =>
         {
             var maps = entMan.System<SharedMapSystem>();
             var grid = entMan.GetComponent<MapGridComponent>(planet);
             var at = link.Origin + new Vector2i(open.X, open.Y);
             maps.SetTile(planet, grid, at, new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId));
-            entMan.SpawnEntity("WallSolid", maps.GridTileToLocal(planet, grid, at));
+            wall = entMan.SpawnEntity("WallSolid", maps.GridTileToLocal(planet, grid, at));
         });
         Assert.That(await RunUntil(pair, () =>
             fake.Take("planet-diff") is { } d && ((JsonArray) d["cells"]!).OfType<JsonArray>()
-                .Any(c => (int) c[0]! == open.X && (int) c[1]! == open.Y && (string) c[2]! == "tree")), "a new SS14 wall goes over");
+                .Any(c => (int) c[0]! == open.X && (int) c[1]! == open.Y && (string) c[2]! == "building")), "a new SS14 wall goes over as a building");
+
+        // Enemy fire on it in Mindustry damages the wall here, through its armour.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-damage",
+            ["hits"] = new JsonArray(new JsonArray(open.X, open.Y, "pierce", 40f)),
+        });
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<DamageableComponent>(wall).Damage.DamageDict.GetValueOrDefault("Piercing") > FixedPoint2.Zero),
+            "the shot should damage the SS14 wall");
 
         await Disable(pair);
         await pair.CleanReturnAsync();

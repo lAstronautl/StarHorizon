@@ -110,7 +110,49 @@ public final class RiftContent{
      * Clients draw all of it with SS14's own sprites; these blocks' plain sprites only show until those arrive.
      */
     public static Floor planetGround, planetWater;
-    public static Block planetRock, planetTree;
+    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor;
+
+    /**
+     * An SS14 building on the planet map: a building of the players' team (Sharded), so enemy waves path into it,
+     * shoot it and break it. Its health lives in SS14: hits go there with their kind of damage, the SS14 building
+     * takes them with its own armour, and when it breaks there it is taken off here. The player's drone may take it
+     * down too, and then it is gone in SS14 as well.
+     */
+    public static class PlanetStructure extends Block{
+        public PlanetStructure(String name, boolean passable){
+            super(name);
+            size = 1;
+            solid = !passable;
+            hasShadow = false; // the SS14 sprite is drawn over it, a Mindustry shadow would only darken it
+            update = false;
+            destructible = true;
+            health = 1000;
+            rebuildable = false;
+            requirements(Category.defense, BuildVisibility.hidden, ItemStack.empty);
+        }
+
+        public class PlanetStructureBuild extends Building{
+            @Override
+            public void draw(){
+                // The client draws the SS14 building here; the plain sprite only until that is known.
+                if(!RiftClient.planetDraws(tile.x, tile.y)) super.draw();
+            }
+
+            @Override
+            public void damage(Bullet bullet, Team source, float amount){
+                hit(damageKind(bullet.type), amount);
+            }
+
+            @Override
+            public void damage(float amount){
+                hit("blunt", amount);
+            }
+
+            private void hit(String kind, float amount){
+                if(HorizonBridgeMod.bridge != null && amount > 0f) HorizonBridgeMod.bridge.planet.structureHit(tile, kind, amount);
+            }
+        }
+    }
 
     public static void load(){
         planetGround = new Floor("ss14-ground", 0);
@@ -126,12 +168,35 @@ public final class RiftContent{
             variants = 0;
             fillsTile = false; // no Mindustry darkness inside SS14 rock
         }};
-        planetTree = new Prop("ss14-tree"){{
-            solid = true;              // ground units path around it
-            unitMoveBreakable = false; // and don't crush it walking
-            breakable = true;          // the player's drone may clear it
-            alwaysReplace = true;
-        }};
+        planetBuilding = new PlanetStructure("ss14-building", false);
+        planetDoor = new PlanetStructure("ss14-door", true);
+        planetDeco = new Prop("ss14-deco"){
+            {
+                solid = false;             // doors and the like: units walk through
+                unitMoveBreakable = false;
+                breakable = true;
+                alwaysReplace = true;
+            }
+
+            @Override
+            public void drawBase(mindustry.world.Tile tile){
+                if(!RiftClient.planetDraws(tile.x, tile.y)) super.drawBase(tile);
+            }
+        };
+        planetTree = new Prop("ss14-tree"){
+            {
+                solid = true;              // ground units path around it
+                unitMoveBreakable = false; // and don't crush it walking
+                breakable = true;          // the player's drone may clear it
+                alwaysReplace = true;
+            }
+
+            @Override
+            public void drawBase(mindustry.world.Tile tile){
+                // The client draws the SS14 thing here; the plain sprite only until that is known.
+                if(!RiftClient.planetDraws(tile.x, tile.y)) super.drawBase(tile);
+            }
+        };
 
         for(int i = 0; i < PARCEL_SLOTS; i++){
             parcels[i] = new Item("ss14-parcel-" + i, Color.valueOf("b496ff")){{

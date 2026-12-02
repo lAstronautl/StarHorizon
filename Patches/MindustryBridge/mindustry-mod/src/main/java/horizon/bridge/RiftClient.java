@@ -411,6 +411,14 @@ public final class RiftClient{
         }
     }
 
+    /** Whether the client draws an SS14 thing on this tile of the planet map. */
+    public static boolean planetDraws(int x, int y){
+        int[] looks = planetLooks;
+        if(looks == null || x < 0 || y < 0 || x >= planetW || y >= planetH) return false;
+        int l = looks[y * planetW + x];
+        return l >= 0 && l < planetLookList.size();
+    }
+
     /** One variant of an SS14 floor texture (variants side by side, one tile each). */
     private static TextureRegion floorRegion(String key, int variant){
         String id = key + "|floor|" + variant;
@@ -453,7 +461,7 @@ public final class RiftClient{
                 int l = planetLooks[y * planetW + x];
                 if(l < 0 || l >= planetLookList.size()) continue;
                 Tile tile = Vars.world.tile(x, y);
-                if(tile != null && tile.build != null) continue; // a Mindustry building stands there now
+                if(tile != null && tile.build != null && !(tile.block() instanceof RiftContent.PlanetStructure)) continue; // a Mindustry player's building stands there now
                 drawLayers(planetLookList.get(l), x * ts, y * ts, 0f, directional);
             }
         }

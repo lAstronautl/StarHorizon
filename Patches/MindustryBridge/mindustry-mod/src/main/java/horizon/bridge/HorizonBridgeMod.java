@@ -51,6 +51,7 @@ public class HorizonBridgeMod extends Mod{
         arc.Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             bridge.resetParcels();
             bridge.resetProxies();
+            bridge.planet.onWorldLoad();
         });
         arc.Events.on(mindustry.game.EventType.BlockBuildEndEvent.class, e -> {
             bridge.onBuildEnd(e.tile, e.breaking);

@@ -576,6 +576,7 @@ public class BridgeServer{
         send(Json.object("type", "players", "list", list));
         if(rift != null) send(Json.object("type", "belts", "items", beltItems(rift)));
         flushHits(rift);
+        planet.flushHits();
     }
 
     /**

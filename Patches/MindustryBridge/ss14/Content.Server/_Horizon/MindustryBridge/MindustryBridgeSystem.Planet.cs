@@ -5,6 +5,10 @@ using Content.Server._Horizon.Planet;
 using Content.Server.Parallax;
 using Content.Shared._Horizon.MindustryBridge;
 using Content.Shared.Maps;
+using Content.Shared.Physics;
+using Robust.Shared.Serialization.Markdown.Mapping;
+using Robust.Shared.Serialization.Markdown.Sequence;
+using Robust.Shared.Serialization.Markdown.Value;
 using Content.Shared.Parallax.Biomes;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -16,9 +20,12 @@ namespace Content.Server._Horizon.MindustryBridge;
 /// (<c>planet</c>), then only what changes on it (<c>planet-diff</c>), every half second.
 /// <list type="bullet">
 /// <item>Each cell has its SS14 floor (texture and variant), and maybe a thing standing on it: <c>rock</c> (rock walls:
-/// nobody in Mindustry removes them and every unit goes around), <c>water</c>, or <c>tree</c> (trees and every SS14
-/// building: the Mindustry player's drone may break them, enemy waves go around them).</item>
+/// nobody in Mindustry removes them and every unit goes around), <c>water</c>, <c>tree</c> (trees and SS14 buildings
+/// that stop a walking mob: the Mindustry player's drone may break them, enemy waves go around them) or <c>deco</c>
+/// (doors and whatever SS14 mobs walk through: units walk through it too, the drone may break it).</item>
 /// <item>Each thing comes with the SS14 layers to draw it (<see cref="RiftVisualsSystem"/>), rock edges included.</item>
+/// <item>SS14 buildings stand on the players' team (Sharded): enemy waves shoot them, the hits come back
+/// (<c>planet-damage</c>) and damage the building here with its own armour; when it breaks here it goes there.</item>
 /// <item>A drone breaking a tree or a building there (<c>planet-break</c>) destroys it here.</item>
 /// </list>
 /// The planet is infinite and is spawned only around players. Tiles not spawned yet are read from the biome generator,
@@ -30,7 +37,7 @@ public sealed partial class MindustryBridgeSystem
     [Dependency] private readonly BiomeSystem _biome = default!;
 
     private const float PlanetInterval = 0.5f;
-    private const string Rock = "rock", Tree = "tree", Water = "water";
+    private const string Rock = "rock", Tree = "tree", Water = "water", Deco = "deco", Building = "building", Door = "door";
 
     private bool _planetSynced;
     private float _planetAccumulator;
@@ -172,14 +179,54 @@ public sealed partial class MindustryBridgeSystem
             kind = null;
         else if (comps.ContainsKey("Gatherable") && comps.ContainsKey("IconSmooth"))
             kind = Rock;
+        else if (protoId.StartsWith("Flora") || comps.ContainsKey("SpriteFade"))
+            kind = BlocksMobs(comps) ? Tree : Deco; // the planet's own trees, bushes and boulders
+        else if (comps.ContainsKey("Door"))
+            kind = Door;                            // a Sharded building enemies walk through
+        else if (BlocksMobs(comps))
+            kind = Building;                        // a Sharded building enemies shoot down
         else
-            kind = Tree;
+            kind = Deco;                            // lights, chairs...: walked through in SS14, walked through here
 
         _kindOfPrototype[protoId] = kind;
         return kind;
     }
 
-    private static int Rank(string? kind) => kind switch { Water => 3, Rock => 2, Tree => 1, _ => 0 };
+    private static int Rank(string? kind) => kind switch { Water => 6, Rock => 5, Building => 4, Door => 3, Tree => 2, Deco => 1, _ => 0 };
+
+    private const int MobMask = (int) (CollisionGroup.Impassable | CollisionGroup.MidImpassable
+                                       | CollisionGroup.HighImpassable | CollisionGroup.LowImpassable);
+
+    /// <summary>
+    /// Whether a prototype's YAML fixtures stop a walking mob: a hard fixture on a layer mobs collide with.
+    /// </summary>
+    private static bool BlocksMobs(Dictionary<string, MappingDataNode> comps)
+    {
+        if (!comps.TryGetValue("Fixtures", out var fixturesComp) || !fixturesComp.TryGet("fixtures", out MappingDataNode? fixtures))
+            return false;
+
+        foreach (var (_, node) in fixtures)
+        {
+            if (node is not MappingDataNode fixture)
+                continue;
+            if (fixture.TryGet("hard", out ValueDataNode? hard) && hard.Value.Equals("false", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!fixture.TryGet("layer", out SequenceDataNode? layers))
+                continue;
+
+            var layer = 0;
+            foreach (var l in layers.OfType<ValueDataNode>())
+            {
+                if (Enum.TryParse<CollisionGroup>(l.Value, out var group))
+                    layer |= (int) group;
+            }
+
+            if ((layer & MobMask) != 0)
+                return true;
+        }
+
+        return false;
+    }
 
     private bool IsOurs(EntityUid uid) =>
         HasComp<MindustryRiftProxyComponent>(uid) || HasComp<Components.MindustryRiftComponent>(uid);
@@ -431,7 +478,7 @@ public sealed partial class MindustryBridgeSystem
 
         var tile = _planetOrigin + new Vector2i(x, y);
         var (_, proto, real) = PlanetCell(tile);
-        if (proto == null || KindOf(proto) != Tree)
+        if (proto == null || KindOf(proto) is not (Tree or Deco or Building or Door))
             return;
 
         if (real is { } uid)
@@ -442,5 +489,35 @@ public sealed partial class MindustryBridgeSystem
         for (var dx = -1; dx <= 1; dx++)
             for (var dy = -1; dy <= 1; dy++)
                 _planetDirty.Add(tile + new Vector2i(dx, dy));
+    }
+
+    /// <summary>
+    /// Enemy fire on SS14 buildings on the planet map: <c>[x, y, kind, amount]</c>, cells of the square. Each hit
+    /// damages the building here, as a shot of that kind would (see <see cref="FromMindustryDamage"/>).
+    /// </summary>
+    private void HandlePlanetDamage(JsonObject message)
+    {
+        if (!_planetSynced || message["hits"] is not JsonArray hits)
+            return;
+
+        var scale = DamageScale;
+        foreach (var node in hits)
+        {
+            if (node is not JsonArray h || h.Count < 4 || (int?) h[0] is not { } x || (int?) h[1] is not { } y
+                || (string?) h[2] is not { } kind || (float?) h[3] is not { } amount
+                || !float.IsFinite(amount) || amount <= 0f || amount > 100000f
+                || x < 0 || y < 0 || x >= _planetSize || y >= _planetSize
+                || !FromMindustryDamage.TryGetValue(kind, out var shares))
+                continue;
+
+            var (_, proto, real) = PlanetCell(_planetOrigin + new Vector2i(x, y));
+            if (real is not { } target || proto == null || KindOf(proto) is not (Building or Door))
+                continue;
+
+            var damage = new Content.Shared.Damage.DamageSpecifier();
+            foreach (var (type, share) in shares)
+                damage.DamageDict[type] = Content.Shared.FixedPoint.FixedPoint2.New(amount * share * scale);
+            _damageable.TryChangeDamage(target, damage);
+        }
     }
 }

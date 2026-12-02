@@ -433,6 +433,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             case "planet-break":
                 HandlePlanetBreak(message);
                 break;
+            case "planet-damage":
+                HandlePlanetDamage(message);
+                break;
             case "taken":
                 HandleTaken(message);
                 break;
