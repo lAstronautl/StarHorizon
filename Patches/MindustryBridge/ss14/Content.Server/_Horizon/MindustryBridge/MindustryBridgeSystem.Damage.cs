@@ -56,7 +56,9 @@ public sealed partial class MindustryBridgeSystem
 
     private void OnProxyDamaged(EntityUid uid, MindustryRiftProxyComponent comp, DamageChangedEvent args)
     {
-        if (_resettingDamage || !args.DamageIncreased || args.DamageDelta is not { } delta || !TryOrigin(uid, out var origin))
+        if (_resettingDamage || UnitMirrorDamaged(uid, args))
+            return;
+        if (!args.DamageIncreased || args.DamageDelta is not { } delta || !TryOrigin(uid, out var origin))
             return;
 
         var total = 0f;

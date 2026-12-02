@@ -1088,6 +1088,118 @@ public sealed class MindustryBridgeTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// Mindustry's aggressors are the Syndicate and its Sharded NanoTrasen: an aggressor unit stands on the planet as
+    /// a Syndicate mob that a NanoTrasen turret shoots (the hits go to the unit), and SS14's crew and Syndicate
+    /// agents go to Mindustry on their sides; Mindustry fire on them hurts them here.
+    /// </summary>
+    [Test]
+    public async Task SidesFightOnThePlanet()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        Assert.That(await RunUntilReceived(pair, fake, "planet", 30f), Is.Not.Null);
+        var origin = bridge.PlanetLink!.Value.Origin;
+
+        // Open ground for the fight, laid in SS14: a NanoTrasen Duo with ammo, three tiles from the aggressor.
+        EntityUid crew = default, agent = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            for (var x = 4; x <= 14; x++)
+                for (var y = 8; y <= 12; y++)
+                {
+                    var at = origin + new Vector2i(x, y);
+                    maps.SetTile(planet, grid, at, steel);
+                    foreach (var e in maps.GetAnchoredEntities(planet, grid, at).ToList())
+                        entMan.DeleteEntity(e);
+                }
+
+            var duo = entMan.SpawnEntity("MindustryDuo", maps.GridTileToLocal(planet, grid, origin + new Vector2i(7, 10)));
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryGraphite1", maps.GridTileToLocal(planet, grid, origin + new Vector2i(7, 10))), 10);
+            crew = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(planet, grid, origin + new Vector2i(5, 8)));
+            agent = entMan.SpawnEntity("MobHumanSyndicateAgent", maps.GridTileToLocal(planet, grid, origin + new Vector2i(13, 12)));
+            entMan.System<SharedGodmodeSystem>().EnableGodmode(agent); // keep it out of the Duo's way: only its report counts
+        });
+
+        // The planet's own wildlife would draw the Duo's fire (and some of it errors out when it dies, in SS14 itself):
+        // only the mobs of this test stay on the planet.
+        void ClearWildlife()
+        {
+            var q = entMan.EntityQueryEnumerator<Content.Shared.Mobs.Components.MobStateComponent, TransformComponent>();
+            while (q.MoveNext(out var uid, out _, out var xform))
+            {
+                if (xform.MapUid == planet && uid != crew && uid != agent && !bridge.UnitMirrors.Values.Contains(uid))
+                    entMan.DeleteEntity(uid);
+            }
+        }
+
+        await server.WaitPost(ClearWildlife);
+
+        // An aggressor (Syndicate) dagger three tiles east of the Duo.
+        fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray(new JsonArray(7, 10f, 10f, "syndicate", "dagger", 0)) });
+        Assert.That(await RunUntil(pair, () => bridge.UnitMirrors.ContainsKey(7)), "the aggressor stands on the planet");
+        await server.WaitAssertion(() =>
+        {
+            var mirror = bridge.UnitMirrors[7];
+            Assert.That(entMan.System<Content.Shared.NPC.Systems.NpcFactionSystem>().IsMember(mirror, "Syndicate"), "aggressors are the Syndicate");
+        });
+
+        // The NanoTrasen turret shoots it; the hits go to the unit in Mindustry.
+        JsonObject? hit = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            ClearWildlife();
+            fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray(new JsonArray(7, 10f, 10f, "syndicate", "dagger", 0)) });
+            if (fake.Take("planet-unit-damage") is { } d && ((JsonArray) d["hits"]!).OfType<JsonArray>().Any(h => (int) h[0]! == 7))
+                hit = d;
+            return hit != null;
+        }, 30f), "the NanoTrasen Duo should shoot the aggressor");
+
+        // SS14's crew and Syndicate agents go to Mindustry on their sides.
+        JsonArray? mobs = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("planet-mobs")?["mobs"] is JsonArray list && list.Count >= 2)
+                mobs = list;
+            return mobs != null;
+        }));
+        string crewId = "", agentId = "";
+        await server.WaitPost(() =>
+        {
+            crewId = entMan.GetNetEntity(crew).Id.ToString();
+            agentId = entMan.GetNetEntity(agent).Id.ToString();
+        });
+        var sides = mobs!.OfType<JsonArray>().ToDictionary(m => (string) m[0]!, m => (string) m[3]!);
+        Assert.That(sides.GetValueOrDefault(crewId), Is.EqualTo("nt"), "crew are NanoTrasen: Sharded");
+        Assert.That(sides.GetValueOrDefault(agentId), Is.EqualTo("syndicate"), "Syndicate agents side with the aggressors");
+
+        // An aggressor's shot on the crewman in Mindustry hurts him here.
+        fake.Send(new JsonObject { ["type"] = "planet-mob-damage", ["hits"] = new JsonArray(new JsonArray(crewId, "pierce", 20f)) });
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<DamageableComponent>(crew).Damage.DamageDict.GetValueOrDefault("Piercing") > FixedPoint2.Zero));
+
+        // The unit is gone in Mindustry: gone here.
+        fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray() });
+        Assert.That(await RunUntil(pair, () => bridge.UnitMirrors.Count == 0));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task MindustryStructuresBecomeProxiesDrawnWithMindustrySprites()
     {

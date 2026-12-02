@@ -113,6 +113,14 @@ public final class RiftContent{
     public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor;
 
     /**
+     * An SS14 mob on the planet map (crew of NanoTrasen on the Sharded team, Syndicate on the aggressors'): a unit
+     * that stands where the mob is in SS14 and does nothing of its own, so turrets and units of the other side shoot
+     * it. It doesn't fall here: the damage goes to the mob in SS14 (PlanetLink), and it goes when the mob does.
+     * Clients draw the mob with its SS14 sprites.
+     */
+    public static mindustry.type.UnitType ss14Mob;
+
+    /**
      * An SS14 building on the planet map: a building of the players' team (Sharded), so enemy waves path into it,
      * shoot it and break it. Its health lives in SS14: hits go there with their kind of damage, the SS14 building
      * takes them with its own armour, and when it breaks there it is taken off here. The player's drone may take it
@@ -169,6 +177,46 @@ public final class RiftContent{
             variants = 0;
             fillsTile = false; // no Mindustry darkness inside SS14 rock
         }};
+        ss14Mob = new mindustry.type.UnitType("ss14-mob"){
+            {
+                constructor = mindustry.gen.UnitEntity::create;
+                flying = false;
+                // Damage must land (with killable off Mindustry ignores it), so a lot of health instead, filled up
+                // again every 0.1 s after the loss is sent to SS14: the mob there decides when it falls.
+                health = 1000000f;
+                speed = 0f;
+                hitSize = 8f;
+                physics = false;
+                canDrown = false;
+                useUnitCap = false;
+                createWreck = false;
+                createScorch = false;
+                playerControllable = false;
+                logicControllable = false;
+                isEnemy = false;
+                hidden = true;
+                drawShields = false;
+                controller = u -> new mindustry.entities.units.AIController(){
+                    @Override
+                    public void updateMovement(){
+                    }
+
+                    @Override
+                    public void updateTargeting(){
+                    }
+
+                    @Override
+                    public void updateWeapons(){
+                    }
+                };
+            }
+
+            @Override
+            public void draw(mindustry.gen.Unit unit){
+                // RiftClient draws the SS14 mob here.
+            }
+        };
+
         planetBuilding = new PlanetStructure("ss14-building", false);
         planetDoor = new PlanetStructure("ss14-door", true);
         planetDeco = new Prop("ss14-deco"){

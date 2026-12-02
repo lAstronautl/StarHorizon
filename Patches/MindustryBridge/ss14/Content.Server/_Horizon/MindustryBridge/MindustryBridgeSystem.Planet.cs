@@ -370,6 +370,7 @@ public sealed partial class MindustryBridgeSystem
     private void SendPlanet()
     {
         ClearPlanetProxies();
+        ClearUnitMirrors();
         if (!FindPlanet() || _conn == null)
             return;
 

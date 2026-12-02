@@ -404,6 +404,97 @@ public final class PlanetLink{
         bridge.send(Json.object("type", "planet-damage", "hits", list));
     }
 
+    // ---- the two sides at war: aggressors are the Syndicate, Sharded are NanoTrasen ----
+
+    /** SS14 mobs standing in as units here, by SS14 id. */
+    private final Map<String, mindustry.gen.Unit> mobs = new HashMap<>();
+
+    private static boolean isMob(mindustry.gen.Unit u){
+        return u != null && u.type == RiftContent.ss14Mob;
+    }
+
+    /**
+     * SS14's living NanoTrasen and Syndicate mobs on the planet: [id, x, y, faction, rot, layers], tiles of the map.
+     * Each stands here as a unit of its side; ones gone from the list go.
+     */
+    public void handleMobs(Jval msg){
+        if(!active || Vars.world.width() != width) return;
+        Jval list = msg.get("mobs");
+        Set<String> seen = new HashSet<>();
+        if(list != null && list.isArray()){
+            for(Jval m : list.asArray()){
+                if(!m.isArray() || m.asArray().size < 5) continue;
+                String id = m.asArray().get(0).asString();
+                float x = m.asArray().get(1).asFloat(), y = m.asArray().get(2).asFloat();
+                if(x < 0 || y < 0 || x >= width || y >= height) continue;
+                Team team = m.asArray().get(3).asString().equals("syndicate") ? Vars.state.rules.waveTeam : Vars.state.rules.defaultTeam;
+                mindustry.gen.Unit u = mobs.get(id);
+                if(u == null || !u.isAdded() || u.team != team){
+                    if(u != null && u.isAdded()) u.remove();
+                    u = RiftContent.ss14Mob.create(team);
+                    u.set(x * Vars.tilesize, y * Vars.tilesize);
+                    u.add();
+                    mobs.put(id, u);
+                }
+                u.set(x * Vars.tilesize, y * Vars.tilesize);
+                u.vel.setZero();
+                u.rotation = m.asArray().get(4).asFloat();
+                seen.add(id);
+            }
+        }
+        for(Iterator<Map.Entry<String, mindustry.gen.Unit>> it = mobs.entrySet().iterator(); it.hasNext();){
+            Map.Entry<String, mindustry.gen.Unit> e = it.next();
+            if(seen.contains(e.getKey())) continue;
+            if(e.getValue().isAdded()) e.getValue().remove();
+            it.remove();
+        }
+        bridge.relay("hb-planet-mobs", list == null ? "[]" : list.toString(Jval.Jformat.plain));
+    }
+
+    /**
+     * Runs every 0.1 s: damage done to the SS14 mobs here goes to them in SS14 (planet-mob-damage), and the
+     * Mindustry units on the planet go to SS14 (planet-units: [id, x, y, side, type, rot]) so its turrets fight them.
+     */
+    public void fastTick(){
+        if(!active || !bridge.connected() || Vars.world.width() != width || Vars.world.height() != height) return;
+
+        List<Object> hurt = new ArrayList<>();
+        for(Map.Entry<String, mindustry.gen.Unit> e : mobs.entrySet()){
+            mindustry.gen.Unit u = e.getValue();
+            if(!u.isAdded()) continue;
+            float lost = u.maxHealth - u.health;
+            if(lost > 0.01f){
+                hurt.add(Arrays.asList(e.getKey(), "pierce", Math.round(lost * 100f) / 100f));
+                u.health = u.maxHealth;
+            }
+        }
+        if(!hurt.isEmpty()) bridge.send(Json.object("type", "planet-mob-damage", "hits", hurt));
+
+        List<Object> units = new ArrayList<>();
+        mindustry.gen.Groups.unit.each(u -> {
+            if(isMob(u) || u.dead() || units.size() >= 500) return;
+            String side = u.team == Vars.state.rules.waveTeam ? "syndicate" : u.team == Vars.state.rules.defaultTeam ? "nt" : null;
+            if(side == null) return;
+            float x = u.x / Vars.tilesize, y = u.y / Vars.tilesize;
+            if(x < 0 || y < 0 || x >= width || y >= height) return;
+            units.add(Arrays.asList(u.id, Math.round(x * 100f) / 100f, Math.round(y * 100f) / 100f, side, u.type.name, Math.round(u.rotation)));
+        });
+        bridge.send(Json.object("type", "planet-units", "units", units));
+    }
+
+    /** SS14 fire on the Mindustry units mirrored there: [[id, amount]]. */
+    public void handleUnitDamage(Jval msg){
+        Jval hits = msg.get("hits");
+        if(!active || hits == null || !hits.isArray()) return;
+        for(Jval h : hits.asArray()){
+            if(!h.isArray() || h.asArray().size < 2) continue;
+            mindustry.gen.Unit u = mindustry.gen.Groups.unit.getByID(h.asArray().get(0).asInt());
+            float amount = h.asArray().get(1).asFloat();
+            if(u == null || isMob(u) || u.dead() || !(amount > 0f) || amount > 100000f) continue;
+            u.damage(amount);
+        }
+    }
+
     // ---- clients ----
 
     public void announceTo(Player player){

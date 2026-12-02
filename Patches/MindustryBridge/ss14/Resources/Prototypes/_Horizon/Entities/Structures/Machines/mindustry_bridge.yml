@@ -132,3 +132,44 @@
     powered: true
   - type: MindustryRiftProxy
 
+
+- type: entity
+  id: MindustryUnitMirror
+  name: Mindustry unit
+  description: A unit of the Mindustry side on the planet. Aggressors fight for the Syndicate, Sharded for NanoTrasen.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Transform
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: KinematicController
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.35
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+  - type: Sprite
+    sprite: _Horizon/Structures/Machines/Factory/rift.rsi
+    drawdepth: Mobs
+    noRot: true
+    layers:
+    - state: base
+  # Takes shots like a mob so NanoTrasen and Syndicate turrets fight it; the bridge passes the damage to the unit in
+  # Mindustry and clears it here, and the unit's death there takes it away here.
+  - type: Damageable
+    damageContainer: Inorganic
+  - type: MobState
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      1000000: Dead
+  - type: NpcFactionMember
+    factions: []
+  - type: MindustryRiftProxy
+    kind: unit

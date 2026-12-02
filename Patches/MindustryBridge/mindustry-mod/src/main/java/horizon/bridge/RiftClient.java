@@ -54,9 +54,11 @@ public final class RiftClient{
         Vars.netClient.addPacketHandler("hb-parcels", RiftClient::onParcels);
         Vars.netClient.addPacketHandler("hb-planet", RiftClient::onPlanet);
         Vars.netClient.addPacketHandler("hb-planet-diff", RiftClient::onPlanetDiff);
+        Vars.netClient.addPacketHandler("hb-planet-mobs", RiftClient::onPlanetMobs);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
             if(Vars.world.width() != planetW || Vars.world.height() != planetH) planetFloors = null;
+            planetMobs = null;
             people = null;
             chunks.clear();
         });
@@ -91,6 +93,7 @@ public final class RiftClient{
         else if(p[1].equals("hb-parcels")) onParcels(whole);
         else if(p[1].equals("hb-planet")) onPlanet(whole);
         else if(p[1].equals("hb-planet-diff")) onPlanetDiff(whole);
+        else if(p[1].equals("hb-planet-mobs")) onPlanetMobs(whole);
     }
 
     // ---- parcels: each slot item is drawn as the SS14 thing inside it ----
@@ -411,6 +414,31 @@ public final class RiftClient{
         }
     }
 
+    private static Jval planetMobs;
+
+    private static void onPlanetMobs(String c){
+        try{
+            planetMobs = Jval.read(c);
+        }catch(Exception e){
+            planetMobs = null;
+        }
+    }
+
+    /** SS14 mobs on the planet (NanoTrasen and Syndicate), drawn with their SS14 sprites where their units stand. */
+    private static void drawPlanetMobs(){
+        Jval mobs = planetMobs;
+        if(mobs == null || !mobs.isArray() || planetFloors == null) return;
+        float ts = Vars.tilesize;
+        boolean[] directional = {false};
+        Draw.z(Layer.groundUnit + 1f);
+        for(Jval m : mobs.asArray()){
+            var a = m.asArray();
+            if(a.size < 6) continue;
+            drawLayers(a.get(5), a.get(1).asFloat() * ts, a.get(2).asFloat() * ts, a.get(4).asFloat(), directional);
+        }
+        Draw.reset();
+    }
+
     /** Whether the client draws an SS14 thing on this tile of the planet map. */
     public static boolean planetDraws(int x, int y){
         int[] looks = planetLooks;
@@ -471,6 +499,7 @@ public final class RiftClient{
     private static void draw(){
         updateParcels();
         drawPlanet();
+        drawPlanetMobs();
         if(scene == null) return;
         float ts = Vars.tilesize;
         int hw = scene.getInt("w", 0), hh = scene.getInt("h", 0);

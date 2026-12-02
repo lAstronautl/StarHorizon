@@ -228,6 +228,8 @@ public class BridgeServer{
             case "take": handleTake(msg); break;
             case "planet": planet.handleFull(msg); break;
             case "planet-diff": planet.handleDiff(msg); break;
+            case "planet-mobs": planet.handleMobs(msg); break;
+            case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "put": handlePut(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;
@@ -578,6 +580,7 @@ public class BridgeServer{
         if(rift != null) send(Json.object("type", "belts", "items", beltItems(rift)));
         flushHits(rift);
         planet.flushHits();
+        planet.fastTick();
     }
 
     /**
