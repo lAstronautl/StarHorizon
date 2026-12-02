@@ -163,6 +163,17 @@ public final class RiftContent{
                 hit("blunt", amount);
             }
 
+            // Its health is SS14's: mending goes there, and the new health comes back.
+            @Override
+            public void heal(float amount){
+                if(HorizonBridgeMod.bridge != null && amount > 0f && maxHealth > 0f) HorizonBridgeMod.bridge.planet.structureHeal(tile, amount / maxHealth);
+            }
+
+            @Override
+            public void heal(){
+                heal(maxHealth);
+            }
+
             private void hit(String kind, float amount){
                 if(HorizonBridgeMod.bridge != null && amount > 0f) HorizonBridgeMod.bridge.planet.structureHit(tile, kind, amount);
             }

@@ -231,6 +231,10 @@ public sealed partial class MindustryBridgeSystem
             return;
         }
 
+        // A crowbar or a welder is work on the building, not something to put in it.
+        if (TryProxyTool(uid, comp, args))
+            return;
+
         var message = new JsonObject { ["type"] = "put", ["x"] = origin.X, ["y"] = origin.Y };
         if (space != null)
             message["space"] = space;

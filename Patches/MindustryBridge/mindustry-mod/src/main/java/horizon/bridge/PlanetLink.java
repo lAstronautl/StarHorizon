@@ -583,8 +583,40 @@ public final class PlanetLink{
         hits.computeIfAbsent(tile.pos(), k -> new HashMap<>()).merge(kind, amount, Float::sum);
     }
 
-    /** Sends the gathered hits to SS14: planet-damage {hits: [[x, y, kind, amount]]}. */
+    /** Mending done on SS14 buildings since the last flush: tile pos -> share of their health. */
+    private final Map<Integer, Float> heals = new HashMap<>();
+
+    /** A mender or repair projector mended an SS14 building by this share of its health: SS14 heals it. */
+    public void structureHeal(Tile tile, float share){
+        if(!active || tile == null || tile.x >= width || tile.y >= height || !(share > 0f)) return;
+        heals.merge(tile.pos(), share, Float::sum);
+    }
+
+    /** How whole SS14 says its buildings are: planet-health {cells: [[x, y, fraction]]}. Mindustry shows it and mends them. */
+    public void handleHealth(Jval msg){
+        Jval cells = msg.get("cells");
+        if(!active || cells == null || !cells.isArray()) return;
+        for(Jval c : cells.asArray()){
+            if(!c.isArray() || c.asArray().size < 3) continue;
+            int x = c.asArray().get(0).asInt(), y = c.asArray().get(1).asInt();
+            float share = c.asArray().get(2).asFloat();
+            Tile tile = x < 0 || y < 0 || x >= width || y >= height ? null : Vars.world.tile(x, y);
+            if(tile == null || !(tile.build instanceof RiftContent.PlanetStructure.PlanetStructureBuild b) || !Float.isFinite(share)) continue;
+            b.health = Math.max(1f, Math.min(1f, share) * b.maxHealth);
+            b.healthChanged();
+        }
+    }
+
+    /** Sends the gathered hits to SS14: planet-damage {hits: [[x, y, kind, amount]]}, and the mending: planet-heal. */
     public void flushHits(){
+        if(!heals.isEmpty()){
+            List<Object> list = new ArrayList<>();
+            for(Map.Entry<Integer, Float> e : heals.entrySet()){
+                list.add(Arrays.asList(arc.math.geom.Point2.x(e.getKey()), arc.math.geom.Point2.y(e.getKey()), Math.round(e.getValue() * 1000f) / 1000f));
+            }
+            heals.clear();
+            bridge.send(Json.object("type", "planet-heal", "heals", list));
+        }
         if(hits.isEmpty()) return;
         List<Object> list = new ArrayList<>();
         for(Map.Entry<Integer, Map<String, Float>> e : hits.entrySet()){

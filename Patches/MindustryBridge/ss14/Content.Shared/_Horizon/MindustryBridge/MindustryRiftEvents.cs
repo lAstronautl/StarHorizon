@@ -185,3 +185,19 @@ public sealed class MindustryEffect
     public float Rotation;
     public Color Color = Color.White;
 }
+
+/// <summary>
+/// An SS14 player finished prying a Mindustry building's stand-in apart: it is taken down in Mindustry.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed partial class MindustryProxyDeconstructDoAfterEvent : Content.Shared.DoAfter.SimpleDoAfterEvent
+{
+}
+
+/// <summary>
+/// An SS14 player finished welding a Mindustry building's stand-in: the building is mended in Mindustry.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed partial class MindustryProxyRepairDoAfterEvent : Content.Shared.DoAfter.SimpleDoAfterEvent
+{
+}

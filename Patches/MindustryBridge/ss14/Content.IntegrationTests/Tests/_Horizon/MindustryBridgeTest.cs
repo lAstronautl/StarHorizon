@@ -206,6 +206,20 @@ public sealed class MindustryBridgeTest
     {
         await pair.Server.WaitPost(() => pair.Server.CfgMan.SetCVar(MindustryBridgeCVars.Enabled, false));
         await pair.RunTicksSync(2);
+
+        // The planets a test spawned go with it: on a pooled server their dungeons' mobs would live on into the next
+        // tests and die there.
+        await pair.Server.WaitPost(() =>
+        {
+            var planets = pair.Server.System<Content.Server._Horizon.Planet.PlanetSystem>().LoadedPlanets;
+            foreach (var (id, map) in planets.ToList())
+            {
+                if (pair.Server.EntMan.EntityExists(map))
+                    pair.Server.EntMan.DeleteEntity(map);
+                planets.Remove(id);
+            }
+        });
+        await pair.RunTicksSync(2);
     }
 
     [Test]
@@ -712,7 +726,7 @@ public sealed class MindustryBridgeTest
 
     /// <summary>
     /// An SS14 player takes from and puts into Mindustry buildings in the rift: copper off a conveyor and back, and a
-    /// crowbar, which has no Mindustry item, as a parcel that comes back as the same crowbar.
+    /// paper, which has no Mindustry item, as a parcel that comes back as the same paper.
     /// </summary>
     [Test]
     public async Task Ss14PlayerTakesAndPutsAtMindustryBuildings()
@@ -728,14 +742,14 @@ public sealed class MindustryBridgeTest
         await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
         Assert.That(await RunUntil(pair, () => bridge.Connected));
 
-        EntityUid human = default, crowbar = default;
+        EntityUid human = default, paper = default;
         await server.WaitPost(() =>
         {
             WiderFloor(entMan, grid);
             entMan.SpawnEntity("MindustryRift", At(grid, 0, 0));
             human = entMan.SpawnEntity("MobHuman", At(grid, 1, 1));
             entMan.System<SharedGodmodeSystem>().EnableGodmode(human);
-            crowbar = entMan.SpawnEntity("Crowbar", At(grid, 1, 1));
+            paper = entMan.SpawnEntity("Paper", At(grid, 1, 1));
         });
 
         fake.Send(new JsonObject
@@ -769,25 +783,25 @@ public sealed class MindustryBridgeTest
         fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = -1 });
         Assert.That(await RunUntil(pair, () => entMan.Deleted(copper) || entMan.IsQueuedForDeletion(copper)), "the copper went into Mindustry");
 
-        // A crowbar has no Mindustry item: it goes as a parcel that looks like a crowbar.
+        // A paper has no Mindustry item: it goes as a parcel that looks like a paper.
         await server.WaitPost(() =>
         {
-            Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(human, crowbar, checkActionBlocker: false));
+            Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(human, paper, checkActionBlocker: false));
             entMan.EventBus.RaiseLocalEvent(bridge.Proxies[new Vector2i(2, 0)],
-                new InteractUsingEvent(human, crowbar, bridge.Proxies[new Vector2i(2, 0)], entMan.GetComponent<TransformComponent>(human).Coordinates));
+                new InteractUsingEvent(human, paper, bridge.Proxies[new Vector2i(2, 0)], entMan.GetComponent<TransformComponent>(human).Coordinates));
         });
         put = await RunUntilReceived(pair, fake, "put");
         Assert.That((string) put!["item"]!, Is.EqualTo("ss14-parcel"));
-        Assert.That(((JsonArray) put["layers"]!).Count, Is.GreaterThan(0), "the parcel carries the crowbar's sprite");
-        Assert.That(Held(entMan, human), Is.Empty, "the crowbar is held aside until Mindustry answers");
+        Assert.That(((JsonArray) put["layers"]!).Count, Is.GreaterThan(0), "the parcel carries the paper's sprite");
+        Assert.That(Held(entMan, human), Is.Empty, "the paper is held aside until Mindustry answers");
         fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = 5 });
-        Assert.That(await RunUntil(pair, () => bridge.Parcels.TryGetValue(5, out var p) && p == crowbar));
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.TryGetValue(5, out var p) && p == paper));
 
-        // Taking the parcel back gives the same crowbar.
+        // Taking the parcel back gives the same paper.
         await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.Proxies[new Vector2i(2, 0)], new InteractHandEvent(human, bridge.Proxies[new Vector2i(2, 0)])));
         take = await RunUntilReceived(pair, fake, "take");
         fake.Send(new JsonObject { ["type"] = "taken", ["id"] = take!["id"]!.DeepClone(), ["item"] = MindustryBridgeSystem.ParcelPrefix + 5, ["amount"] = 1 });
-        Assert.That(await RunUntil(pair, () => Held(entMan, human).Contains(crowbar)), "the crowbar comes out of its parcel");
+        Assert.That(await RunUntil(pair, () => Held(entMan, human).Contains(paper)), "the paper comes out of its parcel");
         Assert.That(bridge.Parcels, Is.Empty);
 
         await Disable(pair);
@@ -1155,7 +1169,7 @@ public sealed class MindustryBridgeTest
         var lie = spots[0];
         var stand = spots.First(p => Math.Abs(p.X - lie.X) + Math.Abs(p.Y - lie.Y) >= 4);
 
-        EntityUid crowbar = default, human = default;
+        EntityUid paper = default, human = default;
         await server.WaitPost(() =>
         {
             var maps = entMan.System<SharedMapSystem>();
@@ -1163,20 +1177,20 @@ public sealed class MindustryBridgeTest
             var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
             foreach (var p in new[] { lie, stand, (stand.X + 1, stand.Y) })
                 maps.SetTile(planet, grid, link.Origin + new Vector2i(p.Item1, p.Item2), steel);
-            crowbar = entMan.SpawnEntity("Crowbar", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(lie.X, lie.Y)));
+            paper = entMan.SpawnEntity("Paper", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(lie.X, lie.Y)));
             human = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(stand.X + 1, stand.Y)));
             entMan.System<SharedGodmodeSystem>().EnableGodmode(human);
         });
 
-        // The crowbar lying there goes over where it lies, with its sprite.
-        var id = entMan.GetNetEntity(crowbar).Id.ToString();
+        // The paper lying there goes over where it lies, with its sprite.
+        var id = entMan.GetNetEntity(paper).Id.ToString();
         JsonArray? listed = null;
         Assert.That(await RunUntil(pair, () =>
         {
             if (fake.Take("planet-loose") is { } m)
                 listed = ((JsonArray) m["items"]!).OfType<JsonArray>().FirstOrDefault(i => (string) i[0]! == id) ?? listed;
             return listed != null;
-        }, 20f), "the crowbar on the planet should be listed for Mindustry");
+        }, 20f), "the paper on the planet should be listed for Mindustry");
         Assert.That((float) listed![1]!, Is.EqualTo(lie.X).Within(0.6f));
         Assert.That((float) listed[2]!, Is.EqualTo(lie.Y).Within(0.6f));
         Assert.That(((JsonArray) listed[3]!).Count, Is.GreaterThan(0));
@@ -1188,15 +1202,15 @@ public sealed class MindustryBridgeTest
         });
         var picked = await RunUntilReceived(pair, fake, "picked");
         Assert.That(((string) picked!["item"]!, (int) picked["amount"]!), Is.EqualTo((MindustryBridgeSystem.ParcelPrefix + 3, 1)));
-        Assert.That(bridge.Parcels.TryGetValue(3, out var held) && held == crowbar, "the crowbar waits for its parcel");
+        Assert.That(bridge.Parcels.TryGetValue(3, out var held) && held == paper, "the paper waits for its parcel");
 
-        // The drone drops it again: the crowbar itself lands back on the ground where the drone is.
+        // The drone drops it again: the paper itself lands back on the ground where the drone is.
         Assert.That(((JsonArray) full["items"]!).Select(i => (string) i!).ToList(), Does.Contain("copper"), "SS14 says which items can land");
         fake.Send(new JsonObject { ["type"] = "planet-drop", ["drops"] = new JsonArray(new JsonArray((float) stand.X, (float) stand.Y, MindustryBridgeSystem.ParcelPrefix + 3, 1)) });
-        Assert.That(await RunUntil(pair, () => !bridge.Parcels.ContainsKey(3)), "the crowbar left its parcel");
+        Assert.That(await RunUntil(pair, () => !bridge.Parcels.ContainsKey(3)), "the paper left its parcel");
         await server.WaitAssertion(() =>
         {
-            var pos = server.System<SharedTransformSystem>().GetWorldPosition(crowbar) - (Vector2) link.Origin;
+            var pos = server.System<SharedTransformSystem>().GetWorldPosition(paper) - (Vector2) link.Origin;
             Assert.That(pos.X, Is.EqualTo(stand.X + 0.5f).Within(0.6f));
             Assert.That(pos.Y, Is.EqualTo(stand.Y + 0.5f).Within(0.6f));
         });
@@ -1235,22 +1249,22 @@ public sealed class MindustryBridgeTest
         var take = await RunUntilReceived(pair, fake, "take");
         Assert.That(((string) take!["space"]!, (int) take["x"]!, (int) take["y"]!), Is.EqualTo(("planet", stand.X, stand.Y)));
         fake.Send(new JsonObject { ["type"] = "taken", ["id"] = take["id"]!.DeepClone(), ["item"] = MindustryBridgeSystem.ParcelPrefix + 3, ["amount"] = 1 });
-        Assert.That(await RunUntil(pair, () => Held(entMan, human).Contains(crowbar)), "the crowbar comes out into the hand");
+        Assert.That(await RunUntil(pair, () => Held(entMan, human).Contains(paper)), "the paper comes out into the hand");
 
         await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.PlanetProxies[at],
-            new InteractUsingEvent(human, crowbar, bridge.PlanetProxies[at], entMan.GetComponent<TransformComponent>(human).Coordinates)));
+            new InteractUsingEvent(human, paper, bridge.PlanetProxies[at], entMan.GetComponent<TransformComponent>(human).Coordinates)));
         var put = await RunUntilReceived(pair, fake, "put");
         Assert.That(((string) put!["space"]!, (string) put["item"]!, (int) put["x"]!), Is.EqualTo(("planet", "ss14-parcel", stand.X)));
         fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = 9 });
-        Assert.That(await RunUntil(pair, () => bridge.Parcels.TryGetValue(9, out var p) && p == crowbar), "the crowbar waits in parcel 9");
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.TryGetValue(9, out var p) && p == paper), "the paper waits in parcel 9");
 
-        // Mindustry loses its parcels (its world was loaded anew): the crowbar comes back out by the outpost.
+        // Mindustry loses its parcels (its world was loaded anew): the paper comes back out by the outpost.
         fake.Send(new JsonObject { ["type"] = "parcels-reset" });
-        Assert.That(await RunUntil(pair, () => bridge.Parcels.Count == 0 && entMan.GetComponent<TransformComponent>(crowbar).MapUid == planet),
-            "the crowbar should come back to the planet, not vanish");
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.Count == 0 && entMan.GetComponent<TransformComponent>(paper).MapUid == planet),
+            "the paper should come back to the planet, not vanish");
         await server.WaitAssertion(() =>
         {
-            var pos = server.System<SharedTransformSystem>().GetWorldPosition(crowbar) - (Vector2) link.Origin;
+            var pos = server.System<SharedTransformSystem>().GetWorldPosition(paper) - (Vector2) link.Origin;
             Assert.That(pos.X, Is.EqualTo(16.5f).Within(1f));
             Assert.That(pos.Y, Is.EqualTo(16.5f).Within(1f));
         });
@@ -1834,6 +1848,134 @@ public sealed class MindustryBridgeTest
         Assert.That(await RunUntil(pair, () => entMan.GetComponent<MetaDataComponent>(bridge.RadioRelay).EntityName.StartsWith("anuke")));
         await pair.RunTicksSync(Ticks(pair, 0.5f));
         Assert.That(fake.Take("chat"), Is.Null, "the bridge doesn't echo Mindustry back");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Building work across the bridge on the planet: a crowbar takes a Mindustry building down there and what it
+    /// gives back falls here; a welder mends it there; an SS14 wall's damage shows in Mindustry, and Mindustry's
+    /// mending heals it here.
+    /// </summary>
+    [Test]
+    public async Task PlanetBuildingWorkCrossesTheBridge()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = await FreeSpot(pair, link, cells, 2, 2);
+
+        // A Mindustry kiln, and an SS14 crewman beside it with a crowbar; an SS14 wall two tiles off.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(spot.X, spot.Y, "block", 0, 1, new JsonArray(new JsonArray("md:block:kiln", "kiln.png")))),
+        });
+        var kilnTile = link.Origin + new Vector2i(spot.X, spot.Y);
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.ContainsKey(kilnTile)));
+
+        EntityUid human = default, crowbar = default, wall = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            for (var dx = -2; dx <= 2; dx++)
+                maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X + dx, spot.Y - 1), steel);
+            maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X + 2, spot.Y), steel);
+            human = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y - 1)));
+            crowbar = entMan.SpawnEntity("Crowbar", entMan.GetComponent<TransformComponent>(human).Coordinates);
+            Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(human, crowbar, checkActionBlocker: false));
+            wall = entMan.SpawnEntity("WallSolid", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X + 2, spot.Y)));
+        });
+
+        // A lit welder on it: once welded, the kiln is mended by a quarter there.
+        EntityUid welder = default;
+        await server.WaitPost(() =>
+        {
+            welder = entMan.SpawnEntity("Welder", entMan.GetComponent<TransformComponent>(human).Coordinates);
+            Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(human, welder, checkActionBlocker: false));
+            Assert.That(entMan.System<Content.Shared.Item.ItemToggle.ItemToggleSystem>().TryActivate(welder, human));
+            var proxy = bridge.PlanetProxies[kilnTile];
+            server.System<SharedInteractionSystem>().InteractUsing(human, welder, proxy, entMan.GetComponent<TransformComponent>(proxy).Coordinates);
+        });
+        var repair = await RunUntilReceived(pair, fake, "repair", 15f);
+        Assert.That(repair, Is.Not.Null);
+        Assert.That(((string) repair!["space"]!, (int) repair["x"]!, (int) repair["y"]!, (float) repair["fraction"]!),
+            Is.EqualTo(("planet", spot.X, spot.Y, 0.25f)));
+
+        await server.WaitPost(() => entMan.DeleteEntity(welder));
+
+        // The crowbar: prying takes a few seconds, then the kiln goes down there and its copper and lead fall here.
+        await server.WaitPost(() =>
+        {
+            var proxy = bridge.PlanetProxies[kilnTile];
+            server.System<SharedInteractionSystem>().InteractUsing(human, crowbar, proxy, entMan.GetComponent<TransformComponent>(proxy).Coordinates);
+        });
+        Assert.That(fake.Take("put"), Is.Null, "a crowbar is no parcel");
+        var deconstruct = await RunUntilReceived(pair, fake, "deconstruct", 15f);
+        Assert.That(deconstruct, Is.Not.Null, "the crowbar should take the building down");
+        Assert.That(((int) deconstruct!["x"]!, (int) deconstruct["y"]!), Is.EqualTo((spot.X, spot.Y)));
+        Assert.That(Held(entMan, human), Does.Contain(crowbar), "the crowbar stays in hand");
+        fake.Send(new JsonObject
+        {
+            ["type"] = "deconstructed", ["id"] = deconstruct["id"]!.DeepClone(),
+            ["items"] = new JsonObject { ["copper"] = 30, ["lead"] = 15 },
+        });
+        Assert.That(await RunUntil(pair, () =>
+        {
+            var copper = 0;
+            var lead = 0;
+            var q = entMan.EntityQueryEnumerator<StackComponent, TransformComponent>();
+            while (q.MoveNext(out var stack, out var xform))
+            {
+                if (xform.MapUid != link.Map)
+                    continue;
+                if (stack.StackTypeId == "MindustryCopper") copper += stack.Count;
+                if (stack.StackTypeId == "MindustryLead") lead += stack.Count;
+            }
+            return copper == 30 && lead == 15;
+        }), "what the kiln gave back should fall here");
+
+        // The wall is hurt: Mindustry hears how whole it is.
+        while (fake.Take("planet-health") != null) { }
+        float destroyedAt = 0;
+        await server.WaitPost(() =>
+        {
+            destroyedAt = server.System<Content.Server.Destructible.DestructibleSystem>().DestroyedAt(wall).Float();
+            var damage = new DamageSpecifier();
+            damage.DamageDict["Blunt"] = FixedPoint2.New(destroyedAt / 2f);
+            entMan.System<DamageableSystem>().TryChangeDamage(wall, damage, ignoreResistances: true);
+        });
+        JsonArray? health = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("planet-health") is { } h)
+                health = ((JsonArray) h["cells"]!).OfType<JsonArray>().FirstOrDefault(c => (int) c[0]! == spot.X + 2 && (int) c[1]! == spot.Y) ?? health;
+            return health != null;
+        }), "the wall's health should go to Mindustry");
+        Assert.That((float) health![2]!, Is.EqualTo(0.5f).Within(0.01f));
+
+        // Mindustry's menders mend it by a fifth of its strength: it heals here.
+        fake.Send(new JsonObject { ["type"] = "planet-heal", ["heals"] = new JsonArray(new JsonArray(spot.X + 2, spot.Y, 0.2f)) });
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<DamageableComponent>(wall).TotalDamage.Float() < destroyedAt / 2f - 1f));
+        await server.WaitAssertion(() =>
+            Assert.That(entMan.GetComponent<DamageableComponent>(wall).TotalDamage.Float(), Is.EqualTo(destroyedAt * 0.3f).Within(0.5f)));
 
         await Disable(pair);
         await pair.CleanReturnAsync();

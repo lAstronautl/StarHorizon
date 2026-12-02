@@ -15,6 +15,7 @@ import mindustry.gen.Player;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
 import mindustry.type.Item;
+import mindustry.type.ItemStack;
 import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.blocks.defense.Wall;
@@ -236,10 +237,13 @@ public class BridgeServer{
             case "planet-fx": handlePlanetFx(msg); break;
             case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "planet-building-damage": planet.handleBuildingDamage(msg); break;
+            case "planet-health": planet.handleHealth(msg); break;
             case "planet-power-move": planet.handlePowerMove(msg); break;
             case "chat": handleChat(msg); break;
             case "planet-liquid-move": planet.handleLiquidMove(msg); break;
             case "put": handlePut(msg); break;
+            case "deconstruct": handleDeconstruct(msg); break;
+            case "repair": handleRepair(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;
             case "players": handlePeople(msg.get("list")); break;
@@ -865,6 +869,59 @@ public class BridgeServer{
         if(b == null || b.team != Vars.state.rules.defaultTeam || b.items == null) return null;
         if(b.block == RiftContent.rift || b.block == RiftContent.structure) return null;
         return b;
+    }
+
+    /**
+     * A building of the players' team that SS14 hands may work on (take down, mend): not the rift, not SS14's own
+     * stand-ins, not a core.
+     */
+    private Building workAt(Jval msg){
+        int x = msg.getInt("x", Integer.MIN_VALUE), y = msg.getInt("y", Integer.MIN_VALUE);
+        Tile tile;
+        if(onPlanet(msg)){
+            tile = Vars.world.tile(x, y);
+        }else{
+            Building rift = findRift();
+            if(rift == null || Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT) return null;
+            tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+        }
+        Building b = tile == null ? null : tile.build;
+        if(b == null || b.dead() || b.team != Vars.state.rules.defaultTeam) return null;
+        if(b.block == RiftContent.rift || b.block == RiftContent.structure || b.block instanceof RiftContent.PlanetStructure
+            || b.block instanceof mindustry.world.blocks.storage.CoreBlock || b.block instanceof mindustry.world.blocks.ConstructBlock) return null;
+        return b;
+    }
+
+    /**
+     * An SS14 player pried a building's stand-in apart: the building is taken down here, as a drone deconstructing it
+     * would, and gives back the same share of what it cost. What SS14 has a thing for falls there
+     * (deconstructed {id, items}), the rest goes to the core.
+     */
+    private void handleDeconstruct(Jval msg){
+        Building b = workAt(msg);
+        Map<String, Integer> back = new LinkedHashMap<>();
+        if(b != null){
+            Block block = b.block;
+            Tile tile = b.tile;
+            mindustry.world.blocks.storage.CoreBlock.CoreBuild core = Vars.state.rules.defaultTeam.core();
+            for(ItemStack stack : block.requirements){
+                int amount = Math.round(stack.amount * Vars.state.rules.deconstructRefundMultiplier);
+                if(amount <= 0) continue;
+                if(planet.landsOnGround(stack.item)) back.merge(stack.item.name, amount, Integer::sum);
+                else if(core != null) core.items.add(stack.item, Math.min(amount, core.getMaximumAccepted(stack.item) - core.items.get(stack.item)));
+            }
+            mindustry.gen.Call.deconstructFinish(tile, block, null);
+        }
+        send(Json.object("type", "deconstructed", "id", msg.getLong("id", -1), "items", back));
+    }
+
+    /** An SS14 player welded a building's stand-in: the building is mended by that share of its health. */
+    private void handleRepair(Jval msg){
+        Building b = workAt(msg);
+        float fraction = msg.getFloat("fraction", 0f);
+        if(b == null || !(fraction > 0f) || fraction > 1f || !b.damaged()) return;
+        b.heal(b.maxHealth * fraction);
+        mindustry.content.Fx.healBlockFull.at(b.x, b.y, 0f, mindustry.graphics.Pal.heal, b.block);
     }
 
     /** A hand message about the planet map rather than the rift (it says {@code space: "planet"}). */

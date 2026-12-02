@@ -143,6 +143,7 @@ public sealed partial class MindustryBridgeSystem
         }
 
         FlushPlanetDiff();
+        FlushPlanetHealth();
         SendPlanetLoose();
         SendPlanetStores();
     }
@@ -461,6 +462,7 @@ public sealed partial class MindustryBridgeSystem
             ["liquids"] = new JsonArray(LinkLiquids.Select(k => (JsonNode) k).ToArray()),
         });
         _planetSynced = true;
+        MarkPlanetHealthAll();
         _lastPlanetLoose = null;
         _lastPlanetStores = null;
         Log.Info($"Sent the planet to Mindustry: {size}x{size} from {_planetOrigin}, {cells.Count} things on it");
