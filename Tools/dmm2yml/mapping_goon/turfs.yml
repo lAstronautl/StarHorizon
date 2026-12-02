@@ -364,3 +364,12 @@
 /turf/unsimulated/wall/trench/side:
   tile: Plating
   entity: WallSolid
+
+# code/turf/turf_autoalign.dm -- the wooden variant of the supernorn wall
+# family (x50 across the debris field); SS14's wooden wall.
+/turf/unsimulated/wall/auto/supernorn/wood:
+  tile: Plating
+  entity: WallWood
+/turf/simulated/wall/auto/supernorn/wood:
+  tile: Plating
+  entity: WallWood

@@ -108,3 +108,8 @@
 - /obj/decal/tile_edge/check
 - /obj/decal/tile_edge/carpet
 - /obj/decal/tile_edge/flowers
+
+# code/modules/power/terminal.dm -- an underfloor (level = 1) data-network
+# connection point, hidden under intact floor like the navbeacon above;
+# SS14's device networks need no such object.
+- /obj/machinery/power/data_terminal

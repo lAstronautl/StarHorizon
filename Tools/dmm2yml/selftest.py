@@ -238,6 +238,20 @@ def check_audit(mapping_set) -> Result:
     return Result("audit: exact vs inherited decal rules", not problems, "; ".join(problems) or "exact and inherited told apart")
 
 
+def check_table_skip_is_exact(mapping_set, index) -> Result:
+    """A table 'skip' on a parent path must not drop that parent's mapped children."""
+    import copy
+    local = copy.deepcopy(mapping_set)
+    table = {"/obj/effect/turf_decal/stripes": {"dmm_path": "/obj/effect/turf_decal/stripes", "kind": "decal", "ss14_id": "skip"}}
+    problems = [f"{p}: {r}" for p, r in dmm2yml_module().apply_table(table, local, index)]
+    if not local.resolve("/obj/effect/turf_decal/stripes", "decal").skipped:
+        problems.append("the skipped path itself still resolves")
+    child = local.resolve("/obj/effect/turf_decal/stripes/line", "decal")
+    if child.skipped or child.rule is None:
+        problems.append("skipping the parent also dropped its mapped child /stripes/line")
+    return Result("table: skip drops only the exact path", not problems, "; ".join(problems) or "parent skipped, mapped child kept")
+
+
 def check_orientation(mapping_set) -> Result:
     """`wall` and `dir` must not be confused -- they are 180 degrees apart."""
     problems = []
@@ -1392,6 +1406,7 @@ def run(repo_root: str, mapping_dir: str, prototypes_dir: str) -> list[Result]:
         ("rules: exact, inherited, ignored", lambda: check_rules(mapping_set)),
         ("problems: one line per path", lambda: check_problem_reporting(mapping_set, index)),
         ("audit: exact vs inherited decal rules", lambda: check_audit(mapping_set)),
+        ("table: skip drops only the exact path", lambda: check_table_skip_is_exact(mapping_set, index)),
         ("orientation: wall vs dir", lambda: check_orientation(mapping_set)),
         ("orientation: wall: auto derives the wall side from pixel_x/pixel_y", lambda: check_pixel_direction()),
         ("turfs: a skipped turf is covered with a stopgap tile, not left as a hole", lambda: check_stopgap_tile(index)),
@@ -1404,6 +1419,20 @@ def run(repo_root: str, mapping_dir: str, prototypes_dir: str) -> list[Result]:
         ("chunks: round-trip vs repo maps", lambda: check_chunk_roundtrip(repo_root)),
         ("dictionaries: ids resolve", lambda: check_dictionaries(mapping_set, index)),
         ("ignore.yml: no prefix swallows a real mapping", lambda: check_ignore_does_not_swallow_mappings(mapping_set)),
+    ]
+    # Every other dictionary shipped next to the default one (mapping_goon, ...)
+    # gets the same two guarantees -- they go stale just as easily.
+    here = os.path.dirname(os.path.abspath(__file__))
+    for extra in sorted(os.listdir(here)):
+        extra_dir = os.path.join(here, extra)
+        if not extra.startswith("mapping_") or not os.path.isdir(extra_dir) or os.path.abspath(extra_dir) == os.path.abspath(mapping_dir):
+            continue
+        extra_set = mapping_rules.load(extra_dir)
+        checks += [
+            (f"{extra}: ids resolve", lambda s=extra_set: check_dictionaries(s, index)),
+            (f"{extra}: ignore.yml swallows no mapping", lambda s=extra_set: check_ignore_does_not_swallow_mappings(s)),
+        ]
+    checks += [
         ("dictionaries: indented prototype lists", lambda: check_protoindex_indentation()),
         ("dictionaries: trailing comments on id/abstract lines", lambda: check_protoindex_trailing_comments()),
         ("conversion: fixture map", lambda: check_conversion(mapping_set, index)),

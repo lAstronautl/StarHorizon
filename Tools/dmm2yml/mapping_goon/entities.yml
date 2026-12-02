@@ -1706,3 +1706,27 @@
 # has no SS14 equivalent (see the earlier note on /obj/surgery_tray),
 # unlike its /kitchen_island child above; explicit skip.
 /obj/surgery_tray: skip
+
+# --- common visible objects left over after the neon/debris passes. ---
+
+# code/obj/decorations.dm -- a dense, destructible rock boulder sitting on
+# a floor tile ("Rock and stone, son."); SS14's rock wall is the closest
+# dense rock obstacle.
+/obj/stone: WallRock
+
+# code/modules/transport/shuttle/shuttle_turfobjs.dm -- dense, invisible,
+# unexaminable blocker (incl. /opaque); SS14's invisible wall.
+/obj/indestructible/invisible_block: WallInvisible
+
+# code/obj/decorations.dm -- chain-link fence (incl. the centcom_edition
+# electrified reskin); SS14's straight metal fence.
+/obj/chainlink_fence: FenceMetalStraight
+
+# code/z_adventurezones/gannets_dojozone.dm -- a placed candle-style
+# lantern light; SS14's lantern.
+/obj/lantern: Lantern
+
+# Stacked materials / drinks with direct SS14 counterparts.
+/obj/item/sheet/wood: MaterialWoodPlank1
+/obj/item/reagent_containers/food/drinks/bottle/beer: DrinkBeerBottleFull
+/obj/item/raw_material/plasmastone: PlasmaOre1

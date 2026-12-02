@@ -364,6 +364,10 @@ class MappingSet:
     decals: dict[str, DecalRule] = field(default_factory=dict)
     entities: dict[str, EntityRule] = field(default_factory=dict)
     ignore: list[str] = field(default_factory=list)
+    # Paths dropped by a table's "skip" answer. Exact paths only, unlike
+    # ignore.yml's prefixes: skipping an unmapped parent must not also drop
+    # its children that do have rules of their own.
+    skip_paths: set[str] = field(default_factory=set)
 
     def table_for(self, kind: str) -> dict[str, Any]:
         if kind == "turf":
@@ -376,7 +380,7 @@ class MappingSet:
         return any(path == prefix or path.startswith(prefix + "/") for prefix in self.ignore)
 
     def resolve(self, path: str, kind: str) -> Resolution:
-        if self.is_ignored(path):
+        if path in self.skip_paths or self.is_ignored(path):
             return Resolution(rule=None, matched_path=None, exact=True, skipped=True)
 
         rule, matched, exact = _lookup(self.table_for(kind), path)

@@ -320,7 +320,7 @@ def apply_table(
             problems.append((dmm_path, result.problem))
             continue
         if result.state == "skip":
-            mapping_set.ignore.append(dmm_path)
+            mapping_set.skip_paths.add(dmm_path)
             continue
 
         if result.kind == "turf":
