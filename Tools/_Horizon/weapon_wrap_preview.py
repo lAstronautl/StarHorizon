@@ -23,7 +23,14 @@ TEX = ROOT / "Resources" / "Textures"
 WRAPS = ROOT / "Resources" / "Prototypes" / "_Horizon" / "WeaponWrap" / "wraps.yml"
 FTL = ROOT / "Resources" / "Locale" / "ru-RU" / "_Horizon" / "weapon-wrap.ftl"
 
-PATTERNS = {"Solid": 0, "Camo": 1, "Stripes": 2, "Carbon": 3, "Gradient": 4, "Hologram": 5}
+PATTERNS = {
+    "Solid": 0, "Camo": 1, "Stripes": 2, "Carbon": 3, "Gradient": 4, "Hologram": 5,
+    "Digital": 6, "Waves": 7, "Flames": 8, "Marble": 9, "Leopard": 10, "Splatter": 11,
+    "Hazard": 12, "Damascus": 13, "Galaxy": 14, "Circuit": 15, "Checker": 16, "Lava": 17,
+}
+
+# Узоры, которые меняются со временем (TIME в шейдере)
+ANIMATED = {5, 8, 14, 15, 17}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -76,6 +83,14 @@ def mix(a, b, t):
     return a + (b - a) * t
 
 
+def fbm(px, py):
+    return vnoise(px, py) * 0.6 + vnoise(px * 2.0 + 11.0, py * 2.0 + 5.0) * 0.4
+
+
+def sel(cond, a, b):
+    return np.where(cond[..., None], a, b)
+
+
 def wrap_shader(rgba, wrap, time=0.0):
     """rgba: float32 HxWx4 в [0,1]. Возвращает перекрашенный HxWx4."""
     h, w = rgba.shape[:2]
@@ -90,6 +105,8 @@ def wrap_shader(rgba, wrap, time=0.0):
 
     lum = rgb @ LUMA
     l = np.clip((lum - 0.06) * 1.55, 0.0, 1.0)
+    # glow: доля "светящегося" цвета, который почти не зависит от яркости спрайта
+    glow = np.zeros_like(lum)
 
     if pattern == 1:  # камуфляж
         n = vnoise(px / 4.0, py / 4.0) * 0.65 + vnoise(px / 2.0 + 17.0, py / 2.0 + 3.0) * 0.35
@@ -107,6 +124,63 @@ def wrap_shader(rgba, wrap, time=0.0):
     elif pattern == 5:  # голограмма
         hue = fract(uvx * 0.9 + uvy * 0.35 + time * 0.25)
         c = hsv2rgb(hue, 0.55, 1.0)
+    elif pattern == 6:  # цифровой камуфляж
+        qx, qy = np.floor(px / 2.0), np.floor(py / 2.0)
+        n = hash2(qx, qy) * 0.45 + vnoise(qx / 2.5, qy / 2.5) * 0.55
+        c = sel(n < 0.42, secondary, sel(n < 0.66, primary, tertiary))
+    elif pattern == 7:  # волны / зебра
+        sw = np.sin(py * 1.1 + px * 0.45 + vnoise(px / 4.0, py / 4.0) * 5.0)
+        c = sel(sw > 0.25, secondary, primary)
+    elif pattern == 8:  # пламя
+        n = vnoise(px / 3.0 - time * 2.0, py / 2.5 + time * 1.5)
+        f = (1.0 - uvx) * 1.3 + (n - 0.5) * 0.9 - 0.15
+        c = sel(f > 0.72, tertiary, sel(f > 0.45, primary, secondary))
+        glow = np.where(f > 0.72, 0.6, np.where(f > 0.45, 0.35, 0.0))
+    elif pattern == 9:  # мрамор
+        v = np.abs(np.sin(px * 0.35 + py * 0.15 + fbm(px / 5.0, py / 5.0) * 6.0))
+        v2 = np.abs(np.sin(py * 0.5 - px * 0.1 + fbm(px / 4.0 + 9.0, py / 4.0) * 4.0))
+        c = sel(v < 0.16, secondary, sel(v < 0.3, mix(primary, secondary, 0.35), sel(v2 < 0.1, tertiary, primary)))
+    elif pattern == 10:  # леопард
+        cx, cy = np.floor(px / 5.0), np.floor(py / 5.0)
+        ox = hash2(cx, cy) * 2.0 + 1.5
+        oy = hash2(cx + 7.3, cy + 1.7) * 2.0 + 1.5
+        d = np.hypot(px - cx * 5.0 - ox, py - cy * 5.0 - oy) + (vnoise(px / 2.0, py / 2.0) - 0.5) * 0.8
+        c = sel(d < 1.0, tertiary, sel(d < 1.9, secondary, primary))
+    elif pattern == 11:  # брызги
+        n1 = vnoise(px / 2.5, py / 2.5)
+        n2 = vnoise(px / 2.0 + 40.0, py / 2.0 + 13.0)
+        speck = hash2(px + 0.5, py + 0.5) > 0.94
+        c = sel((n1 > 0.7) | speck, secondary, sel(n2 > 0.72, tertiary, primary))
+    elif pattern == 12:  # предупреждающие полосы
+        c = sel(fract((px + py) / 6.0) < 0.5, primary, secondary)
+    elif pattern == 13:  # дамасская сталь
+        sd = fract(py * 0.45 + px * 0.08 + fbm(px / 4.0, py / 4.0) * 2.5)
+        t = smoothstep(0.35, 0.5, sd) * (1.0 - smoothstep(0.75, 0.9, sd))
+        c = mix(primary, secondary, t[..., None])
+    elif pattern == 14:  # галактика
+        n = fbm(px / 5.0, py / 5.0)
+        c = mix(primary, secondary, smoothstep(0.35, 0.75, n)[..., None])
+        hs = hash2(px + 3.1, py + 7.7)
+        tw = 0.5 + 0.5 * np.sin(time * 3.0 + hs * 40.0)
+        c = sel(hs > 0.93, mix(c, tertiary, tw[..., None]), c)
+        c = sel(hs > 0.985, np.ones(3), c)
+        glow = np.where(hs > 0.93, 0.85 * np.maximum(tw, (hs > 0.985) * 1.0), 0.0)
+    elif pattern == 15:  # микросхема
+        cx, cy = np.floor(px / 4.0), np.floor(py / 4.0)
+        fx, fy = np.mod(px, 4.0), np.mod(py, 4.0)
+        hc = hash2(cx, cy)
+        line = ((fy == 1.0) & (hc < 0.6)) | ((fx == 1.0) & (hc > 0.35))
+        node = (fx == 1.0) & (fy == 1.0) & (hc > 0.75)
+        pulse = fract(time * 0.5 - (px + py) / 24.0) < 0.15
+        c = sel(line | node, sel(pulse | node, tertiary, secondary), primary)
+        glow = np.where(line | node, np.where(pulse | node, 0.9, 0.55), 0.0)
+    elif pattern == 16:  # шахматка
+        c = sel(np.mod(np.floor(px / 3.0) + np.floor(py / 3.0), 2.0) < 0.5, primary, secondary)
+    elif pattern == 17:  # лава
+        n = fbm(px / 4.0 + time * 0.3, py / 4.0 - time * 0.5)
+        v = np.abs(n - 0.5)
+        c = sel(v < 0.05, tertiary, sel(v < 0.12, secondary, primary))
+        glow = np.where(v < 0.05, 0.9, np.where(v < 0.12, 0.6, 0.0))
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
@@ -118,6 +192,8 @@ def wrap_shader(rgba, wrap, time=0.0):
     if wrap["metallic"]:
         spec = (l ** 3.0) * 0.75
         res = res * (0.75 + 0.35 * l[..., None]) + spec[..., None] * mix(np.ones(3), c, 0.35)
+
+    res = mix(res, c * (0.75 + 0.45 * l[..., None]), glow[..., None])
 
     # контур (очень тёмные пиксели) не трогаем
     k = smoothstep(0.05, 0.13, lum) * wrap["strength"]
@@ -233,43 +309,55 @@ def build_grid(wraps):
     return sheet
 
 
-def build_hologram_gif(wraps, out):
-    holo = next((w for w in wraps if w["pattern"] == 5), None)
-    if holo is None:
+def build_animated_gif(wraps, out):
+    """GIF всех анимированных обёрток (голограмма, пламя, галактика, микросхема, лава)."""
+    anim = [w for w in wraps if w["pattern"] in ANIMATED]
+    if not anim:
         return
     frames = []
-    for i in range(16):
-        t = i / 16 * 4.0
-        fr = Image.new("RGBA", (CELL * len(GUNS), CELL), BG)
-        for ci, gun in enumerate(GUNS):
-            fr.alpha_composite(render_gun(gun, holo, t).resize((CELL, CELL), Image.NEAREST), (ci * CELL, 0))
+    for i in range(24):
+        t = i / 24 * 4.0
+        fr = Image.new("RGBA", (LABEL_W + CELL * len(GUNS), CELL * len(anim)), BG)
+        d = ImageDraw.Draw(fr)
+        for ri, wrap in enumerate(anim):
+            y = ri * CELL
+            d.rectangle((0, y, fr.width, y + CELL - 1), fill=BG_ALT if ri % 2 else BG)
+            d.text((16, y + CELL // 2), wrap["label"], fill=FG, font=font(18), anchor="lm")
+            for ci, gun in enumerate(GUNS):
+                fr.alpha_composite(render_gun(gun, wrap, t).resize((CELL, CELL), Image.NEAREST),
+                                   (LABEL_W + ci * CELL, y))
         frames.append(fr.convert("RGB"))
     frames[0].save(out, save_all=True, append_images=frames[1:], duration=90, loop=0)
 
 
-def build_rolls(wraps, out):
+def build_rolls(wraps, out, per_row=12):
     rsi = "_Horizon/Objects/Tools/weapon_wrap.rsi"
     if not (TEX / rsi).exists():
         return
-    s = 32 * 5
-    sheet = Image.new("RGBA", (s * len(wraps), s + 34), BG)
+    s = 32 * 4
+    rows = (len(wraps) + per_row - 1) // per_row
+    sheet = Image.new("RGBA", (s * per_row, (s + 30) * rows), BG)
     d = ImageDraw.Draw(sheet)
     for i, wrap in enumerate(wraps):
-        roll = load_state(rsi, "roll")
-        film = wrap_shader(load_state(rsi, "film"), wrap)
-        img = to_img(roll)
-        img.alpha_composite(to_img(film))
+        x, y = (i % per_row) * s, (i // per_row) * (s + 30)
+        img = to_img(load_state(rsi, "roll"))
+        img.alpha_composite(to_img(wrap_shader(load_state(rsi, "film"), wrap)))
         img.alpha_composite(to_img(load_state(rsi, "shine")))
-        sheet.alpha_composite(img.resize((s, s), Image.NEAREST), (i * s, 0))
-        d.text((i * s + s // 2, s + 16), wrap["label"], fill=FG, font=font(14), anchor="mm")
+        sheet.alpha_composite(img.resize((s, s), Image.NEAREST), (x, y))
+        d.text((x + s // 2, y + s + 10), wrap["label"], fill=FG, font=font(12), anchor="mm")
     sheet.save(out)
 
 
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else Path("weapon_wraps_preview.png")
     wraps = load_wraps()
-    build_grid(wraps).save(out)
-    build_hologram_gif(wraps, out.with_name(out.stem + "_hologram.gif"))
+    # Сетка разбита на части, чтобы картинки оставались читаемыми.
+    classic = [w for w in wraps if w["pattern"] <= 5]
+    patterned = [w for w in wraps if w["pattern"] > 5]
+    build_grid(classic).save(out)
+    if patterned:
+        build_grid(patterned).save(out.with_name(out.stem + "_patterns.png"))
+    build_animated_gif(wraps, out.with_name(out.stem + "_animated.gif"))
     build_rolls(wraps, out.with_name(out.stem + "_rolls.png"))
     print(f"saved {out}")
 

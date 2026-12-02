@@ -23,7 +23,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollArctic
-  name: рулон плёнки «Арктика»
+  name: "рулон плёнки «Арктика»"
   components:
   - type: WeaponWrapItem
     wrap: Arctic
@@ -31,7 +31,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollDesert
-  name: рулон плёнки «Пустынный камуфляж»
+  name: "рулон плёнки «Пустынный камуфляж»"
   components:
   - type: WeaponWrapItem
     wrap: Desert
@@ -39,7 +39,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollWoodland
-  name: рулон плёнки «Лесной камуфляж»
+  name: "рулон плёнки «Лесной камуфляж»"
   components:
   - type: WeaponWrapItem
     wrap: Woodland
@@ -47,7 +47,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollUrban
-  name: рулон плёнки «Городской камуфляж»
+  name: "рулон плёнки «Городской камуфляж»"
   components:
   - type: WeaponWrapItem
     wrap: Urban
@@ -55,7 +55,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollCobalt
-  name: рулон плёнки «Кобальт»
+  name: "рулон плёнки «Кобальт»"
   components:
   - type: WeaponWrapItem
     wrap: Cobalt
@@ -63,7 +63,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollCrimson
-  name: рулон плёнки «Багровый»
+  name: "рулон плёнки «Багровый»"
   components:
   - type: WeaponWrapItem
     wrap: Crimson
@@ -71,7 +71,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollGold
-  name: рулон плёнки «Золото»
+  name: "рулон плёнки «Золото»"
   components:
   - type: WeaponWrapItem
     wrap: Gold
@@ -81,7 +81,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollTiger
-  name: рулон плёнки «Тигр»
+  name: "рулон плёнки «Тигр»"
   components:
   - type: WeaponWrapItem
     wrap: Tiger
@@ -91,7 +91,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollCarbon
-  name: рулон плёнки «Карбон»
+  name: "рулон плёнки «Карбон»"
   components:
   - type: WeaponWrapItem
     wrap: Carbon
@@ -101,7 +101,7 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollSynthwave
-  name: рулон плёнки «Синтвейв»
+  name: "рулон плёнки «Синтвейв»"
   components:
   - type: WeaponWrapItem
     wrap: Synthwave
@@ -111,10 +111,248 @@
 - type: entity
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollHologram
-  name: рулон плёнки «Голограмма»
+  name: "рулон плёнки «Голограмма»"
   components:
   - type: WeaponWrapItem
     wrap: Hologram
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNightCamo
+  name: "рулон плёнки «Ночной камуфляж»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NightCamo
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSunset
+  name: "рулон плёнки «Закат»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Sunset
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollChrome
+  name: "рулон плёнки «Хром»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Chrome
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRoseGold
+  name: "рулон плёнки «Розовое золото»"
+  components:
+  - type: WeaponWrapItem
+    wrap: RoseGold
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDigitalTundra
+  name: "рулон плёнки «Цифра: тундра»"
+  components:
+  - type: WeaponWrapItem
+    wrap: DigitalTundra
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDigitalJungle
+  name: "рулон плёнки «Цифра: джунгли»"
+  components:
+  - type: WeaponWrapItem
+    wrap: DigitalJungle
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDigitalDesert
+  name: "рулон плёнки «Цифра: пустыня»"
+  components:
+  - type: WeaponWrapItem
+    wrap: DigitalDesert
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollZebra
+  name: "рулон плёнки «Зебра»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Zebra
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollOcean
+  name: "рулон плёнки «Океан»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Ocean
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollFlames
+  name: "рулон плёнки «Пламя»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Flames
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBlueFlames
+  name: "рулон плёнки «Синее пламя»"
+  components:
+  - type: WeaponWrapItem
+    wrap: BlueFlames
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMarble
+  name: "рулон плёнки «Мрамор»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Marble
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMalachite
+  name: "рулон плёнки «Малахит»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Malachite
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollObsidian
+  name: "рулон плёнки «Обсидиан»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Obsidian
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollLeopard
+  name: "рулон плёнки «Леопард»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Leopard
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSnowLeopard
+  name: "рулон плёнки «Снежный барс»"
+  components:
+  - type: WeaponWrapItem
+    wrap: SnowLeopard
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGraffiti
+  name: "рулон плёнки «Граффити»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Graffiti
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBloodSplatter
+  name: "рулон плёнки «Кровавые брызги»"
+  components:
+  - type: WeaponWrapItem
+    wrap: BloodSplatter
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollHazard
+  name: "рулон плёнки «Опасность»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Hazard
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollConstruction
+  name: "рулон плёнки «Стройка»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Construction
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDamascus
+  name: "рулон плёнки «Дамаск»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Damascus
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGalaxy
+  name: "рулон плёнки «Галактика»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Galaxy
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNebula
+  name: "рулон плёнки «Туманность»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Nebula
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCircuit
+  name: "рулон плёнки «Микросхема»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Circuit
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCyberpunk
+  name: "рулон плёнки «Киберпанк»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Cyberpunk
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollChecker
+  name: "рулон плёнки «Шахматы»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Checker
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollLava
+  name: "рулон плёнки «Лава»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Lava
   - type: StaticPrice
     price: 900
 
@@ -139,6 +377,33 @@
       - id: WeaponWrapRollCarbon
       - id: WeaponWrapRollSynthwave
       - id: WeaponWrapRollHologram
+      - id: WeaponWrapRollNightCamo
+      - id: WeaponWrapRollSunset
+      - id: WeaponWrapRollChrome
+      - id: WeaponWrapRollRoseGold
+      - id: WeaponWrapRollDigitalTundra
+      - id: WeaponWrapRollDigitalJungle
+      - id: WeaponWrapRollDigitalDesert
+      - id: WeaponWrapRollZebra
+      - id: WeaponWrapRollOcean
+      - id: WeaponWrapRollFlames
+      - id: WeaponWrapRollBlueFlames
+      - id: WeaponWrapRollMarble
+      - id: WeaponWrapRollMalachite
+      - id: WeaponWrapRollObsidian
+      - id: WeaponWrapRollLeopard
+      - id: WeaponWrapRollSnowLeopard
+      - id: WeaponWrapRollGraffiti
+      - id: WeaponWrapRollBloodSplatter
+      - id: WeaponWrapRollHazard
+      - id: WeaponWrapRollConstruction
+      - id: WeaponWrapRollDamascus
+      - id: WeaponWrapRollGalaxy
+      - id: WeaponWrapRollNebula
+      - id: WeaponWrapRollCircuit
+      - id: WeaponWrapRollCyberpunk
+      - id: WeaponWrapRollChecker
+      - id: WeaponWrapRollLava
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

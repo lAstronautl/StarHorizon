@@ -92,3 +92,239 @@
   primary: "#FFFFFF"
   metallic: true
   inhandColor: "#B8E8FF"
+
+- type: weaponWrap
+  id: NightCamo
+  name: weapon-wrap-night-camo
+  pattern: Camo
+  primary: "#3A4560"
+  secondary: "#1B2030"
+  tertiary: "#5E6A85"
+  inhandColor: "#4A5570"
+
+- type: weaponWrap
+  id: Sunset
+  name: weapon-wrap-sunset
+  pattern: Gradient
+  primary: "#FF8A2B"
+  secondary: "#E0357A"
+  inhandColor: "#F26A55"
+
+- type: weaponWrap
+  id: Chrome
+  name: weapon-wrap-chrome
+  pattern: Solid
+  primary: "#C9D1D9"
+  metallic: true
+  inhandColor: "#D5DCE2"
+
+- type: weaponWrap
+  id: RoseGold
+  name: weapon-wrap-rose-gold
+  pattern: Solid
+  primary: "#E8A08A"
+  metallic: true
+  inhandColor: "#E8B0A0"
+
+- type: weaponWrap
+  id: DigitalTundra
+  name: weapon-wrap-digital-tundra
+  pattern: Digital
+  primary: "#B8C4CC"
+  secondary: "#6F7E8A"
+  tertiary: "#EEF3F6"
+  inhandColor: "#C0CBD2"
+
+- type: weaponWrap
+  id: DigitalJungle
+  name: weapon-wrap-digital-jungle
+  pattern: Digital
+  primary: "#4F6B32"
+  secondary: "#24321A"
+  tertiary: "#8BA35A"
+  inhandColor: "#5E7A40"
+
+- type: weaponWrap
+  id: DigitalDesert
+  name: weapon-wrap-digital-desert
+  pattern: Digital
+  primary: "#C4A06A"
+  secondary: "#7A5A32"
+  tertiary: "#E8D5A8"
+  inhandColor: "#CDAA75"
+
+- type: weaponWrap
+  id: Zebra
+  name: weapon-wrap-zebra
+  pattern: Waves
+  primary: "#E8E8E8"
+  secondary: "#161616"
+  inhandColor: "#9A9A9A"
+
+- type: weaponWrap
+  id: Ocean
+  name: weapon-wrap-ocean
+  pattern: Waves
+  primary: "#1E5FA8"
+  secondary: "#3FD0D8"
+  inhandColor: "#2F8FC0"
+
+- type: weaponWrap
+  id: Flames
+  name: weapon-wrap-flames
+  pattern: Flames
+  primary: "#FF7A1A"
+  secondary: "#2A0A06"
+  tertiary: "#FFE14A"
+  inhandColor: "#E86A2A"
+
+- type: weaponWrap
+  id: BlueFlames
+  name: weapon-wrap-blue-flames
+  pattern: Flames
+  primary: "#2E8BFF"
+  secondary: "#0A1030"
+  tertiary: "#BFF4FF"
+  inhandColor: "#4A8EE0"
+
+- type: weaponWrap
+  id: Marble
+  name: weapon-wrap-marble
+  pattern: Marble
+  primary: "#E6E6E2"
+  secondary: "#55585E"
+  tertiary: "#A8ABB0"
+  inhandColor: "#D8D8D4"
+
+- type: weaponWrap
+  id: Malachite
+  name: weapon-wrap-malachite
+  pattern: Marble
+  primary: "#1E9A62"
+  secondary: "#0B3D28"
+  tertiary: "#6BD9A2"
+  inhandColor: "#2E9A6A"
+
+- type: weaponWrap
+  id: Obsidian
+  name: weapon-wrap-obsidian
+  pattern: Marble
+  primary: "#1A1820"
+  secondary: "#8A3CFF"
+  tertiary: "#3A3448"
+  metallic: true
+  inhandColor: "#4A4058"
+
+- type: weaponWrap
+  id: Leopard
+  name: weapon-wrap-leopard
+  pattern: Leopard
+  primary: "#D9A24E"
+  secondary: "#1E140A"
+  tertiary: "#8A5A26"
+  inhandColor: "#C8964E"
+
+- type: weaponWrap
+  id: SnowLeopard
+  name: weapon-wrap-snow-leopard
+  pattern: Leopard
+  primary: "#DDE2E6"
+  secondary: "#2A2D33"
+  tertiary: "#9AA1A8"
+  inhandColor: "#C8CDD2"
+
+- type: weaponWrap
+  id: Graffiti
+  name: weapon-wrap-graffiti
+  pattern: Splatter
+  primary: "#2A2A35"
+  secondary: "#FF3FA4"
+  tertiary: "#3FF0FF"
+  inhandColor: "#8A5AA0"
+
+- type: weaponWrap
+  id: BloodSplatter
+  name: weapon-wrap-blood-splatter
+  pattern: Splatter
+  primary: "#C9CDD1"
+  secondary: "#8A0F16"
+  tertiary: "#4A060A"
+  inhandColor: "#B88A8C"
+
+- type: weaponWrap
+  id: Hazard
+  name: weapon-wrap-hazard
+  pattern: Hazard
+  primary: "#F2C21A"
+  secondary: "#161616"
+  inhandColor: "#C8A428"
+
+- type: weaponWrap
+  id: Construction
+  name: weapon-wrap-construction
+  pattern: Hazard
+  primary: "#FF7A12"
+  secondary: "#F2F2F2"
+  inhandColor: "#F2A060"
+
+- type: weaponWrap
+  id: Damascus
+  name: weapon-wrap-damascus
+  pattern: Damascus
+  primary: "#9AA3AC"
+  secondary: "#3C4148"
+  metallic: true
+  inhandColor: "#8A9198"
+
+- type: weaponWrap
+  id: Galaxy
+  name: weapon-wrap-galaxy
+  pattern: Galaxy
+  primary: "#1A1040"
+  secondary: "#5A2AA8"
+  tertiary: "#9AD8FF"
+  inhandColor: "#4A3080"
+
+- type: weaponWrap
+  id: Nebula
+  name: weapon-wrap-nebula
+  pattern: Galaxy
+  primary: "#12304A"
+  secondary: "#D04A9A"
+  tertiary: "#FFE6A0"
+  inhandColor: "#6A4A80"
+
+- type: weaponWrap
+  id: Circuit
+  name: weapon-wrap-circuit
+  pattern: Circuit
+  primary: "#14281C"
+  secondary: "#2E9A4A"
+  tertiary: "#7BFF9A"
+  inhandColor: "#2E6A40"
+
+- type: weaponWrap
+  id: Cyberpunk
+  name: weapon-wrap-cyberpunk
+  pattern: Circuit
+  primary: "#141A38"
+  secondary: "#C02A8A"
+  tertiary: "#FF7AE0"
+  inhandColor: "#5A2A70"
+
+- type: weaponWrap
+  id: Checker
+  name: weapon-wrap-checker
+  pattern: Checker
+  primary: "#E6E6E6"
+  secondary: "#1A1A1A"
+  inhandColor: "#808080"
+
+- type: weaponWrap
+  id: Lava
+  name: weapon-wrap-lava
+  pattern: Lava
+  primary: "#2A1210"
+  secondary: "#E04A10"
+  tertiary: "#FFD040"
+  inhandColor: "#A0402A"
