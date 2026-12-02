@@ -76,6 +76,11 @@ public sealed class RiftVisualsSystem : EntitySystem
         /// The Sprite component's own offset (a tree stands 0.9 tiles above its tile's centre).
         /// </summary>
         public Vector2 Offset;
+
+        /// <summary>
+        /// The Sprite component's draw depth: things on one tile are drawn from the lowest up (grille under glass).
+        /// </summary>
+        public int DrawDepth;
         public string? IconRsi, IconState;
 
         /// <summary>
@@ -186,12 +191,40 @@ public sealed class RiftVisualsSystem : EntitySystem
     }
 
     /// <summary>
+    /// A prototype's draw depth (higher is drawn on top).
+    /// </summary>
+    public int DrawDepth(string protoId) => Visuals(protoId)?.DrawDepth ?? 0;
+
+    /// <summary>
+    /// The RSI direction (0 S, 1 N, 2 E, 3 W) a four-direction state shows at this rotation.
+    /// </summary>
+    private static int RsiDir(Angle rotation) => rotation.GetCardinalDir() switch
+    {
+        Direction.North => DirN,
+        Direction.East => DirE,
+        Direction.West => DirW,
+        _ => DirS,
+    };
+
+    /// <summary>
+    /// SpriteSystem's DirectionOffset turns: clockwise S→W→N→E, counter-clockwise S→E→N→W, flip S↔N, E↔W.
+    /// </summary>
+    private static int TurnCw(int dir) => dir switch { DirS => DirW, DirW => DirN, DirN => DirE, _ => DirS };
+    private static int TurnCcw(int dir) => dir switch { DirS => DirE, DirE => DirN, DirN => DirW, _ => DirS };
+    private static int TurnFlip(int dir) => dir switch { DirS => DirN, DirN => DirS, DirE => DirW, _ => DirE };
+
+    /// <summary>
     /// The smoothing key of a prototype (null if it doesn't smooth), so callers can describe neighbours that aren't spawned.
     /// </summary>
     public string? SmoothKey(string protoId)
     {
         return Visuals(protoId) is { HasSmooth: true, SmoothKey: { } key } ? key : null;
     }
+
+    /// <summary>
+    /// Whether a smoothing key joins with a prototype.
+    /// </summary>
+    public bool JoinsKey(string protoId, string key) => Visuals(protoId) is { } v && Joins(v, key);
 
     /// <summary>
     /// Whether a smoothing key joins with this prototype (same key or one of its additional keys).
@@ -218,8 +251,9 @@ public sealed class RiftVisualsSystem : EntitySystem
         var result = new List<RiftLayer>();
         foreach (var l in layers)
         {
+            // A four-direction state shows the frame for the entity's rotation (others ignore it).
             if (l.Visible && l.Rsi != null && l.State != null && result.Count < MaxLayers)
-                result.Add(new RiftLayer(l.Rsi, l.State, -1, l.Color, l.OffsetX + v.Offset.X, l.OffsetY + v.Offset.Y));
+                result.Add(new RiftLayer(l.Rsi, l.State, RsiDir(rotation), l.Color, l.OffsetX + v.Offset.X, l.OffsetY + v.Offset.Y));
         }
 
         if (v.HasSmooth && v.Rsi != null)
@@ -419,7 +453,7 @@ public sealed class RiftVisualsSystem : EntitySystem
         if (at == null)
         {
             if (v.SmoothMode is "Corners")
-                AddCorners(result, rsi, v.SmoothBase, 0, 0, 0, 0);
+                AddCorners(result, rsi, v.SmoothBase, DirS, 0, 0, 0, 0);
             else if (v.SmoothMode is not "NoSprite")
                 SetFirst(result, rsi, $"{v.SmoothBase}0");
             return;
@@ -449,7 +483,7 @@ public sealed class RiftVisualsSystem : EntitySystem
                     Direction.South => (ne, nw, sw, se),
                     _ => (nw, sw, se, ne),
                 };
-                AddCorners(result, rsi, v.SmoothBase, ne, se, sw, nw);
+                AddCorners(result, rsi, v.SmoothBase, RsiDir(rotation), ne, se, sw, nw);
                 break;
             }
             case "CardinalFlags":
@@ -482,14 +516,15 @@ public sealed class RiftVisualsSystem : EntitySystem
     /// <summary>
     /// The four corner layers IconSmoothSystem adds on top of the sprite. Each corner state is a four-direction RSI
     /// state, and each corner layer is turned by a fixed offset from the south-facing sprite: SE none, NE
-    /// counter-clockwise (east), NW flip (north), SW clockwise (west).
+    /// counter-clockwise (east), NW flip (north), SW clockwise (west), all turned with the entity.
     /// </summary>
-    private static void AddCorners(List<RiftLayer> result, string rsi, string stateBase, int ne, int se, int sw, int nw)
+    private static void AddCorners(List<RiftLayer> result, string rsi, string stateBase, int baseDir, int ne, int se, int sw, int nw)
     {
-        result.Add(new RiftLayer(rsi, $"{stateBase}{se}", DirS));
-        result.Add(new RiftLayer(rsi, $"{stateBase}{ne}", DirE));
-        result.Add(new RiftLayer(rsi, $"{stateBase}{nw}", DirN));
-        result.Add(new RiftLayer(rsi, $"{stateBase}{sw}", DirW));
+        // The sprite faces the entity's rotation; each corner layer is offset from that, as SetCornerLayers sets them.
+        result.Add(new RiftLayer(rsi, $"{stateBase}{se}", baseDir));
+        result.Add(new RiftLayer(rsi, $"{stateBase}{ne}", TurnCcw(baseDir)));
+        result.Add(new RiftLayer(rsi, $"{stateBase}{nw}", TurnFlip(baseDir)));
+        result.Add(new RiftLayer(rsi, $"{stateBase}{sw}", TurnCw(baseDir)));
     }
 
     private static void SetFirst(List<RiftLayer> result, string rsi, string state)
@@ -731,6 +766,8 @@ public sealed class RiftVisualsSystem : EntitySystem
     private static void ReadSprite(MappingDataNode comp, ProtoVisuals v)
     {
         v.Rsi = Value(comp, "sprite");
+        if (Value(comp, "drawdepth") is { } depth && Enum.TryParse<Content.Shared.DrawDepth.DrawDepth>(depth, out var parsed))
+            v.DrawDepth = (int) parsed;
         if (Value(comp, "offset") is { } offset)
         {
             var parts = offset.Split(',');

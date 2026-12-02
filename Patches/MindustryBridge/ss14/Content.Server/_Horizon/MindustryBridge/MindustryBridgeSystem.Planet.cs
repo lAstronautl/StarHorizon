@@ -235,8 +235,9 @@ public sealed partial class MindustryBridgeSystem
     /// The floor of a planet tile and the thing that counts most on it: a real entity if one is spawned there,
     /// else what the biome will spawn there.
     /// </summary>
-    private (Tile? Floor, string? Proto, EntityUid? Real) PlanetCell(Vector2i tile)
+    private (Tile? Floor, string? Proto, EntityUid? Real, List<(string Proto, EntityUid? Real)> All) PlanetCell(Vector2i tile)
     {
+        var all = new List<(string Proto, EntityUid? Real)>();
         var map = _planetMap!.Value;
         var mapGrid = Comp<MapGridComponent>(map);
         var center = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
@@ -250,6 +251,8 @@ public sealed partial class MindustryBridgeSystem
                 if (IsOurs(ent.Value) || MetaData(ent.Value).EntityPrototype is not { } proto)
                     continue;
                 var rank = Rank(KindOf(proto.ID));
+                if (rank > 0)
+                    all.Add((proto.ID, ent.Value));
                 if (rank > best.Rank)
                     best = (proto.ID, ent.Value, rank);
             }
@@ -265,13 +268,13 @@ public sealed partial class MindustryBridgeSystem
             if (!_map.TryGetTileRef(gridUid, grid, indices, out var tileRef) || tileRef.Tile.IsEmpty)
                 continue;
             Consider(gridUid, grid, indices);
-            return (tileRef.Tile, best.Proto, best.Real);
+            return (tileRef.Tile, best.Proto, best.Real, all);
         }
 
         _biome.TryGetBiomeTile(map, mapGrid, tile, out var floor);
         Consider(map, mapGrid, tile);
         if (best.Real != null)
-            return (floor, best.Proto, best.Real);
+            return (floor, best.Proto, best.Real, all);
 
         // Not spawned yet: what the biome puts there, unless that tile was changed before.
         var biome = Comp<BiomeComponent>(map);
@@ -282,14 +285,14 @@ public sealed partial class MindustryBridgeSystem
         if (!loaded.Contains(chunk)
             && !(modifiedTiles.TryGetValue(chunk, out var modified) && modified.Contains(tile))
             && _biome.TryGetEntity(tile, biome, (map, mapGrid), out var spawned) && KindOf(spawned) != null)
-            return (floor, spawned, null);
+            return (floor, spawned, null, new() { (spawned, null) });
 
-        return (floor, null, null);
+        return (floor, null, null, all);
     }
 
-    private (int Floor, string Kind, int Look) Describe(Vector2i tile, Func<Vector2i, string?> protoAt)
+    private (int Floor, string Kind, int Look) Describe(Vector2i tile, Func<Vector2i, IReadOnlyList<string>> protosAt)
     {
-        var (floor, proto, real) = PlanetCell(tile);
+        var (floor, proto, _, all) = PlanetCell(tile);
 
         var floorIndex = -1;
         if (floor is { } f && !f.IsEmpty && _tileDefs[f.TypeId] is ContentTileDefinition { Sprite: { } sprite })
@@ -309,15 +312,37 @@ public sealed partial class MindustryBridgeSystem
         if (proto == null || KindOf(proto) is not { } kind)
             return (floorIndex, "", -1);
 
-        string? KeyAt(int dx, int dy) => protoAt(tile + new Vector2i(dx, dy)) is { } p ? _visuals.SmoothKey(p) : null;
-        var layers = real is { } uid
-            ? _visuals.Layers(uid, KeyAt)
-            : _visuals.PrototypeLayers(proto, KeyAt, HashCode.Combine(tile.X, tile.Y));
+        // Everything on the tile, lowest draw depth first, as SS14 draws it: a grille under its window.
+        var layers = new List<RiftLayer>();
+        foreach (var (thing, real) in all.OrderBy(t => _visuals.DrawDepth(t.Proto)))
+        {
+            // A neighbour joins if anything on its tile has a smoothing key this thing joins with.
+            string? KeyAt(int dx, int dy)
+            {
+                string? any = null;
+                foreach (var other in protosAt(tile + new Vector2i(dx, dy)))
+                {
+                    if (_visuals.SmoothKey(other) is not { } key)
+                        continue;
+                    if (_visuals.JoinsKey(thing, key))
+                        return key;
+                    any ??= key;
+                }
+
+                return any;
+            }
+
+            var own = real is { } uid
+                ? _visuals.Layers(uid, KeyAt)
+                : _visuals.PrototypeLayers(thing, KeyAt, HashCode.Combine(tile.X, tile.Y));
+            if (own != null)
+                layers.AddRange(own);
+        }
 
         var look = -1;
-        if (layers != null)
+        if (layers.Count > 0)
         {
-            var json = LayersJson(layers);
+            var json = LayersJson(layers.Take(MaxPlanetLayers).ToList());
             if (json.Count > 0)
             {
                 var text = json.ToJsonString();
@@ -332,6 +357,11 @@ public sealed partial class MindustryBridgeSystem
 
         return (floorIndex, kind, look);
     }
+
+    /// <summary>
+    /// Most layers drawn on one planet tile (all its things together).
+    /// </summary>
+    private const int MaxPlanetLayers = 16;
 
     #endregion
 
@@ -353,15 +383,15 @@ public sealed partial class MindustryBridgeSystem
         _planetDirty.Clear();
 
         // What stands on every tile, one tile beyond the square too, so smoothing at its edge sees its neighbours.
-        var protos = new string?[(size + 2) * (size + 2)];
+        var protos = new IReadOnlyList<string>[(size + 2) * (size + 2)];
         for (var y = -1; y <= size; y++)
             for (var x = -1; x <= size; x++)
-                protos[(y + 1) * (size + 2) + x + 1] = PlanetCell(_planetOrigin + new Vector2i(x, y)).Proto;
-        string? ProtoAt(Vector2i t)
+                protos[(y + 1) * (size + 2) + x + 1] = PlanetCell(_planetOrigin + new Vector2i(x, y)).All.Select(a => a.Proto).ToList();
+        IReadOnlyList<string> ProtoAt(Vector2i t)
         {
             var x = t.X - _planetOrigin.X + 1;
             var y = t.Y - _planetOrigin.Y + 1;
-            return x < 0 || y < 0 || x >= size + 2 || y >= size + 2 ? null : protos[y * (size + 2) + x];
+            return x < 0 || y < 0 || x >= size + 2 || y >= size + 2 ? Array.Empty<string>() : protos[y * (size + 2) + x];
         }
 
         var floors = new JsonArray();
@@ -406,11 +436,11 @@ public sealed partial class MindustryBridgeSystem
         var dirty = _planetDirty.ToList();
         _planetDirty.Clear();
 
-        var protoCache = new Dictionary<Vector2i, string?>();
-        string? ProtoAt(Vector2i t)
+        var protoCache = new Dictionary<Vector2i, IReadOnlyList<string>>();
+        IReadOnlyList<string> ProtoAt(Vector2i t)
         {
             if (!protoCache.TryGetValue(t, out var p))
-                protoCache[t] = p = PlanetCell(t).Proto;
+                protoCache[t] = p = PlanetCell(t).All.Select(a => a.Proto).ToList();
             return p;
         }
 
@@ -477,7 +507,7 @@ public sealed partial class MindustryBridgeSystem
             return;
 
         var tile = _planetOrigin + new Vector2i(x, y);
-        var (_, proto, real) = PlanetCell(tile);
+        var (_, proto, real, _) = PlanetCell(tile);
         if (proto == null || KindOf(proto) is not (Tree or Deco or Building or Door))
             return;
 
@@ -510,7 +540,7 @@ public sealed partial class MindustryBridgeSystem
                 || !FromMindustryDamage.TryGetValue(kind, out var shares))
                 continue;
 
-            var (_, proto, real) = PlanetCell(_planetOrigin + new Vector2i(x, y));
+            var (_, proto, real, _) = PlanetCell(_planetOrigin + new Vector2i(x, y));
             if (real is not { } target || proto == null || KindOf(proto) is not (Building or Door))
                 continue;
 
