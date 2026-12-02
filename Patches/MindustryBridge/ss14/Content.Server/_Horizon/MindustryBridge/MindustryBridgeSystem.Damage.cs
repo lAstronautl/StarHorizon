@@ -9,7 +9,7 @@ namespace Content.Server._Horizon.MindustryBridge;
 /// <summary>
 /// Shots across the rift. A Mindustry shot that hits the stand-in of an SS14 structure damages the structure here,
 /// with the damage type the shot's kind calls for; an SS14 projectile or blow that hits the stand-in of a Mindustry
-/// building damages the building there. Stand-ins themselves never wear down: each game keeps its own structures'
+/// building damages the building there, in the rift and on the planet alike. Stand-ins themselves never wear down: each game keeps its own structures'
 /// health and decides when they break. Amounts are scaled by <see cref="MindustryBridgeCVars.DamageScale"/>.
 /// </summary>
 public sealed partial class MindustryBridgeSystem
@@ -45,6 +45,11 @@ public sealed partial class MindustryBridgeSystem
     /// </summary>
     private readonly Dictionary<Vector2i, float> _outgoingDamage = new();
 
+    /// <summary>
+    /// The same for Mindustry buildings on the planet, by the building's own tile there.
+    /// </summary>
+    private readonly Dictionary<Vector2i, float> _outgoingPlanetDamage = new();
+
     private bool _resettingDamage;
 
     private void InitializeDamage()
@@ -58,7 +63,7 @@ public sealed partial class MindustryBridgeSystem
     {
         if (_resettingDamage || UnitMirrorDamaged(uid, args))
             return;
-        if (!args.DamageIncreased || args.DamageDelta is not { } delta || !TryOrigin(uid, out var origin, out var space) || space != null)
+        if (!args.DamageIncreased || args.DamageDelta is not { } delta || !TryOrigin(uid, out var origin, out var space))
             return;
 
         var total = 0f;
@@ -80,27 +85,36 @@ public sealed partial class MindustryBridgeSystem
         }
 
         total *= DamageScale;
-        if (total > 0f && Connected)
-            _outgoingDamage[origin] = _outgoingDamage.GetValueOrDefault(origin) + total;
+        if (total <= 0f || !Connected)
+            return;
+        var outgoing = space == null ? _outgoingDamage : _outgoingPlanetDamage;
+        outgoing[origin] = outgoing.GetValueOrDefault(origin) + total;
     }
 
     /// <summary>
-    /// Sends the gathered damage on Mindustry stand-ins: <c>damage {hits: [[x, y, amount]]}</c>.
+    /// Sends the gathered damage on Mindustry stand-ins: <c>damage {hits: [[x, y, amount]]}</c> for the rift,
+    /// <c>planet-building-damage</c> the same way for the planet.
     /// </summary>
     private void FlushDamage()
     {
-        if (_outgoingDamage.Count == 0)
+        FlushDamage(_outgoingDamage, "damage");
+        FlushDamage(_outgoingPlanetDamage, "planet-building-damage");
+    }
+
+    private void FlushDamage(Dictionary<Vector2i, float> outgoing, string type)
+    {
+        if (outgoing.Count == 0)
             return;
 
         if (Connected && _conn != null)
         {
             var hits = new JsonArray();
-            foreach (var (tile, amount) in _outgoingDamage)
+            foreach (var (tile, amount) in outgoing)
                 hits.Add(new JsonArray(tile.X, tile.Y, MathF.Round(amount, 2)));
-            _conn.Send(new JsonObject { ["type"] = "damage", ["hits"] = hits });
+            _conn.Send(new JsonObject { ["type"] = type, ["hits"] = hits });
         }
 
-        _outgoingDamage.Clear();
+        outgoing.Clear();
     }
 
     /// <summary>

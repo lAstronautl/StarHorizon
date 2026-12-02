@@ -1316,6 +1316,67 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// SS14 shots and blows on the stand-in of a Mindustry building on the planet go to the building there
+    /// (<c>planet-building-damage</c>, the building's own tile), weighed as across the rift; the stand-in keeps whole.
+    /// </summary>
+    [Test]
+    public async Task PlanetShotsDamageMindustryBuildings()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
+                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 2 && Math.Abs((int) c[1]! - p.Y) <= 2));
+
+        // A 2x2 kiln: its own tile and the one up and to the right of it are covered.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(spot.X, spot.Y, "block", 0, 2, new JsonArray(new JsonArray("md:block:kiln", "kiln.png")))),
+        });
+        var partTile = link.Origin + new Vector2i(spot.X + 1, spot.Y + 1);
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.ContainsKey(partTile)));
+        while (fake.Take("planet-building-damage") != null) { }
+
+        EntityUid part = default;
+        await server.WaitPost(() =>
+        {
+            part = bridge.PlanetProxies[partTile];
+            var damage = new DamageSpecifier();
+            damage.DamageDict["Piercing"] = FixedPoint2.New(20);
+            damage.DamageDict["Structural"] = FixedPoint2.New(5);
+            entMan.System<DamageableSystem>().TryChangeDamage(part, damage);
+        });
+
+        var sent = await RunUntilReceived(pair, fake, "planet-building-damage");
+        Assert.That(sent, Is.Not.Null, "the hit should go to Mindustry");
+        var hit = (JsonArray) ((JsonArray) sent!["hits"]!)[0]!;
+        Assert.That(((int) hit[0]!, (int) hit[1]!), Is.EqualTo((spot.X, spot.Y)), "the hit goes to the building's own tile");
+        Assert.That((float) hit[2]!, Is.EqualTo(30f).Within(0.01f), "piercing counts once, structural twice");
+        Assert.That(fake.Take("damage"), Is.Null, "nothing goes to the rift");
+        await server.WaitAssertion(() =>
+            Assert.That(entMan.GetComponent<DamageableComponent>(part).Damage.GetTotal(), Is.EqualTo(FixedPoint2.Zero),
+                "the stand-in itself doesn't wear down"));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

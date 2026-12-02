@@ -7,6 +7,7 @@ import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.game.Rules;
 import mindustry.game.Team;
+import mindustry.gen.Building;
 import mindustry.gen.Player;
 import mindustry.net.WorldReloader;
 import mindustry.type.ItemStack;
@@ -517,6 +518,23 @@ public final class PlanetLink{
             float amount = h.asArray().get(1).asFloat();
             if(u == null || isMob(u) || u.dead() || !(amount > 0f) || amount > 100000f) continue;
             u.damage(amount);
+        }
+    }
+
+    /** SS14 shots and blows on the stand-ins of the team's buildings: [[x, y, amount]], the building's own tile. */
+    public void handleBuildingDamage(Jval msg){
+        Jval hits = msg.get("hits");
+        if(!active || hits == null || !hits.isArray()) return;
+        for(Jval h : hits.asArray()){
+            if(!h.isArray() || h.asArray().size < 3) continue;
+            int x = h.asArray().get(0).asInt(), y = h.asArray().get(1).asInt();
+            float amount = h.asArray().get(2).asFloat();
+            if(x < 0 || y < 0 || x >= width || y >= height || !(amount > 0f) || amount > 100000f) continue;
+            Tile tile = Vars.world.tile(x, y);
+            Building b = tile == null ? null : tile.build;
+            if(b == null || b.dead() || b.team != Vars.state.rules.defaultTeam || ours(b.block) || b.block == RiftContent.rift
+                || b.block == RiftContent.structure) continue;
+            b.damage(Team.derelict, amount);
         }
     }
 
