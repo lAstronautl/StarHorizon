@@ -42,6 +42,9 @@ public final class PlanetLink{
     /** Look palette: SS14 layers as JSON. */
     private final List<String> looks = new ArrayList<>();
     private int[] floors, kinds, lookOf;
+    /** The ore in each rock cell (null for none) and how much of it Mindustry may still mine. */
+    private mindustry.type.Item[] ores;
+    private float[] oreLeft;
 
     PlanetLink(BridgeServer bridge){
         this.bridge = bridge;
@@ -99,6 +102,8 @@ public final class PlanetLink{
         }
 
         int[] newFloors = new int[w * h], newKinds = new int[w * h], newLooks = new int[w * h];
+        mindustry.type.Item[] newOres = new mindustry.type.Item[w * h];
+        float[] newOreLeft = new float[w * h];
         Arrays.fill(newFloors, -1);
         Arrays.fill(newLooks, -1);
         Jval fl = msg.get("floors");
@@ -117,6 +122,7 @@ public final class PlanetLink{
                 if(x < 0 || y < 0 || x >= w || y >= h) continue;
                 newKinds[y * w + x] = kindOf(c.asArray().get(2).asString());
                 newLooks[y * w + x] = c.asArray().get(3).asInt();
+                readOre(c, y * w + x, newKinds, newOres, newOreLeft);
             }
         }
 
@@ -131,6 +137,8 @@ public final class PlanetLink{
         floors = newFloors;
         kinds = newKinds;
         lookOf = newLooks;
+        ores = newOres;
+        oreLeft = newOreLeft;
         active = true;
 
         if(rebuild){
@@ -171,10 +179,58 @@ public final class PlanetLink{
                 if(x < 0 || y < 0 || x >= width || y >= height) continue;
                 kinds[y * width + x] = kindOf(c.asArray().get(2).asString());
                 lookOf[y * width + x] = c.asArray().get(3).asInt();
+                readOre(c, y * width + x, kinds, ores, oreLeft);
                 applyCell(x, y);
             }
         }
         bridge.relay("hb-planet-diff", msg.toString(Jval.Jformat.plain));
+    }
+
+    /** A cell's ore: [x, y, "rock", look, item, amount]; a cell without one has none. */
+    private static void readOre(Jval cell, int i, int[] kinds, mindustry.type.Item[] ores, float[] left){
+        mindustry.type.Item item = null;
+        float amount = 0f;
+        if(kinds[i] == ROCK && cell.asArray().size >= 6){
+            item = Vars.content.item(cell.asArray().get(4).asString());
+            amount = cell.asArray().get(5).asFloat();
+            if(item == null || !RiftContent.planetOreRocks.containsKey(item) || !(amount > 0f) || amount > 100000f){
+                item = null;
+                amount = 0f;
+            }
+        }
+        // The same ore again keeps what is left of it.
+        if(item != null && ores[i] == item && left[i] > 0f) return;
+        ores[i] = item;
+        left[i] = amount;
+    }
+
+    /**
+     * Every frame on the server: what units mine from SS14 ore rock comes off the vein, counted as Mindustry counts
+     * mining (an item each 50 + hardness × 15 of mining time). A spent vein turns to plain rock here and in SS14
+     * (planet-ore-spent).
+     */
+    public void trackMining(){
+        if(!active || ores == null || Vars.net.client() || Vars.state.isPaused() || Vars.world.width() != width || Vars.world.height() != height) return;
+        mindustry.gen.Groups.unit.each(u -> {
+            Tile t = u.mineTile;
+            if(t == null || !u.mining() || t.x >= width || t.y >= height) return;
+            int i = t.y * width + t.x;
+            mindustry.type.Item item = ores[i];
+            if(item == null || t.block() != RiftContent.planetOreRocks.get(item) || u.getMineResult(t) != item) return;
+            float rate = arc.util.Time.delta * u.type.mineSpeed * Vars.state.rules.unitMineSpeed(u.team);
+            oreLeft[i] -= rate / (50f + (u.type.mineHardnessScaling ? item.hardness * 15f : 15f));
+            if(oreLeft[i] <= 0f){
+                ores[i] = null;
+                oreLeft[i] = 0f;
+                applyCell(t.x, t.y);
+                if(bridge.connected()) bridge.send(Json.object("type", "planet-ore-spent", "x", (int)t.x, "y", (int)t.y));
+            }
+        });
+    }
+
+    /** Ore left in a cell, for tests and the console. */
+    public float oreLeft(int x, int y){
+        return !active || ores == null || x < 0 || y < 0 || x >= width || y >= height || ores[y * width + x] == null ? 0f : oreLeft[y * width + x];
     }
 
     private void requestLayers(Jval layers){
@@ -200,6 +256,12 @@ public final class PlanetLink{
             case STORAGE: return RiftContent.planetStorage;
             default: return Blocks.air;
         }
+    }
+
+    /** The wall for a cell: its kind's, or for rock holding ore the ore rock. */
+    private Block wallAt(int i){
+        if(kinds[i] == ROCK && ores != null && ores[i] != null) return RiftContent.planetOreRocks.get(ores[i]);
+        return wallFor(kinds[i]);
     }
 
     private Block floorFor(int kind){
@@ -228,7 +290,7 @@ public final class PlanetLink{
         Block floor = floorFor(kind);
         if(tile.floor() != floor && tile.build == null) tile.setFloorNet(floor);
         if(nearCore(x, y)) return;
-        Block wall = wallFor(kind);
+        Block wall = wallAt(y * width + x);
         if(tile.block() != wall){
             if(isTeamKind(kind)) tile.setNet(wall, Vars.state.rules.defaultTeam, 0);
             else tile.setNet(wall);
@@ -251,7 +313,7 @@ public final class PlanetLink{
             for(int y = 0; y < height; y++){
                 for(int x = 0; x < width; x++){
                     int kind = kinds[y * width + x];
-                    Block wall = nearCore(x, y) || isTeamKind(kind) ? Blocks.air : wallFor(kind);
+                    Block wall = nearCore(x, y) || isTeamKind(kind) ? Blocks.air : wallAt(y * width + x);
                     Block floor = nearCore(x, y) ? RiftContent.planetGround : floorFor(kind);
                     tiles.set(x, y, new Tile(x, y, floor.id, Blocks.air.id, wall.id));
                 }

@@ -1377,6 +1377,108 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// Ore on the planet goes to Mindustry: rock holding an ore from the table comes with its item and amount, veins
+    /// the biome hasn't laid yet included; a vein Mindustry mines out (<c>planet-ore-spent</c>) turns to plain rock here.
+    /// </summary>
+    [Test]
+    public async Task PlanetOreGoesToMindustry()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 128));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 60f);
+        Assert.That(full, Is.Not.Null);
+        var link = bridge.PlanetLink!.Value;
+        var ores = ((JsonArray) full!["cells"]!).OfType<JsonArray>().Where(c => c.Count >= 6).ToList();
+
+        Assert.That(ores, Is.Not.Empty, "the planet's ore veins should go over");
+        Assert.That(ores.All(c => (string) c[2]! == "rock"), "ore is in rock");
+        Assert.That(ores.Select(c => (string) c[4]!).Distinct(), Is.SubsetOf(new[] { "copper", "sand", "coal", "lead", "titanium", "thorium", "scrap" }));
+
+        // A vein not laid yet (nothing spawned on its tile): it is there all the same.
+        JsonArray? unlaid = null;
+        await server.WaitAssertion(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            unlaid = ores.FirstOrDefault(c =>
+                !maps.GetAnchoredEntities(planet, grid, link.Origin + new Vector2i((int) c[0]!, (int) c[1]!)).Any());
+        });
+        Assert.That(unlaid, Is.Not.Null, "some vein should be away from the loaded part");
+
+        // A rock of iron ore put down here: copper there.
+        var spot = (X: 8, Y: 12);
+        var spotTile = link.Origin + new Vector2i(spot.X, spot.Y);
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            entMan.System<Content.Server.Parallax.BiomeSystem>().ReserveTiles(planet,
+                new Box2(spotTile, spotTile + Vector2i.One).Enlarged(-0.1f), new List<(Vector2i, Tile)>());
+            foreach (var thing in maps.GetAnchoredEntities(planet, grid, spotTile).ToList())
+                entMan.DeleteEntity(thing);
+            entMan.SpawnEntity("WallRockTin", maps.GridTileToLocal(planet, grid, spotTile));
+        });
+
+        JsonArray? CellIn(JsonObject? diff, int x, int y) => diff?["cells"] is JsonArray cells
+            ? cells.OfType<JsonArray>().LastOrDefault(c => (int) c[0]! == x && (int) c[1]! == y)
+            : null;
+        async Task<JsonArray?> NextCell(int x, int y, Func<JsonArray, bool> wanted)
+        {
+            JsonArray? found = null;
+            await RunUntil(pair, () =>
+            {
+                while (fake.Take("planet-diff") is { } diff)
+                {
+                    if (CellIn(diff, x, y) is { } cell && wanted(cell))
+                        found = cell;
+                }
+
+                return found != null;
+            }, 10f);
+            return found;
+        }
+
+        var placed = await NextCell(spot.X, spot.Y, c => c.Count >= 6);
+        Assert.That(placed, Is.Not.Null, "the ore rock should go over");
+        Assert.That(((string) placed![2]!, (string) placed[4]!, (int) placed[5]!), Is.EqualTo(("rock", "copper", 40)));
+
+        // Mindustry mined it out: plain rock here, and no ore there.
+        fake.Send(new JsonObject { ["type"] = "planet-ore-spent", ["x"] = spot.X, ["y"] = spot.Y });
+        var spent = await NextCell(spot.X, spot.Y, c => c.Count == 4);
+        Assert.That(spent, Is.Not.Null, "the spent vein should go over as plain rock");
+        Assert.That((string) spent![2]!, Is.EqualTo("rock"));
+        await server.WaitAssertion(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var protos = maps.GetAnchoredEntities(planet, grid, spotTile)
+                .Select(e => entMan.GetComponent<MetaDataComponent>(e).EntityPrototype?.ID).ToList();
+            Assert.That(protos, Does.Not.Contain("WallRockTin"));
+            Assert.That(protos, Does.Contain("WallRock"));
+        });
+
+        // The same for a vein not laid yet: it never comes.
+        var (ux, uy) = ((int) unlaid![0]!, (int) unlaid[1]!);
+        fake.Send(new JsonObject { ["type"] = "planet-ore-spent", ["x"] = ux, ["y"] = uy });
+        Assert.That(await NextCell(ux, uy, c => c.Count == 4 && (string) c[2]! == "rock"), Is.Not.Null,
+            "the unlaid vein should be spent too");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

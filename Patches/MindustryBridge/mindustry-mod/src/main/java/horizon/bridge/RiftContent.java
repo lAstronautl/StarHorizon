@@ -113,6 +113,12 @@ public final class RiftContent{
     public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage;
 
     /**
+     * SS14 rock holding ore, by the Mindustry item it gives: rock as planetRock is, but its units mine it as Mindustry
+     * mines ore in walls, until SS14's vein is spent (PlanetLink). The Serpulo core units and miners mine walls here.
+     */
+    public static final java.util.Map<Item, Block> planetOreRocks = new java.util.HashMap<>();
+
+    /**
      * An SS14 mob on the planet map (crew of NanoTrasen on the Sharded team, Syndicate on the aggressors'): a unit
      * that stands where the mob is in SS14 and does nothing of its own, so turrets and units of the other side shoot
      * it. It doesn't fall here: the damage goes to the mob in SS14 (PlanetLink), and it goes when the mob does.
@@ -330,6 +336,18 @@ public final class RiftContent{
             variants = 0;
             fillsTile = false; // no Mindustry darkness inside SS14 rock
         }};
+        for(Item ore : new Item[]{copper, lead, sand, coal, titanium, thorium, scrap}){
+            planetOreRocks.put(ore, new StaticWall("ss14-rock-" + ore.name){{
+                variants = 0;
+                fillsTile = false;
+                itemDrop = ore;
+            }});
+        }
+        for(mindustry.type.UnitType miner : new mindustry.type.UnitType[]{
+            mindustry.content.UnitTypes.alpha, mindustry.content.UnitTypes.beta, mindustry.content.UnitTypes.gamma,
+            mindustry.content.UnitTypes.mono}){
+            miner.mineWalls = true;
+        }
         ss14Mob = new mindustry.type.UnitType("ss14-mob"){
             {
                 constructor = mindustry.gen.UnitEntity::create;

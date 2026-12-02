@@ -1,3 +1,4 @@
+using Content.Shared.Mining;
 using Content.Shared.Stacks;
 using Robust.Shared.Prototypes;
 
@@ -27,4 +28,28 @@ public sealed partial class MindustryBridgeItemsPrototype : IPrototype
     /// </summary>
     [DataField]
     public Dictionary<ProtoId<StackPrototype>, string> FromSs14 = new();
+
+    /// <summary>
+    /// SS14 ore → what a rock holding it is on the Mindustry map: a wall its units mine for <see cref="MindustryBridgeOre.Item"/>,
+    /// until <see cref="MindustryBridgeOre.Amount"/> of it is taken and the vein is spent in both games. Rocks with other
+    /// ores are plain rock there.
+    /// </summary>
+    [DataField]
+    public Dictionary<ProtoId<OrePrototype>, MindustryBridgeOre> Ores = new();
+}
+
+[DataDefinition]
+public sealed partial class MindustryBridgeOre
+{
+    /// <summary>
+    /// The Mindustry item mined from the rock.
+    /// </summary>
+    [DataField(required: true)]
+    public string Item = "";
+
+    /// <summary>
+    /// How much of it one rock gives before its vein is spent.
+    /// </summary>
+    [DataField]
+    public int Amount = 30;
 }

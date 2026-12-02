@@ -47,6 +47,7 @@ public class HorizonBridgeMod extends Mod{
         }
         Vars.netServer.addPacketHandler("hb-req", (player, key) -> bridge.sendBundleToPlayer(player, key));
         arc.Events.on(mindustry.game.EventType.PlayerJoin.class, e -> bridge.announceTo(e.player));
+        arc.Events.run(mindustry.game.EventType.Trigger.update, () -> bridge.planet.trackMining());
         arc.Events.on(mindustry.game.EventType.TapEvent.class, e -> bridge.onTap(e.player, e.tile));
         arc.Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             bridge.resetParcels();

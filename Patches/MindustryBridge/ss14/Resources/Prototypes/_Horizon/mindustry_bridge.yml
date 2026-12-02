@@ -25,3 +25,19 @@
     Plastic: plastanium
     Titan: titanium
     Torium: thorium
+  # SS14 ore -> the Mindustry item a rock holding it gives there, and how much before the vein is spent (in both games).
+  # A rock is worth about what it drops here: 1-5 ore of 5 pieces, one sheet each; a Mindustry item is a quarter sheet.
+  ores:
+    NFOreSteel: { item: copper, amount: 40 }
+    OreSteel: { item: copper, amount: 40 }
+    NFOreSpaceQuartz: { item: sand, amount: 40 }
+    OreSpaceQuartz: { item: sand, amount: 40 }
+    NFOreCoal: { item: coal, amount: 40 }
+    OreCoal: { item: coal, amount: 40 }
+    NFOreSilver: { item: lead, amount: 30 }
+    OreSilver: { item: lead, amount: 30 }
+    NFOreGold: { item: titanium, amount: 20 }
+    OreGold: { item: titanium, amount: 20 }
+    NFOreUranium: { item: thorium, amount: 10 }
+    OreUranium: { item: thorium, amount: 10 }
+    NFOreScrap: { item: scrap, amount: 40 }

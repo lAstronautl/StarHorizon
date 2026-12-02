@@ -225,6 +225,8 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
 
         foreach (var (stack, item) in table.FromSs14)
             _toMindustry.TryAdd(stack, item);
+
+        LoadOreTable(table);
     }
 
     public override void Update(float frameTime)
@@ -446,6 +448,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "planet-damage":
                 HandlePlanetDamage(message);
+                break;
+            case "planet-ore-spent":
+                HandlePlanetOreSpent(message);
                 break;
             case "planet-door":
                 HandlePlanetDoor(message);

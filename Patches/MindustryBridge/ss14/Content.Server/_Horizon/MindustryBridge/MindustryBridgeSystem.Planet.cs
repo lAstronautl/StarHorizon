@@ -304,13 +304,14 @@ public sealed partial class MindustryBridgeSystem
         IReadOnlyDictionary<Vector2i, HashSet<Vector2i>> modifiedTiles = biome.ModifiedTiles;
         if (!loaded.Contains(chunk)
             && !(modifiedTiles.TryGetValue(chunk, out var modified) && modified.Contains(tile))
-            && _biome.TryGetEntity(tile, biome, (map, mapGrid), out var spawned) && KindOf(spawned) != null)
-            return (floor, spawned, null, new() { (spawned, null) });
+            && _biome.TryGetEntity(tile, biome, (map, mapGrid), out var spawned)
+            && MaskedByVein(biome, tile, spawned) is var masked && KindOf(masked) != null)
+            return (floor, masked, null, new() { (masked, null) });
 
         return (floor, null, null, all);
     }
 
-    private (int Floor, string Kind, int Look) Describe(Vector2i tile, Func<Vector2i, IReadOnlyList<string>> protosAt)
+    private (int Floor, string Kind, int Look, string Ore) Describe(Vector2i tile, Func<Vector2i, IReadOnlyList<string>> protosAt)
     {
         var (floor, proto, cellReal, all) = PlanetCell(tile);
 
@@ -330,7 +331,8 @@ public sealed partial class MindustryBridgeSystem
         }
 
         if (proto == null || KindOf(proto) is not { } kind)
-            return (floorIndex, "", -1);
+            return (floorIndex, "", -1, "");
+        var ore = kind == Rock ? OreKey(OreOf(proto, cellReal)) : "";
         // An open door: Mindustry units walk through it.
         if (kind == Door && cellReal is { } doorUid && TryComp(doorUid, out DoorComponent? doorComp) && doorComp.State == DoorState.Open)
             kind = DoorOpen;
@@ -378,7 +380,7 @@ public sealed partial class MindustryBridgeSystem
             }
         }
 
-        return (floorIndex, kind, look);
+        return (floorIndex, kind, look, ore);
     }
 
     /// <summary>
@@ -394,7 +396,7 @@ public sealed partial class MindustryBridgeSystem
     {
         ClearPlanetProxies();
         ClearUnitMirrors();
-        if (!FindPlanet() || _conn == null)
+        if (!FindPlanet() || _conn == null || !PlanetVeinsReady(_planetMap!.Value))
             return;
 
         var size = _planetSize;
@@ -405,6 +407,7 @@ public sealed partial class MindustryBridgeSystem
         _planetFloors = new int[size * size];
         _planetKinds = new string[size * size];
         _planetLookOf = new int[size * size];
+        _planetOres = new string[size * size];
         _planetDirty.Clear();
 
         // What stands on every tile, one tile beyond the square too, so smoothing at its edge sees its neighbours.
@@ -425,14 +428,15 @@ public sealed partial class MindustryBridgeSystem
         {
             for (var x = 0; x < size; x++)
             {
-                var (floor, kind, look) = Describe(_planetOrigin + new Vector2i(x, y), ProtoAt);
+                var (floor, kind, look, ore) = Describe(_planetOrigin + new Vector2i(x, y), ProtoAt);
                 var i = y * size + x;
                 _planetFloors[i] = floor;
                 _planetKinds[i] = kind;
                 _planetLookOf[i] = look;
+                _planetOres[i] = ore;
                 floors.Add(floor);
                 if (kind != "" || look >= 0)
-                    cells.Add(new JsonArray(x, y, kind, look));
+                    cells.Add(CellJson(x, y, kind, look, ore));
             }
         }
 
@@ -484,7 +488,7 @@ public sealed partial class MindustryBridgeSystem
             if (x < 0 || y < 0 || x >= size || y >= size)
                 continue;
 
-            var (floor, kind, look) = Describe(tile, ProtoAt);
+            var (floor, kind, look, ore) = Describe(tile, ProtoAt);
             var i = y * size + x;
             if (floor != _planetFloors[i])
             {
@@ -492,11 +496,12 @@ public sealed partial class MindustryBridgeSystem
                 floors.Add(new JsonArray(x, y, floor));
             }
 
-            if (kind != _planetKinds[i] || look != _planetLookOf[i])
+            if (kind != _planetKinds[i] || look != _planetLookOf[i] || ore != _planetOres[i])
             {
                 _planetKinds[i] = kind;
                 _planetLookOf[i] = look;
-                cells.Add(new JsonArray(x, y, kind, look));
+                _planetOres[i] = ore;
+                cells.Add(CellJson(x, y, kind, look, ore));
             }
         }
 
