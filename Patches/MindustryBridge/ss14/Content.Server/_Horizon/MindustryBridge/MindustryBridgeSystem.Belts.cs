@@ -147,8 +147,8 @@ public sealed partial class MindustryBridgeSystem
         if (accepted > 0 && slot is >= 0 and < ParcelSlots)
         {
             _container.Remove(thing, StorageContainer(TransitContainer), reparent: false, force: true);
-            if (_parcels.Remove(slot, out var stale) && !TerminatingOrDeleted(stale))
-                QueueDel(stale);
+            if (_parcels.Remove(slot, out var stale))
+                ReturnStranded(stale);
             _parcels[slot] = thing;
             _container.Insert(thing, StorageContainer(ParcelContainer), force: true);
             return;

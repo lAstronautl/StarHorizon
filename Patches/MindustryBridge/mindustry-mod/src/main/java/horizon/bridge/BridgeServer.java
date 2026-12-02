@@ -484,6 +484,8 @@ public class BridgeServer{
     public void resetParcels(){
         Arrays.fill(parcelLayers, null);
         Arrays.fill(parcelReserved, false);
+        // The parcel items went with the old world: SS14 gives their things back out.
+        if(connected()) send(Json.object("type", "parcels-reset"));
     }
 
     private String parcelsJson(){

@@ -1208,6 +1208,19 @@ public sealed class MindustryBridgeTest
             new InteractUsingEvent(human, crowbar, bridge.PlanetProxies[at], entMan.GetComponent<TransformComponent>(human).Coordinates)));
         var put = await RunUntilReceived(pair, fake, "put");
         Assert.That(((string) put!["space"]!, (string) put["item"]!, (int) put["x"]!), Is.EqualTo(("planet", "ss14-parcel", stand.X)));
+        fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = 9 });
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.TryGetValue(9, out var p) && p == crowbar), "the crowbar waits in parcel 9");
+
+        // Mindustry loses its parcels (its world was loaded anew): the crowbar comes back out by the outpost.
+        fake.Send(new JsonObject { ["type"] = "parcels-reset" });
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.Count == 0 && entMan.GetComponent<TransformComponent>(crowbar).MapUid == planet),
+            "the crowbar should come back to the planet, not vanish");
+        await server.WaitAssertion(() =>
+        {
+            var pos = server.System<SharedTransformSystem>().GetWorldPosition(crowbar) - (Vector2) link.Origin;
+            Assert.That(pos.X, Is.EqualTo(16.5f).Within(1f));
+            Assert.That(pos.Y, Is.EqualTo(16.5f).Within(1f));
+        });
 
         await Disable(pair);
         await pair.CleanReturnAsync();

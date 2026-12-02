@@ -122,6 +122,43 @@ public sealed partial class MindustryBridgeSystem
         Unstore(thing, ParcelContainer, where, user);
     }
 
+    /// <summary>
+    /// A thing whose parcel is gone in Mindustry (its world was loaded anew, the server restarted, or its slot was
+    /// filled again): it comes back out here, to the ground by the planet's outpost (the middle of the square) or by
+    /// the rift, rather than wait for a parcel that won't come.
+    /// </summary>
+    private void ReturnStranded(EntityUid thing)
+    {
+        if (TerminatingOrDeleted(thing))
+            return;
+
+        EntityCoordinates? where = null;
+        if (_planetSynced && _planetMap != null && PlanetAnchor(_planetOrigin + new Vector2i(_planetSize / 2, _planetSize / 2)) is { } anchor)
+            where = _map.GridTileToLocal(anchor.Grid, anchor.Comp, anchor.Indices);
+        else if (FindRift() is { } rift)
+            where = rift.Comp2.Coordinates;
+
+        if (where is not { } at)
+            return; // nowhere to put it yet: it waits in storage
+        foreach (var (slot, waiting) in _parcels.ToArray())
+        {
+            if (waiting == thing)
+                _parcels.Remove(slot);
+        }
+
+        _container.TryRemoveFromContainer(thing, true);
+        _transform.SetCoordinates(thing, at);
+    }
+
+    /// <summary>
+    /// Mindustry lost its parcels (<c>parcels-reset</c>, or a new Mindustry session): their things come back here.
+    /// </summary>
+    private void ReturnAllParcels()
+    {
+        foreach (var thing in _parcels.Values.ToArray())
+            ReturnStranded(thing);
+    }
+
     private void HandleIncomingParcel(long id, int slot)
     {
         if (!_parcels.ContainsKey(slot))
@@ -285,8 +322,8 @@ public sealed partial class MindustryBridgeSystem
         if (accepted > 0 && slot is >= 0 and < ParcelSlots)
         {
             _container.Remove(held, StorageContainer(TransitContainer), reparent: false, force: true);
-            if (_parcels.Remove(slot, out var stale) && !TerminatingOrDeleted(stale))
-                QueueDel(stale);
+            if (_parcels.Remove(slot, out var stale))
+                ReturnStranded(stale);
             _parcels[slot] = held;
             _container.Insert(held, StorageContainer(ParcelContainer), force: true);
             return;

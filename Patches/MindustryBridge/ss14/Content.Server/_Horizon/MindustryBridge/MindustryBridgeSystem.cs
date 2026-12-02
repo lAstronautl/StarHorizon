@@ -237,6 +237,11 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         UpdateWar(frameTime);
         UpdateFx(frameTime);
         UpdateBelts(frameTime);
+        if (_parcelsLost)
+        {
+            _parcelsLost = false;
+            ReturnAllParcels();
+        }
 
         _playersAccumulator += frameTime;
         if (_playersAccumulator >= PlayersInterval)
@@ -451,6 +456,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             case "planet-store":
                 HandlePlanetStore(message);
                 break;
+            case "parcels-reset":
+                _parcelsLost = true;
+                break;
             case "planet-builds":
                 HandlePlanetBuilds(message);
                 break;
@@ -500,6 +508,12 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         }
     }
 
+    /// <summary>
+    /// Mindustry's parcels are gone: their things come back out on the next update (where to depends on the planet
+    /// and rift, which may arrive after the hello).
+    /// </summary>
+    private bool _parcelsLost;
+
     private bool CheckHello(JsonObject hello)
     {
         if ((string?) hello["proto"] != BridgeConnection.ProtocolName)
@@ -523,9 +537,11 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
 
         if (session != _peerSession)
         {
-            // The Mindustry server is new or restarted: its ids start over.
+            // The Mindustry server is new or restarted: its ids start over, and the parcels it had are gone.
             _seen.Clear();
             _seenOrder.Clear();
+            if (_peerSession != null)
+                _parcelsLost = true;
             _peerSession = session;
         }
 
