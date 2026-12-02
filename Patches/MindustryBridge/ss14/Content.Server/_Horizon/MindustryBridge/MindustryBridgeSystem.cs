@@ -233,6 +233,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         UpdatePlanet(frameTime);
         UpdateWar(frameTime);
         UpdateFx(frameTime);
+        UpdateBelts(frameTime);
 
         _playersAccumulator += frameTime;
         if (_playersAccumulator >= PlayersInterval)

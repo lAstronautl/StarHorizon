@@ -29,6 +29,7 @@ using Robust.Shared.Maths;
 using Robust.Client.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using static Content.IntegrationTests.Tests._Horizon.FactoryTest;
 
@@ -1207,6 +1208,87 @@ public sealed class MindustryBridgeTest
             new InteractUsingEvent(human, crowbar, bridge.PlanetProxies[at], entMan.GetComponent<TransformComponent>(human).Coordinates)));
         var put = await RunUntilReceived(pair, fake, "put");
         Assert.That(((string) put!["space"]!, (string) put["item"]!, (int) put["x"]!), Is.EqualTo(("planet", "ss14-parcel", stand.X)));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A running SS14 conveyor facing a Mindustry building on the planet hands it what reaches its front: copper goes
+    /// in as copper; what the building refuses stays on the belt, and the building isn't asked again at once.
+    /// </summary>
+    [Test]
+    public async Task PlanetBeltsFeedMindustry()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
+                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 2 && Math.Abs((int) c[1]! - p.Y) <= 2));
+
+        EntityUid belt = default;
+        Vector2i front = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            for (var dx = -1; dx <= 1; dx++)
+                for (var dy = -1; dy <= 1; dy++)
+                    maps.SetTile(planet, grid, link.Origin + new Vector2i(spot.X + dx, spot.Y + dy), steel);
+            belt = entMan.SpawnEntity("ConveyorBelt", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(spot.X, spot.Y)));
+            var conveyor = entMan.GetComponent<Content.Shared.Conveyor.ConveyorComponent>(belt);
+            conveyor.State = Content.Shared.Conveyor.ConveyorState.Forward;
+            conveyor.Powered = true;
+            var xforms = entMan.System<SharedTransformSystem>();
+            var (pos, rot) = xforms.GetWorldPositionRotation(belt);
+            var ahead = pos + (rot + conveyor.Angle).ToWorldVec();
+            front = new Vector2i((int) MathF.Floor(ahead.X), (int) MathF.Floor(ahead.Y)) - link.Origin;
+        });
+
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(front.X, front.Y, "block", 0, 1, new JsonArray(new JsonArray("md:block:container", "container.png")))),
+        });
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.ContainsKey(link.Origin + front)));
+
+        // Copper on the belt reaches its front and goes in.
+        EntityUid copper = default;
+        await server.WaitPost(() => copper = entMan.SpawnEntity("MindustryCopper1", entMan.GetComponent<TransformComponent>(belt).Coordinates));
+        var put = await RunUntilReceived(pair, fake, "put", 20f);
+        Assert.That(put, Is.Not.Null, "the belt should hand the copper to the Mindustry building");
+        Assert.That(((string) put!["space"]!, (int) put["x"]!, (int) put["y"]!, (string) put["item"]!, (int) put["amount"]!),
+            Is.EqualTo(("planet", front.X, front.Y, "copper", 1)));
+        fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = -1 });
+        Assert.That(await RunUntil(pair, () => entMan.Deleted(copper) || entMan.IsQueuedForDeletion(copper)), "the copper went into Mindustry");
+
+        // A crowbar the building won't take: it stays on the belt.
+        EntityUid crowbar = default;
+        await server.WaitPost(() => crowbar = entMan.SpawnEntity("Crowbar", entMan.GetComponent<TransformComponent>(belt).Coordinates));
+        put = await RunUntilReceived(pair, fake, "put", 20f);
+        Assert.That((string) put!["item"]!, Is.EqualTo("ss14-parcel"));
+        fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 0, ["slot"] = -1 });
+        Assert.That(await RunUntil(pair, () =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(crowbar);
+            return xform.MapUid == planet && !server.System<SharedContainerSystem>().IsEntityInContainer(crowbar);
+        }), "the refused crowbar is back on the planet");
 
         await Disable(pair);
         await pair.CleanReturnAsync();

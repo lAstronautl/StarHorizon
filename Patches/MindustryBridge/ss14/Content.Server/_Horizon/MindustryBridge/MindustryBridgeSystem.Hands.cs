@@ -250,6 +250,8 @@ public sealed partial class MindustryBridgeSystem
 
     private void HandlePutResult(JsonObject message)
     {
+        if (TryFinishBeltPut(message))
+            return;
         if ((long?) message["id"] is not { } id || !_handRequests.Remove(id, out var request) || !request.Put
             || request.Held is not { } held || TerminatingOrDeleted(held))
             return;
