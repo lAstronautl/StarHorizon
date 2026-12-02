@@ -232,6 +232,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
 
         UpdatePlanet(frameTime);
         UpdateWar(frameTime);
+        UpdateFx(frameTime);
 
         _playersAccumulator += frameTime;
         if (_playersAccumulator >= PlayersInterval)
@@ -439,6 +440,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "planet-builds":
                 HandlePlanetBuilds(message);
+                break;
+            case "planet-mdfx":
+                HandlePlanetMindustryFx(message);
                 break;
             case "planet-units":
                 HandlePlanetUnits(message);

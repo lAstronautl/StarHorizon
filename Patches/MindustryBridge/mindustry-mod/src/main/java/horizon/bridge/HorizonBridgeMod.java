@@ -58,6 +58,7 @@ public class HorizonBridgeMod extends Mod{
             bridge.onBuildEnd(e.tile, e.breaking);
             bridge.planet.onBuildEnd(e.tile, e.breaking);
         });
+        bridge.fx.init();
         bridge.start();
         Timer.schedule(() -> Core.app.post(bridge::tick), 0.5f, 0.5f);
         Timer.schedule(() -> Core.app.post(bridge::fastTick), 0.1f, 0.1f);

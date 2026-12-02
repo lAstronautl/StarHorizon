@@ -92,6 +92,8 @@ public class BridgeServer{
 
     /** The SS14 planet as this server's map. */
     public final PlanetLink planet = new PlanetLink(this);
+    /** Mindustry's bullets and effects for SS14. */
+    public final FxLink fx = new FxLink(this);
 
     public BridgeServer(int port, String token){
         this.port = port;
@@ -229,6 +231,7 @@ public class BridgeServer{
             case "planet": planet.handleFull(msg); break;
             case "planet-diff": planet.handleDiff(msg); break;
             case "planet-mobs": planet.handleMobs(msg); break;
+            case "planet-fx": handlePlanetFx(msg); break;
             case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "put": handlePut(msg); break;
             case "picked": handlePicked(msg); break;
@@ -581,6 +584,7 @@ public class BridgeServer{
         flushHits(rift);
         planet.flushHits();
         planet.fastTick();
+        fx.fastTick();
     }
 
     /**
@@ -942,6 +946,23 @@ public class BridgeServer{
             this.player = player;
             this.slot = slot;
         }
+    }
+
+    /** SS14's projectiles, effects and explosion fire on the planet: relayed to clients, sprite sets fetched. */
+    private void handlePlanetFx(Jval msg){
+        Jval items = msg.get("items"), fire = msg.get("fire");
+        if(items != null && items.isArray()){
+            for(Jval i : items.asArray()){
+                if(!i.isArray() || i.asArray().size < 4 || !i.asArray().get(3).isArray()) continue;
+                for(Jval l : i.asArray().get(3).asArray()) if(l.isArray() && l.asArray().size >= 1) requestSs14(l.asArray().get(0).asString());
+            }
+        }
+        if(fire != null && fire.isArray()){
+            Set<String> keys = new HashSet<>();
+            for(Jval f : fire.asArray()) if(f.isArray() && f.asArray().size >= 3) keys.add(f.asArray().get(2).asString());
+            for(String k : keys) requestSs14(k);
+        }
+        relay("hb-planet-fx", msg.toString(Jval.Jformat.plain));
     }
 
     /**

@@ -892,6 +892,42 @@ public sealed class RiftVisualsSystem : EntitySystem
 
     private bool HasState(string rsi, string state) => States(rsi).Contains(state);
 
+    private readonly Dictionary<string, List<string>> _orderedStates = new();
+
+    /// <summary>
+    /// The state names of an RSI in meta.json order (explosions pick their fire frames by it).
+    /// </summary>
+    public IReadOnlyList<string> OrderedStates(string rsi)
+    {
+        if (_orderedStates.TryGetValue(rsi, out var cached))
+            return cached;
+
+        var ordered = new List<string>();
+        var path = new ResPath(rsi);
+        var dir = path.IsRooted ? path : Textures / path;
+        try
+        {
+            if (_res.TryContentFileRead(dir / "meta.json", out var stream))
+            {
+                using (stream)
+                using (var meta = JsonDocument.Parse(stream))
+                {
+                    foreach (var st in meta.RootElement.GetProperty("states").EnumerateArray())
+                    {
+                        if (st.GetProperty("name").GetString() is { } name)
+                            ordered.Add(name);
+                    }
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+        }
+
+        _orderedStates[rsi] = ordered;
+        return ordered;
+    }
+
     /// <summary>
     /// "full", then "icon", then the first state of an RSI, or null.
     /// </summary>

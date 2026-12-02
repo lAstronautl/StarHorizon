@@ -115,6 +115,7 @@ public final class PlanetLink{
         }
 
         lastBuilds = ""; // SS14 (re)connected: it needs our buildings again
+        bridge.fx.forgetTypes();
         boolean rebuild = !active || w != width || h != height || Vars.state.isMenu() || Vars.world.width() != w || Vars.world.height() != h;
         width = w;
         height = h;

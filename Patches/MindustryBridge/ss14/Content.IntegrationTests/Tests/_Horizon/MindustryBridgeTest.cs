@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -1130,9 +1131,8 @@ public sealed class MindustryBridgeTest
 
             var duo = entMan.SpawnEntity("MindustryDuo", maps.GridTileToLocal(planet, grid, origin + new Vector2i(7, 10)));
             entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryGraphite1", maps.GridTileToLocal(planet, grid, origin + new Vector2i(7, 10))), 10);
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryGraphite1", maps.GridTileToLocal(planet, grid, origin + new Vector2i(7, 10))), 30);
             crew = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(planet, grid, origin + new Vector2i(5, 8)));
-            agent = entMan.SpawnEntity("MobHumanSyndicateAgent", maps.GridTileToLocal(planet, grid, origin + new Vector2i(13, 12)));
-            entMan.System<SharedGodmodeSystem>().EnableGodmode(agent); // keep it out of the Duo's way: only its report counts
         });
 
         // The planet's own wildlife would draw the Duo's fire (and some of it errors out when it dies, in SS14 itself):
@@ -1169,6 +1169,15 @@ public sealed class MindustryBridgeTest
             return hit != null;
         }, 30f), "the NanoTrasen Duo should shoot the aggressor");
 
+        // A Syndicate agent too, out of the Duo's way now: only which side it is reported on counts.
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            agent = entMan.SpawnEntity("MobHumanSyndicateAgent", maps.GridTileToLocal(planet, grid, origin + new Vector2i(13, 12)));
+            entMan.System<SharedGodmodeSystem>().EnableGodmode(agent);
+        });
+
         // SS14's crew and Syndicate agents go to Mindustry on their sides.
         JsonArray? mobs = null;
         Assert.That(await RunUntil(pair, () =>
@@ -1195,6 +1204,79 @@ public sealed class MindustryBridgeTest
         // The unit is gone in Mindustry: gone here.
         fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray() });
         Assert.That(await RunUntil(pair, () => bridge.UnitMirrors.Count == 0));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Effects cross with each game's own graphics: SS14's projectiles and the fire of its explosions go to Mindustry
+    /// with their SS14 sprites, and Mindustry's bullets and effects reach SS14 clients, which draw them as
+    /// Mindustry does.
+    /// </summary>
+    [Test]
+    public async Task EffectsCrossThePlanet()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        Assert.That(await RunUntilReceived(pair, fake, "planet", 30f), Is.Not.Null);
+        var origin = bridge.PlanetLink!.Value.Origin;
+
+        // SS14: a bullet in flight and an explosion on the planet.
+        await server.WaitPost(() =>
+        {
+            var mapId = entMan.GetComponent<MapComponent>(planet).MapId;
+            var bulletProto = server.ProtoMan.EnumeratePrototypes<Robust.Shared.Prototypes.EntityPrototype>()
+                .First(p => !p.Abstract && p.ID.StartsWith("Bullet") && p.Components.ContainsKey("Projectile"));
+            entMan.SpawnEntity(bulletProto.ID, new MapCoordinates(new Vector2(origin.X + 10.5f, origin.Y + 10.5f), mapId));
+            entMan.System<Content.Server.Explosion.EntitySystems.ExplosionSystem>().QueueExplosion(
+                new MapCoordinates(new Vector2(origin.X + 20.5f, origin.Y + 20.5f), mapId), "Default", 30f, 5f, 10f, null);
+        });
+
+        bool bullet = false, fire = false;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("planet-fx") is { } fx)
+            {
+                bullet |= ((JsonArray) fx["items"]!).OfType<JsonArray>().Any(i => ((JsonArray) i[3]!).Count > 0);
+                fire |= ((JsonArray) fx["fire"]!).OfType<JsonArray>().Any(f => ((string) f[2]!).Contains("Effects/fire.rsi"));
+            }
+            return bullet && fire;
+        }, 20f), $"Mindustry should get SS14's projectile and explosion fire (projectile {bullet}, fire {fire})");
+
+        // Mindustry: a duo bullet, its muzzle flash, a hit, a blast and a wave effect built from parameters.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-mdfx",
+            ["types"] = new JsonObject
+            {
+                ["7"] = new JsonObject { ["kind"] = "basic", ["sprite"] = "bullet", ["width"] = 7f, ["height"] = 9f, ["front"] = "fff8e8ff", ["back"] = "f9c27aff", ["lifetime"] = 60f },
+            },
+            ["bullets"] = new JsonArray(new JsonArray(7, 5f, 5f, 90f, 0f, 0.3f, 0.1f, 0f)),
+            ["effects"] = new JsonArray(
+                new JsonArray("shootSmall", 5f, 4f, 90f, "ffffffff"),
+                new JsonArray("hitBulletColor", 5f, 9f, 0f, "f9c27aff"),
+                new JsonArray("blastExplosion", 6f, 9f, 0f, "ffffffff"),
+                new JsonArray(new JsonObject { ["class"] = "wave", ["lifetime"] = 20f, ["sizeTo"] = 30f, ["colorFrom"] = "ffffffff" }, 6f, 6f, 0f, "ffffffff")),
+        });
+
+        var client = pair.Client.System<MindustryPlanetFxSystem>();
+        Assert.That(await RunUntil(pair, () => client.Effects.Count >= 4 && client.Bullets.Count == 1, 10f),
+            "the client should get Mindustry's bullets and effects");
+        Assert.That(client.Types.ContainsKey(7));
+        Assert.That(client.Effects.Select(e => e.Effect.Name), Is.SupersetOf(new[] { "shootSmall", "hitBulletColor", "blastExplosion", "class:wave" }));
+        Assert.That(client.Effects.All(e => e.Lifetime > 0f), "each has a drawing on this side");
 
         await Disable(pair);
         await pair.CleanReturnAsync();

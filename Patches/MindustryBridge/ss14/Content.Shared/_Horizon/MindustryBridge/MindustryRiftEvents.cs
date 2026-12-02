@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
@@ -127,4 +128,60 @@ public sealed partial class MindustryRiftProxyComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public int Size = 1;
+}
+
+/// <summary>
+/// Mindustry's bullets and effects on the planet map, as the Mindustry server reported them, for clients to draw the
+/// way Mindustry does. Positions are in Mindustry tiles from <see cref="Origin"/>, the planet tile of the map's corner.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class MindustryPlanetFxEvent : EntityEventArgs
+{
+    public NetEntity Map;
+    public Vector2i Origin;
+    public List<MindustryBulletType> Types = new();
+    public List<MindustryBullet> Bullets = new();
+    public List<MindustryEffect> Effects = new();
+}
+
+/// <summary>
+/// How Mindustry draws a kind of bullet: <c>basic</c> (sprite and its back, tinted), <c>laserbolt</c> (two strokes)
+/// or <c>laser</c> (strokes in each colour, thinning). Sizes are in Mindustry units (8 to a tile), lifetime in ticks.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class MindustryBulletType
+{
+    public int Id;
+    public string Kind = "";
+    public string Sprite = "";
+    public float Width, Height, ShrinkY, Lifetime = 60f, LengthFalloff = 0.5f;
+    public Color Front = Color.White, Back = Color.White;
+    public List<Color> Colors = new();
+}
+
+[Serializable, NetSerializable]
+public struct MindustryBullet
+{
+    public int Type;
+    public Vector2 Position;
+    public float Rotation;
+    /// <summary>Tiles per tick.</summary>
+    public Vector2 Velocity;
+    public float Fin;
+    /// <summary>A laser's length in tiles.</summary>
+    public float Data;
+}
+
+/// <summary>
+/// An effect Mindustry played: an Fx name, or a class (<c>wave</c>, <c>particle</c>, <c>explosion</c>) with its
+/// parameters; where, turned and coloured how.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class MindustryEffect
+{
+    public string Name = "";
+    public Dictionary<string, string>? Params;
+    public Vector2 Position;
+    public float Rotation;
+    public Color Color = Color.White;
 }

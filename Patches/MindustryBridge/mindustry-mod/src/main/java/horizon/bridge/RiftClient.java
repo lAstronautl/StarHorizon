@@ -55,10 +55,12 @@ public final class RiftClient{
         Vars.netClient.addPacketHandler("hb-planet", RiftClient::onPlanet);
         Vars.netClient.addPacketHandler("hb-planet-diff", RiftClient::onPlanetDiff);
         Vars.netClient.addPacketHandler("hb-planet-mobs", RiftClient::onPlanetMobs);
+        Vars.netClient.addPacketHandler("hb-planet-fx", RiftClient::onPlanetFx);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
             if(Vars.world.width() != planetW || Vars.world.height() != planetH) planetFloors = null;
             planetMobs = null;
+            planetFx = null;
             people = null;
             chunks.clear();
         });
@@ -94,6 +96,7 @@ public final class RiftClient{
         else if(p[1].equals("hb-planet")) onPlanet(whole);
         else if(p[1].equals("hb-planet-diff")) onPlanetDiff(whole);
         else if(p[1].equals("hb-planet-mobs")) onPlanetMobs(whole);
+        else if(p[1].equals("hb-planet-fx")) onPlanetFx(whole);
     }
 
     // ---- parcels: each slot item is drawn as the SS14 thing inside it ----
@@ -414,13 +417,58 @@ public final class RiftClient{
         }
     }
 
-    private static Jval planetMobs;
+    private static Jval planetMobs, planetFx;
+
+    private static void onPlanetFx(String c){
+        try{
+            planetFx = Jval.read(c);
+        }catch(Exception e){
+            planetFx = null;
+        }
+    }
+
+    /**
+     * SS14's projectiles and effects (sparks, flashes, smoke) with their SS14 sprites, and the fire of its explosions,
+     * each tile with the fire.rsi frame SS14 shows, animated as there.
+     */
+    private static void drawPlanetFx(){
+        Jval fx = planetFx;
+        if(fx == null || planetFloors == null) return;
+        float ts = Vars.tilesize;
+        boolean[] directional = {false};
+
+        Jval fire = fx.get("fire");
+        if(fire != null && fire.isArray()){
+            Draw.z(Layer.effect - 1f);
+            for(Jval f : fire.asArray()){
+                var a = f.asArray();
+                if(a.size < 4) continue;
+                TextureRegion r = frame(a.get(2).asString(), a.get(3).asString(), 0f, 0, directional);
+                if(r == null) continue;
+                Draw.color(a.size > 4 && a.get(4).isString() ? tint(a.get(4).asString()) : Color.white);
+                Draw.rect(r, a.get(0).asFloat() * ts, a.get(1).asFloat() * ts, ts, ts);
+            }
+            Draw.color();
+        }
+
+        Jval items = fx.get("items");
+        if(items != null && items.isArray()){
+            Draw.z(Layer.bullet);
+            for(Jval i : items.asArray()){
+                var a = i.asArray();
+                if(a.size < 4) continue;
+                drawLayers(a.get(3), a.get(0).asFloat() * ts, a.get(1).asFloat() * ts, a.get(2).asFloat(), directional);
+            }
+        }
+        Draw.reset();
+    }
 
     private static void onPlanetMobs(String c){
         try{
             planetMobs = Jval.read(c);
         }catch(Exception e){
             planetMobs = null;
+            planetFx = null;
         }
     }
 
@@ -500,6 +548,7 @@ public final class RiftClient{
         updateParcels();
         drawPlanet();
         drawPlanetMobs();
+        drawPlanetFx();
         if(scene == null) return;
         float ts = Vars.tilesize;
         int hw = scene.getInt("w", 0), hh = scene.getInt("h", 0);
