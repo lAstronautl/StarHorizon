@@ -334,6 +334,7 @@ public final class PlanetLink{
                 Log.info("[horizon-bridge] Another map was loaded; building the SS14 planet again");
                 buildWorld();
                 bridge.relay("hb-planet", clientJson());
+                if(loose != null) bridge.relay("hb-planet-loose", loose.toString(Jval.Jformat.plain));
             }
         }), 2f);
     }
@@ -513,7 +514,41 @@ public final class PlanetLink{
     // ---- clients ----
 
     public void announceTo(Player player){
-        if(active) bridge.relay(player, "hb-planet", clientJson());
+        if(!active) return;
+        bridge.relay(player, "hb-planet", clientJson());
+        if(loose != null) bridge.relay(player, "hb-planet-loose", loose.toString(Jval.Jformat.plain));
+    }
+
+    // ---- SS14 things lying on the planet ----
+
+    /** Loose SS14 things on the planet: [id, x, y, layers], x and y in tiles. */
+    private Jval loose;
+
+    /** SS14's loose things on the planet changed (planet-loose): kept for taps, sent on to clients to draw. */
+    public void handleLoose(Jval msg){
+        if(!active) return;
+        Jval list = msg.get("items");
+        loose = list != null && list.isArray() ? list : null;
+        if(loose != null){
+            for(Jval e : loose.asArray()) if(e.isArray() && e.asArray().size >= 4) requestLayers(e.asArray().get(3));
+        }
+        bridge.relay("hb-planet-loose", loose == null ? "[]" : loose.toString(Jval.Jformat.plain));
+    }
+
+    /** The loose SS14 thing lying nearest a tile, within 0.75 of a tile, or null. */
+    public String looseAt(int x, int y){
+        if(!active || loose == null) return null;
+        String best = null;
+        float bestDist = 0.75f;
+        for(Jval e : loose.asArray()){
+            if(!e.isArray() || e.asArray().size < 3) continue;
+            float d = Math.max(Math.abs(e.asArray().get(1).asFloat() - x), Math.abs(e.asArray().get(2).asFloat() - y));
+            if(d < bestDist){
+                bestDist = d;
+                best = e.asArray().get(0).asString();
+            }
+        }
+        return best;
     }
 
     /** Everything a client needs to draw the planet: palettes, floor per tile, kind and look per standing thing. */

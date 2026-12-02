@@ -231,6 +231,7 @@ public class BridgeServer{
             case "planet": planet.handleFull(msg); break;
             case "planet-diff": planet.handleDiff(msg); break;
             case "planet-mobs": planet.handleMobs(msg); break;
+            case "planet-loose": planet.handleLoose(msg); break;
             case "planet-fx": handlePlanetFx(msg); break;
             case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "put": handlePut(msg); break;
@@ -812,17 +813,29 @@ public class BridgeServer{
 
     // ---- things in hands: SS14 players at Mindustry buildings, drones at SS14 things ----
 
-    /** The building SS14 points at: rift-relative tile, ours, in the rift. */
+    /**
+     * The building SS14 points at, ours: in the rift (tiles from its anchor), or on the planet ({@code space} "planet":
+     * the map's own tiles).
+     */
     private Building buildingAt(Jval msg){
-        Building rift = findRift();
-        if(rift == null) return null;
         int x = msg.getInt("x", Integer.MIN_VALUE), y = msg.getInt("y", Integer.MIN_VALUE);
-        if(Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT) return null;
-        Tile tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+        Tile tile;
+        if(onPlanet(msg)){
+            tile = Vars.world.tile(x, y);
+        }else{
+            Building rift = findRift();
+            if(rift == null || Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT) return null;
+            tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+        }
         Building b = tile == null ? null : tile.build;
         if(b == null || b.team != Vars.state.rules.defaultTeam || b.items == null) return null;
         if(b.block == RiftContent.rift || b.block == RiftContent.structure) return null;
         return b;
+    }
+
+    /** A hand message about the planet map rather than the rift (it says {@code space: "planet"}). */
+    private boolean onPlanet(Jval msg){
+        return "planet".equals(msg.getString("space", "")) && planet.active();
     }
 
     /**
@@ -883,26 +896,33 @@ public class BridgeServer{
      * for it. Mapped things (copper, lead...) come as that item; others as an SS14 parcel.
      */
     public void onTap(Player player, Tile tile){
-        if(!connected() || player == null || tile == null || player.dead() || loose == null || !loose.isArray()) return;
-        Building rift = findRift();
-        if(rift == null) return;
-        float tx = tile.x - rift.tileX(), ty = tile.y - rift.tileY();
-        if(Math.abs(tx) > HALF_WIDTH || Math.abs(ty) > HALF_HEIGHT) return;
+        if(!connected() || player == null || tile == null || player.dead()) return;
         if(!player.within(tile.worldx(), tile.worldy(), Vars.itemTransferRange)) return;
-
         Unit unit = player.unit();
         int space = unit.itemCapacity() - unit.stack.amount;
         if(space <= 0) return;
 
+        // On the planet map: the things lying there. In the rift: those in the scene, by tiles from the anchor.
         String best = null;
-        float bestDist = 0.75f;
-        for(Jval e : loose.asArray()){
-            if(!e.isArray() || e.asArray().size < 3) continue;
-            float d = Math.max(Math.abs(e.asArray().get(1).asFloat() - tx), Math.abs(e.asArray().get(2).asFloat() - ty));
-            if(d < bestDist){
-                bestDist = d;
-                best = e.asArray().get(0).asString();
+        boolean onPlanet = planet.active() && tile.x < Vars.world.width();
+        if(onPlanet){
+            best = planet.looseAt(tile.x, tile.y);
+        }
+        if(best == null && loose != null && loose.isArray()){
+            Building rift = findRift();
+            if(rift == null) return;
+            float tx = tile.x - rift.tileX(), ty = tile.y - rift.tileY();
+            if(Math.abs(tx) > HALF_WIDTH || Math.abs(ty) > HALF_HEIGHT) return;
+            float bestDist = 0.75f;
+            for(Jval e : loose.asArray()){
+                if(!e.isArray() || e.asArray().size < 3) continue;
+                float d = Math.max(Math.abs(e.asArray().get(1).asFloat() - tx), Math.abs(e.asArray().get(2).asFloat() - ty));
+                if(d < bestDist){
+                    bestDist = d;
+                    best = e.asArray().get(0).asString();
+                }
             }
+            onPlanet = false;
         }
         if(best == null) return;
 
@@ -912,7 +932,7 @@ public class BridgeServer{
         if(slot >= 0) parcelReserved[slot] = true;
         picks.put(id, new Pick(player, slot));
         send(Json.object("type", "pick", "id", id, "entity", best, "space", space, "slot", slot,
-            "holding", unit.stack.amount > 0 ? unit.stack.item.name : ""));
+            "holding", unit.stack.amount > 0 ? unit.stack.item.name : "", "where", onPlanet ? "planet" : "rift"));
     }
 
     private void handlePicked(Jval msg){

@@ -55,11 +55,13 @@ public final class RiftClient{
         Vars.netClient.addPacketHandler("hb-planet", RiftClient::onPlanet);
         Vars.netClient.addPacketHandler("hb-planet-diff", RiftClient::onPlanetDiff);
         Vars.netClient.addPacketHandler("hb-planet-mobs", RiftClient::onPlanetMobs);
+        Vars.netClient.addPacketHandler("hb-planet-loose", RiftClient::onPlanetLoose);
         Vars.netClient.addPacketHandler("hb-planet-fx", RiftClient::onPlanetFx);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
             if(Vars.world.width() != planetW || Vars.world.height() != planetH) planetFloors = null;
             planetMobs = null;
+            planetLoose = null;
             planetFx = null;
             people = null;
             chunks.clear();
@@ -96,6 +98,7 @@ public final class RiftClient{
         else if(p[1].equals("hb-planet")) onPlanet(whole);
         else if(p[1].equals("hb-planet-diff")) onPlanetDiff(whole);
         else if(p[1].equals("hb-planet-mobs")) onPlanetMobs(whole);
+        else if(p[1].equals("hb-planet-loose")) onPlanetLoose(whole);
         else if(p[1].equals("hb-planet-fx")) onPlanetFx(whole);
     }
 
@@ -489,6 +492,31 @@ public final class RiftClient{
     }
 
     /** SS14 mobs on the planet (NanoTrasen and Syndicate), drawn with their SS14 sprites where their units stand. */
+    private static Jval planetLoose;
+
+    private static void onPlanetLoose(String c){
+        try{
+            planetLoose = Jval.read(c);
+        }catch(Exception e){
+            planetLoose = null;
+        }
+    }
+
+    /** SS14 things lying on the planet, with their SS14 sprites, on the ground under units. */
+    private static void drawPlanetLoose(){
+        Jval list = planetLoose;
+        if(list == null || !list.isArray() || planetFloors == null) return;
+        float ts = Vars.tilesize;
+        boolean[] directional = {false};
+        Draw.z(Layer.blockUnder + 0.6f);
+        for(Jval m : list.asArray()){
+            var a = m.asArray();
+            if(a.size < 4) continue;
+            drawLayers(a.get(3), a.get(1).asFloat() * ts, a.get(2).asFloat() * ts, 0f, directional);
+        }
+        Draw.reset();
+    }
+
     private static void drawPlanetMobs(){
         Jval mobs = planetMobs;
         if(mobs == null || !mobs.isArray() || planetFloors == null) return;
@@ -563,6 +591,7 @@ public final class RiftClient{
     private static void draw(){
         updateParcels();
         drawPlanet();
+        drawPlanetLoose();
         drawPlanetMobs();
         drawPlanetFx();
         if(scene == null) return;

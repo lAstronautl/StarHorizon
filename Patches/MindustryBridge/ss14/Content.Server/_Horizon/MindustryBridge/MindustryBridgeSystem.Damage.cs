@@ -58,7 +58,7 @@ public sealed partial class MindustryBridgeSystem
     {
         if (_resettingDamage || UnitMirrorDamaged(uid, args))
             return;
-        if (!args.DamageIncreased || args.DamageDelta is not { } delta || !TryOrigin(uid, out var origin))
+        if (!args.DamageIncreased || args.DamageDelta is not { } delta || !TryOrigin(uid, out var origin, out var space) || space != null)
             return;
 
         var total = 0f;

@@ -147,14 +147,24 @@ public sealed partial class MindustryBridgeSystem
 
     #region SS14 players at Mindustry buildings
 
-    private bool TryOrigin(EntityUid proxy, out Vector2i origin)
+    /// <summary>
+    /// Where a Mindustry building stands, for take and put: in the rift (tiles from its anchor) or on the planet
+    /// (tiles of the square, <c>space</c> <c>planet</c>).
+    /// </summary>
+    private bool TryOrigin(EntityUid proxy, out Vector2i origin, out string? space)
     {
-        return _proxyOrigin.TryGetValue(proxy, out origin) && _proxies.ContainsValue(proxy);
+        space = null;
+        if (_proxyOrigin.TryGetValue(proxy, out origin) && _proxies.ContainsValue(proxy))
+            return true;
+        space = PlanetSpace;
+        return _planetProxyOrigin.TryGetValue(proxy, out origin) && _planetProxies.ContainsValue(proxy);
     }
+
+    private const string PlanetSpace = "planet";
 
     private void OnProxyInteractHand(EntityUid uid, MindustryRiftProxyComponent comp, InteractHandEvent args)
     {
-        if (args.Handled || !TryOrigin(uid, out var origin))
+        if (args.Handled || !TryOrigin(uid, out var origin, out var space))
             return;
 
         args.Handled = true;
@@ -166,12 +176,15 @@ public sealed partial class MindustryBridgeSystem
 
         var id = _nextHandRequest++;
         _handRequests[id] = new HandRequest(false, args.User, null, DateTime.UtcNow);
-        _conn.Send(new JsonObject { ["type"] = "take", ["id"] = id, ["x"] = origin.X, ["y"] = origin.Y, ["max"] = MaxTake });
+        var take = new JsonObject { ["type"] = "take", ["id"] = id, ["x"] = origin.X, ["y"] = origin.Y, ["max"] = MaxTake };
+        if (space != null)
+            take["space"] = space;
+        _conn.Send(take);
     }
 
     private void OnProxyInteractUsing(EntityUid uid, MindustryRiftProxyComponent comp, InteractUsingEvent args)
     {
-        if (args.Handled || !TryOrigin(uid, out var origin) || !HasComp<ItemComponent>(args.Used))
+        if (args.Handled || !TryOrigin(uid, out var origin, out var space) || !HasComp<ItemComponent>(args.Used))
             return;
 
         args.Handled = true;
@@ -182,6 +195,8 @@ public sealed partial class MindustryBridgeSystem
         }
 
         var message = new JsonObject { ["type"] = "put", ["x"] = origin.X, ["y"] = origin.Y };
+        if (space != null)
+            message["space"] = space;
         if (TryComp<StackComponent>(args.Used, out var stack) && _toMindustry.TryGetValue(stack.StackTypeId, out var item))
         {
             message["item"] = item;
@@ -352,7 +367,7 @@ public sealed partial class MindustryBridgeSystem
 
         if (int.TryParse((string?) message["entity"], out var netId)
             && TryGetEntity(new NetEntity(netId), out var found) && found is { } thing
-            && IsLooseInRift(thing) && space > 0)
+            && ((string?) message["where"] == PlanetSpace ? IsLooseOnPlanet(thing) : IsLooseInRift(thing)) && space > 0)
         {
             var where = Transform(thing).Coordinates;
             if (TryComp<StackComponent>(thing, out var stack) && _toMindustry.TryGetValue(stack.StackTypeId, out var item))
@@ -397,6 +412,22 @@ public sealed partial class MindustryBridgeSystem
         var offset = xform.LocalPosition - rift.Comp2.LocalPosition;
         return offset.X >= -rift.Comp1.HalfWidth - 0.5f && offset.X <= rift.Comp1.HalfWidth - 0.5f
                && MathF.Abs(offset.Y) <= rift.Comp1.HalfHeight + 0.5f;
+    }
+
+    /// <summary>
+    /// A thing lying on the planet square (on its ground or on a grid standing there), not in anything.
+    /// </summary>
+    private bool IsLooseOnPlanet(EntityUid thing)
+    {
+        if (TerminatingOrDeleted(thing) || !HasComp<ItemComponent>(thing) || PlanetLink is not { } link)
+            return false;
+
+        var xform = Transform(thing);
+        if (xform.Anchored || xform.MapUid != link.Map || xform.GridUid is not { } grid || xform.ParentUid != grid)
+            return false;
+
+        var pos = _transform.GetWorldPosition(xform) - (Vector2) link.Origin;
+        return pos.X >= 0 && pos.Y >= 0 && pos.X < link.Size && pos.Y < link.Size;
     }
 
     /// <summary>

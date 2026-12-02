@@ -1091,6 +1091,95 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// Things in hands on the planet as in the rift: SS14 things lying on the planet go to Mindustry
+    /// (<c>planet-loose</c>), a drone picks one up (<c>pick</c> with <c>where: planet</c>), and an SS14 player puts
+    /// into and takes from a Mindustry building standing on the planet (<c>space: planet</c>, its tile in the square).
+    /// </summary>
+    [Test]
+    public async Task PlanetThingsCrossByHand()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        bool Clear((int X, int Y) p) => !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 1);
+        var spots = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .Where(p => p.X > 2 && p.Y > 2 && p.X < 29 && p.Y < 29 && Clear(p)).ToList();
+        var lie = spots[0];
+        var stand = spots.First(p => Math.Abs(p.X - lie.X) + Math.Abs(p.Y - lie.Y) >= 4);
+
+        EntityUid crowbar = default, human = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            foreach (var p in new[] { lie, stand, (stand.X + 1, stand.Y) })
+                maps.SetTile(planet, grid, link.Origin + new Vector2i(p.Item1, p.Item2), steel);
+            crowbar = entMan.SpawnEntity("Crowbar", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(lie.X, lie.Y)));
+            human = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(stand.X + 1, stand.Y)));
+            entMan.System<SharedGodmodeSystem>().EnableGodmode(human);
+        });
+
+        // The crowbar lying there goes over where it lies, with its sprite.
+        var id = entMan.GetNetEntity(crowbar).Id.ToString();
+        JsonArray? listed = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("planet-loose") is { } m)
+                listed = ((JsonArray) m["items"]!).OfType<JsonArray>().FirstOrDefault(i => (string) i[0]! == id) ?? listed;
+            return listed != null;
+        }, 20f), "the crowbar on the planet should be listed for Mindustry");
+        Assert.That((float) listed![1]!, Is.EqualTo(lie.X).Within(0.6f));
+        Assert.That((float) listed[2]!, Is.EqualTo(lie.Y).Within(0.6f));
+        Assert.That(((JsonArray) listed[3]!).Count, Is.GreaterThan(0));
+
+        // A drone picks it up: it goes into the parcel slot offered.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "pick", ["id"] = 77, ["entity"] = id, ["space"] = 10, ["slot"] = 3, ["holding"] = "", ["where"] = "planet",
+        });
+        var picked = await RunUntilReceived(pair, fake, "picked");
+        Assert.That(((string) picked!["item"]!, (int) picked["amount"]!), Is.EqualTo((MindustryBridgeSystem.ParcelPrefix + 3, 1)));
+        Assert.That(bridge.Parcels.TryGetValue(3, out var held) && held == crowbar, "the crowbar waits for its parcel");
+
+        // A Mindustry container on the planet: the SS14 player takes the parcel back out of it, then puts it in again.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(stand.X, stand.Y, "block", 0, 1, new JsonArray(new JsonArray("md:block:container", "container.png")))),
+        });
+        var at = link.Origin + new Vector2i(stand.X, stand.Y);
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.ContainsKey(at)));
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.PlanetProxies[at], new InteractHandEvent(human, bridge.PlanetProxies[at])));
+        var take = await RunUntilReceived(pair, fake, "take");
+        Assert.That(((string) take!["space"]!, (int) take["x"]!, (int) take["y"]!), Is.EqualTo(("planet", stand.X, stand.Y)));
+        fake.Send(new JsonObject { ["type"] = "taken", ["id"] = take["id"]!.DeepClone(), ["item"] = MindustryBridgeSystem.ParcelPrefix + 3, ["amount"] = 1 });
+        Assert.That(await RunUntil(pair, () => Held(entMan, human).Contains(crowbar)), "the crowbar comes out into the hand");
+
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.PlanetProxies[at],
+            new InteractUsingEvent(human, crowbar, bridge.PlanetProxies[at], entMan.GetComponent<TransformComponent>(human).Coordinates)));
+        var put = await RunUntilReceived(pair, fake, "put");
+        Assert.That(((string) put!["space"]!, (string) put["item"]!, (int) put["x"]!), Is.EqualTo(("planet", "ss14-parcel", stand.X)));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 door on the planet works as a Mindustry door: it goes over shut (<c>door</c>), Mindustry asks it open
     /// for its own side (<c>planet-door</c>), the real door opens here and goes back as <c>door-open</c>, and shut again.
     /// </summary>

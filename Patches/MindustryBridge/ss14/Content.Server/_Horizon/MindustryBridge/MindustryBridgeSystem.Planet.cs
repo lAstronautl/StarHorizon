@@ -142,6 +142,7 @@ public sealed partial class MindustryBridgeSystem
         }
 
         FlushPlanetDiff();
+        SendPlanetLoose();
     }
 
     private bool FindPlanet()
@@ -444,6 +445,7 @@ public sealed partial class MindustryBridgeSystem
             ["floorKeys"] = floorKeys, ["looks"] = looks, ["floors"] = floors, ["cells"] = cells,
         });
         _planetSynced = true;
+        _lastPlanetLoose = null;
         Log.Info($"Sent the planet to Mindustry: {size}x{size} from {_planetOrigin}, {cells.Count} things on it");
     }
 
@@ -511,6 +513,48 @@ public sealed partial class MindustryBridgeSystem
             message["looks"] = added;
         }
 
+        _conn.Send(message);
+    }
+
+    /// <summary>
+    /// Most loose things on the planet sent to Mindustry.
+    /// </summary>
+    public const int MaxPlanetLoose = 300;
+
+    private string? _lastPlanetLoose;
+
+    /// <summary>
+    /// The things lying loose on the planet square: <c>planet-loose {items: [[id, x, y, layers]]}</c>, x and y in
+    /// Mindustry tiles (a tile's centre is its whole number). Sent when it changes; Mindustry players see them with
+    /// their SS14 sprites and drones pick them up (<c>pick</c> with <c>where: planet</c>).
+    /// </summary>
+    private void SendPlanetLoose()
+    {
+        if (_conn == null || PlanetLink is not { } link)
+            return;
+
+        var items = new JsonArray();
+        var query = EntityQueryEnumerator<Content.Shared.Item.ItemComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var xform) && items.Count < MaxPlanetLoose)
+        {
+            if (xform.MapUid != link.Map || xform.Anchored || xform.GridUid is not { } grid || xform.ParentUid != grid)
+                continue;
+
+            var pos = _transform.GetWorldPosition(xform) - (Vector2) link.Origin;
+            if (pos.X < 0 || pos.Y < 0 || pos.X >= link.Size || pos.Y >= link.Size || _visuals.Layers(uid) is not { } layers)
+                continue;
+
+            var json = LayersJson(layers);
+            if (json.Count == 0)
+                continue;
+            items.Add(new JsonArray(GetNetEntity(uid).Id.ToString(), MathF.Round(pos.X - 0.5f, 2), MathF.Round(pos.Y - 0.5f, 2), json));
+        }
+
+        var message = new JsonObject { ["type"] = "planet-loose", ["items"] = items };
+        var text = message.ToJsonString();
+        if (text == _lastPlanetLoose)
+            return;
+        _lastPlanetLoose = text;
         _conn.Send(message);
     }
 
@@ -613,6 +657,11 @@ public sealed partial class MindustryBridgeSystem
 
     public IReadOnlyDictionary<Vector2i, EntityUid> PlanetProxies => _planetProxies;
 
+    /// <summary>
+    /// Each planet stand-in's Mindustry building tile (in the square), for multi-tile blocks too.
+    /// </summary>
+    private readonly Dictionary<EntityUid, Vector2i> _planetProxyOrigin = new();
+
     private void ClearPlanetProxies()
     {
         foreach (var proxy in _planetProxies.Values)
@@ -622,6 +671,7 @@ public sealed partial class MindustryBridgeSystem
         }
 
         _planetProxies.Clear();
+        _planetProxyOrigin.Clear();
     }
 
     /// <summary>
@@ -659,7 +709,7 @@ public sealed partial class MindustryBridgeSystem
         if (!_planetSynced || _planetMap == null || message["builds"] is not JsonArray builds)
             return;
 
-        var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size)>();
+        var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size, Vector2i Origin)>();
         foreach (var node in builds)
         {
             if (node is not JsonArray b || b.Count < 6 || (int?) b[0] is not { } x || (int?) b[1] is not { } y
@@ -693,7 +743,7 @@ public sealed partial class MindustryBridgeSystem
                     if (cx < 0 || cy < 0 || cx >= _planetSize || cy >= _planetSize)
                         continue;
                     var main = cx == x && cy == y;
-                    wanted[_planetOrigin + new Vector2i(cx, cy)] = (main ? kind : "part", keys, files, rotation, size);
+                    wanted[_planetOrigin + new Vector2i(cx, cy)] = (main ? kind : "part", keys, files, rotation, size, new Vector2i(x, y));
                 }
             }
         }
@@ -702,12 +752,14 @@ public sealed partial class MindustryBridgeSystem
         {
             if (!TerminatingOrDeleted(proxy) && wanted.TryGetValue(tile, out var want)
                 && TryComp<MindustryRiftProxyComponent>(proxy, out var comp)
-                && comp.Kind == want.Kind && comp.LayerKeys.SequenceEqual(want.Keys) && MathHelper.CloseTo(comp.Rotation, want.Rotation))
+                && comp.Kind == want.Kind && comp.LayerKeys.SequenceEqual(want.Keys) && MathHelper.CloseTo(comp.Rotation, want.Rotation)
+                && _planetProxyOrigin.TryGetValue(proxy, out var had) && had == want.Origin)
                 continue;
 
             if (!TerminatingOrDeleted(proxy))
                 QueueDel(proxy);
             _planetProxies.Remove(tile);
+            _planetProxyOrigin.Remove(proxy);
         }
 
         foreach (var (tile, want) in wanted)
@@ -722,6 +774,7 @@ public sealed partial class MindustryBridgeSystem
                 _map.GridTileToLocal(anchor.Grid, anchor.Comp, anchor.Indices));
             _transform.SetLocalRotation(proxy, conveyor ? FromMindustryRotation((int) MathF.Round(want.Rotation / 90f)) : Angle.Zero);
 
+            _planetProxyOrigin[proxy] = want.Origin;
             var comp = EnsureComp<MindustryRiftProxyComponent>(proxy);
             comp.Kind = want.Kind;
             comp.Key = want.Keys[0];
