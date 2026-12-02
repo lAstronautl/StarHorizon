@@ -1570,6 +1570,139 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// A liquid link on the planet goes to Mindustry as a liquid block (<c>liquid</c>), and the bridge evens out how full
+    /// the two sides are with a liquid of the table: the one Mindustry holds, or ours if it holds none. Other reagents
+    /// stay in the tank.
+    /// </summary>
+    [Test]
+    public async Task PlanetLiquidLinkEvensOutLevels()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        Assert.That(((JsonArray) full!["liquids"]!).Select(l => (string) l!),
+            Is.EquivalentTo(new[] { "water", "oil", "nitrogen", "hydrogen", "ozone" }));
+        var cells = ((JsonArray) full["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
+                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 3));
+
+        var solutions = entMan.System<Content.Shared.Chemistry.EntitySystems.SharedSolutionContainerSystem>();
+        EntityUid tank = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            maps.SetTile(planet, grid, link.Origin + new Vector2i(spot.X, spot.Y), steel);
+            tank = entMan.SpawnEntity("MindustryLiquidLink", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(spot.X, spot.Y)));
+            Assert.That(solutions.TryGetSolution(tank, "tank", out var soln, out _));
+            solutions.TryAddReagent(soln!.Value, "Water", FixedPoint2.New(500), out _);
+            solutions.TryAddReagent(soln.Value, "Ethanol", FixedPoint2.New(100), out _);
+        });
+
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("planet-diff") is { } diff)
+            {
+                if (((JsonArray) diff["cells"]!).OfType<JsonArray>().Any(c => (int) c[0]! == spot.X && (int) c[1]! == spot.Y && (string) c[2]! == "liquid"))
+                    return true;
+            }
+            return false;
+        }), "the link should go over as a liquid cell");
+
+        float Of(string reagent)
+        {
+            solutions.TryGetSolution(tank, "tank", out _, out var solution);
+            return solution!.GetTotalPrototypeQuantity(reagent).Float();
+        }
+
+        var step = MindustryBridgeSystem.LiquidLinkMaxPerSecond * 0.5f;
+        async Task<JsonArray?> Report(string liquid, float amount)
+        {
+            while (fake.Take("planet-liquid-move") != null) { }
+            fake.Send(new JsonObject { ["type"] = "planet-liquids", ["links"] = new JsonArray(new JsonArray(spot.X, spot.Y, liquid, amount, 1000f)) });
+            var move = await RunUntilReceived(pair, fake, "planet-liquid-move", 3f);
+            return move == null ? null : (JsonArray) ((JsonArray) move["moves"]!)[0]!;
+        }
+
+        // Empty there: our water goes over, the ethanol stays.
+        var m = await Report("", 0f);
+        Assert.That(m, Is.Not.Null);
+        Assert.That(((string) m![2]!, (float) m[3]!), Is.EqualTo(("water", step)));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Of("Water"), Is.EqualTo(500f - step).Within(0.01f));
+            Assert.That(Of("Ethanol"), Is.EqualTo(100f).Within(0.01f));
+        });
+
+        // Some of it didn't fit there: it comes back.
+        fake.Send(new JsonObject { ["type"] = "planet-liquid-back", ["backs"] = new JsonArray(new JsonArray(spot.X, spot.Y, "water", 10f)) });
+        Assert.That(await RunUntil(pair, () => Of("Water") > 500f - step + 5f));
+
+        // Full of water there: it comes this way.
+        m = await Report("water", 1000f);
+        Assert.That(((string) m![2]!, (float) m[3]!), Is.EqualTo(("water", -step)));
+        await server.WaitAssertion(() => Assert.That(Of("Water"), Is.EqualTo(510f).Within(0.01f)));
+
+        // Oil there and none here: nothing to give, and the tank isn't emptier than that side, so nothing moves.
+        Assert.That(await Report("oil", 500f), Is.Null);
+
+        // A gas link: a canister wrenched down on the planet, holding nitrogen. It goes over as a liquid cell too, and
+        // its nitrogen is Mindustry's.
+        var gasSpot = (X: spot.X, Y: spot.Y + 2);
+        Assert.That(cells.Any(c => (int) c[0]! == gasSpot.X && (int) c[1]! == gasSpot.Y), Is.False);
+        EntityUid canister = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            var tile = link.Origin + new Vector2i(gasSpot.X, gasSpot.Y);
+            maps.SetTile(planet, grid, tile, steel);
+            canister = entMan.SpawnEntity("MindustryGasLink", maps.GridTileToLocal(planet, grid, tile));
+            entMan.System<SharedTransformSystem>().AnchorEntity(canister, entMan.GetComponent<TransformComponent>(canister));
+            entMan.GetComponent<Content.Shared.Atmos.Piping.Unary.Components.GasCanisterComponent>(canister).Air
+                .AdjustMoles(Content.Shared.Atmos.Gas.Nitrogen, 1000f);
+        });
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("planet-diff") is { } diff)
+            {
+                if (((JsonArray) diff["cells"]!).OfType<JsonArray>().Any(c => (int) c[0]! == gasSpot.X && (int) c[1]! == gasSpot.Y && (string) c[2]! == "liquid"))
+                    return true;
+            }
+            return false;
+        }), "the wrenched canister should go over as a liquid cell");
+
+        while (fake.Take("planet-liquid-move") != null) { }
+        fake.Send(new JsonObject { ["type"] = "planet-liquids", ["links"] = new JsonArray(new JsonArray(gasSpot.X, gasSpot.Y, "", 0f, 1000f)) });
+        var gasMove = await RunUntilReceived(pair, fake, "planet-liquid-move", 3f);
+        Assert.That(gasMove, Is.Not.Null);
+        var g = (JsonArray) ((JsonArray) gasMove!["moves"]!)[0]!;
+        Assert.That(((int) g[1]!, (string) g[2]!, (float) g[3]!), Is.EqualTo((gasSpot.Y, "nitrogen", step)));
+        await server.WaitAssertion(() => Assert.That(
+            entMan.GetComponent<Content.Shared.Atmos.Piping.Unary.Components.GasCanisterComponent>(canister).Air
+                .GetMoles(Content.Shared.Atmos.Gas.Nitrogen), Is.EqualTo(1000f - step).Within(0.01f)));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>
@@ -1739,6 +1872,8 @@ public sealed class MindustryBridgeTest
         var bridge = server.System<MindustryBridgeSystem>();
 
         await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        // StarHorizon puts NPCs with no player near to sleep every 2 s; nobody plays here, so the Duo would race it.
+        await server.WaitPost(() => server.CfgMan.SetCVar(Content.Shared._Horizon.CCVar.HorizonCCVars.NpcPauseWhenNoPlayersInRange, false));
         EntityUid planet = default;
         await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
 
@@ -1841,6 +1976,7 @@ public sealed class MindustryBridgeTest
         fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray() });
         Assert.That(await RunUntil(pair, () => bridge.UnitMirrors.Count == 0));
 
+        await server.WaitPost(() => server.CfgMan.SetCVar(Content.Shared._Horizon.CCVar.HorizonCCVars.NpcPauseWhenNoPlayersInRange, true));
         await Disable(pair);
         await pair.CleanReturnAsync();
     }

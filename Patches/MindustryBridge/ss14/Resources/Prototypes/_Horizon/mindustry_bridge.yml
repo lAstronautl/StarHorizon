@@ -41,3 +41,13 @@
     NFOreUranium: { item: thorium, amount: 10 }
     OreUranium: { item: thorium, amount: 10 }
     NFOreScrap: { item: scrap, amount: 40 }
+  # Mindustry liquid -> SS14 reagent, for liquid links on the planet. One unit is one unit. Mindustry's oil is crude oil,
+  # fuel for its machines: welding fuel here (SS14's Oil is cooking oil).
+  liquids:
+    water: Water
+    oil: WeldingFuel
+  # Mindustry gas -> SS14 gas, for gas links on the planet. One unit is one mole.
+  gases:
+    nitrogen: Nitrogen
+    hydrogen: Hydrogen
+    ozone: Oxygen

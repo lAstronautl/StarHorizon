@@ -31,7 +31,7 @@ import java.util.*;
  * Clients get the same data (`hb-planet`, `hb-planet-diff`) and draw every cell with SS14's own sprites (RiftClient).
  */
 public final class PlanetLink{
-    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8, POWER = 9;
+    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8, POWER = 9, LIQUID = 10;
     private static final int CORE_CLEAR = 3; // tiles kept clear around the core's centre
 
     private final BridgeServer bridge;
@@ -65,6 +65,7 @@ public final class PlanetLink{
             case "door-open": return DOOR_OPEN;
             case "storage": return STORAGE;
             case "power": return POWER;
+            case "liquid": return LIQUID;
             default: return NONE;
         }
     }
@@ -80,6 +81,7 @@ public final class PlanetLink{
             case DOOR_OPEN: return "door-open";
             case STORAGE: return "storage";
             case POWER: return "power";
+            case LIQUID: return "liquid";
             default: return "";
         }
     }
@@ -132,6 +134,9 @@ public final class PlanetLink{
         groundItems.clear();
         Jval known = msg.get("items");
         if(known != null && known.isArray()) for(Jval k : known.asArray()) groundItems.add(k.asString());
+        linkLiquids.clear();
+        Jval liquidNames = msg.get("liquids");
+        if(liquidNames != null && liquidNames.isArray()) for(Jval k : liquidNames.asArray()) linkLiquids.add(k.asString());
         bridge.fx.forgetTypes();
         boolean rebuild = !active || w != width || h != height || Vars.state.isMenu() || Vars.world.width() != w || Vars.world.height() != h;
         width = w;
@@ -266,6 +271,52 @@ public final class PlanetLink{
         if(!backs.isEmpty()) bridge.send(Json.object("type", "planet-power-back", "backs", backs));
     }
 
+    // ---- liquid links ----
+
+    /** The Mindustry liquids SS14 has a reagent for (sent with the planet); only these go into a liquid link. */
+    private final Set<String> linkLiquids = new HashSet<>();
+
+    public boolean knowsLiquid(mindustry.type.Liquid liquid){
+        return liquid != null && linkLiquids.contains(liquid.name);
+    }
+
+    /** What each SS14 liquid link holds here, twice a second: planet-liquids {links: [[x, y, liquid, amount, capacity]]}. */
+    private void sendLiquids(){
+        List<Object> links = new ArrayList<>();
+        for(int i = 0; i < kinds.length && links.size() < 500; i++){
+            if(kinds[i] != LIQUID) continue;
+            Tile tile = Vars.world.tile(i % width, i / width);
+            if(tile == null || !(tile.build instanceof RiftContent.PlanetLiquid.PlanetLiquidBuild link)) continue;
+            float amount = link.liquids.currentAmount();
+            String liquid = amount > 0.01f ? link.liquids.current().name : "";
+            links.add(Arrays.asList(i % width, i / width, liquid, Math.round(amount * 100f) / 100f, link.block.liquidCapacity));
+        }
+        if(!links.isEmpty()) bridge.send(Json.object("type", "planet-liquids", "links", links));
+    }
+
+    /**
+     * SS14 evened out a liquid link: planet-liquid-move {moves: [[x, y, liquid, units]]}, to this side if positive.
+     * What doesn't fit here (or isn't here) goes back: planet-liquid-back {backs: [[x, y, liquid, units]]}.
+     */
+    public void handleLiquidMove(Jval msg){
+        Jval moves = msg.get("moves");
+        if(!active || moves == null || !moves.isArray()) return;
+        List<Object> backs = new ArrayList<>();
+        for(Jval m : moves.asArray()){
+            if(!m.isArray() || m.asArray().size < 4) continue;
+            int x = m.asArray().get(0).asInt(), y = m.asArray().get(1).asInt();
+            String name = m.asArray().get(2).asString();
+            float units = m.asArray().get(3).asFloat();
+            if(!Float.isFinite(units) || Math.abs(units) > 1e6f) continue;
+            mindustry.type.Liquid liquid = Vars.content.liquid(name);
+            Tile tile = x < 0 || y < 0 || x >= width || y >= height ? null : Vars.world.tile(x, y);
+            float left = liquid != null && knowsLiquid(liquid) && tile != null && tile.build instanceof RiftContent.PlanetLiquid.PlanetLiquidBuild link
+                ? link.fill(liquid, units) : units;
+            if(Math.abs(left) > 0.01f) backs.add(Arrays.asList(x, y, name, Math.round(left * 100f) / 100f));
+        }
+        if(!backs.isEmpty()) bridge.send(Json.object("type", "planet-liquid-back", "backs", backs));
+    }
+
     /** Ore left in a cell, for tests and the console. */
     public float oreLeft(int x, int y){
         return !active || ores == null || x < 0 || y < 0 || x >= width || y >= height || ores[y * width + x] == null ? 0f : oreLeft[y * width + x];
@@ -293,6 +344,7 @@ public final class PlanetLink{
             case DOOR: case DOOR_OPEN: return RiftContent.planetDoor;
             case STORAGE: return RiftContent.planetStorage;
             case POWER: return RiftContent.planetPower;
+            case LIQUID: return RiftContent.planetLiquid;
             default: return Blocks.air;
         }
     }
@@ -313,12 +365,12 @@ public final class PlanetLink{
 
     /** Brings one map tile in line with the SS14 cell; Mindustry's own buildings on it stay. */
     private static boolean isTeamKind(int kind){
-        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE || kind == POWER;
+        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE || kind == POWER || kind == LIQUID;
     }
 
     private static boolean ours(Block block){
         return block == RiftContent.planetBuilding || block == RiftContent.planetDoor || block == RiftContent.planetStorage
-            || block == RiftContent.planetPower;
+            || block == RiftContent.planetPower || block == RiftContent.planetLiquid;
     }
 
     /** Brings one map tile in line with the SS14 cell; buildings Mindustry players put there stay. */
@@ -588,6 +640,7 @@ public final class PlanetLink{
         if(++powerTicks >= 5){
             powerTicks = 0;
             sendPower();
+            sendLiquids();
         }
 
         List<Object> hurt = new ArrayList<>();

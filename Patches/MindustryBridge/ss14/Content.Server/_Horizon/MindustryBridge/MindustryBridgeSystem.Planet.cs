@@ -201,6 +201,8 @@ public sealed partial class MindustryBridgeSystem
             kind = BlocksMobs(comps) ? Tree : Deco; // the planet's own trees, bushes and boulders
         else if (comps.ContainsKey("MindustryPowerLink"))
             kind = PowerKind;                       // a power link: a battery of Mindustry's grid there
+        else if (comps.ContainsKey("MindustryLiquidLink") || comps.ContainsKey("MindustryGasLink"))
+            kind = LiquidKind;                      // a liquid link: a tank of Mindustry's conduits there
         else if (comps.ContainsKey("Door"))
             kind = Door;                            // a Sharded door: shut to enemies, opens for its own side
         else if (BlocksMobs(comps))
@@ -214,7 +216,7 @@ public sealed partial class MindustryBridgeSystem
         return kind;
     }
 
-    private static int Rank(string? kind) => kind switch { Water => 6, Rock => 5, Building or StorageKind or PowerKind => 4, Door => 3, Tree => 2, Deco => 1, _ => 0 };
+    private static int Rank(string? kind) => kind switch { Water => 6, Rock => 5, Building or StorageKind or PowerKind or LiquidKind => 4, Door => 3, Tree => 2, Deco => 1, _ => 0 };
 
     private const int MobMask = (int) (CollisionGroup.Impassable | CollisionGroup.MidImpassable
                                        | CollisionGroup.HighImpassable | CollisionGroup.LowImpassable);
@@ -455,6 +457,8 @@ public sealed partial class MindustryBridgeSystem
             ["floorKeys"] = floorKeys, ["looks"] = looks, ["floors"] = floors, ["cells"] = cells,
             // The Mindustry items that can land on the planet's ground here (see HandlePlanetDrop).
             ["items"] = new JsonArray(_toStack.Keys.Select(k => (JsonNode) k).ToArray()),
+            // The Mindustry liquids a liquid link takes (see HandlePlanetLiquids).
+            ["liquids"] = new JsonArray(LinkLiquids.Select(k => (JsonNode) k).ToArray()),
         });
         _planetSynced = true;
         _lastPlanetLoose = null;
@@ -616,7 +620,7 @@ public sealed partial class MindustryBridgeSystem
 
         var tile = _planetOrigin + new Vector2i(x, y);
         var (_, proto, real, all) = PlanetCell(tile);
-        if (proto == null || KindOf(proto) is not (Tree or Deco or Building or StorageKind or PowerKind or Door))
+        if (proto == null || KindOf(proto) is not (Tree or Deco or Building or StorageKind or PowerKind or LiquidKind or Door))
             return;
 
         // Built over by a drone: everything on the tile just goes (a window's grille too), so its building fits.
@@ -681,7 +685,7 @@ public sealed partial class MindustryBridgeSystem
                 continue;
 
             var (_, proto, real, _) = PlanetCell(_planetOrigin + new Vector2i(x, y));
-            if (real is not { } target || proto == null || KindOf(proto) is not (Building or StorageKind or PowerKind or Door))
+            if (real is not { } target || proto == null || KindOf(proto) is not (Building or StorageKind or PowerKind or LiquidKind or Door))
                 continue;
 
             var damage = new Content.Shared.Damage.DamageSpecifier();

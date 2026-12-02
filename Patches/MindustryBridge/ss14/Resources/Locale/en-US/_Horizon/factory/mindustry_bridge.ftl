@@ -4,6 +4,10 @@ mindustry-bridge-disconnected = The bridge to Mindustry is [color=red]not connec
 mindustry-bridge-pending = Waiting for Mindustry to confirm: {$count}.
 mindustry-bridge-core = Mindustry core: {$items}.
 mindustry-bridge-queued = Waiting to be dropped: {$count}.
+ent-MindustryLiquidLink = Mindustry liquid link
+    .desc = A tank standing on the planet in both games at once. Mindustry's conduits fill it and draw from it there; here it is filled and emptied like any tank. The bridge evens out how full the two sides are.
+ent-MindustryGasLink = Mindustry gas link
+    .desc = A canister that stands in both games at once while it is wrenched onto a connector port on the planet. There Mindustry's conduits fill it with their gases and draw from it; here it shares its gas with the pipes. The bridge evens out how full the two sides are.
 ent-MindustryPowerLink = Mindustry power link
     .desc = A superconducting store standing on the planet in both games at once. Wired into the high-voltage grid here and into the Mindustry power grid there, it evens out the charge of the two, so power runs from whichever side has more to spare.
 

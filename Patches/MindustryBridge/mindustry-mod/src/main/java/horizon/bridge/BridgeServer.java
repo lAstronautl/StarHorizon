@@ -237,6 +237,7 @@ public class BridgeServer{
             case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "planet-building-damage": planet.handleBuildingDamage(msg); break;
             case "planet-power-move": planet.handlePowerMove(msg); break;
+            case "planet-liquid-move": planet.handleLiquidMove(msg); break;
             case "put": handlePut(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;

@@ -227,6 +227,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             _toMindustry.TryAdd(stack, item);
 
         LoadOreTable(table);
+        LoadLiquidTable(table);
     }
 
     public override void Update(float frameTime)
@@ -454,6 +455,12 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "planet-power-back":
                 HandlePlanetPowerBack(message);
+                break;
+            case "planet-liquids":
+                HandlePlanetLiquids(message);
+                break;
+            case "planet-liquid-back":
+                HandlePlanetLiquidBack(message);
                 break;
             case "planet-ore-spent":
                 HandlePlanetOreSpent(message);

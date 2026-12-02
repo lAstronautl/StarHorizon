@@ -1,3 +1,4 @@
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Mining;
 using Content.Shared.Stacks;
 using Robust.Shared.Prototypes;
@@ -36,6 +37,18 @@ public sealed partial class MindustryBridgeItemsPrototype : IPrototype
     /// </summary>
     [DataField]
     public Dictionary<ProtoId<OrePrototype>, MindustryBridgeOre> Ores = new();
+
+    /// <summary>
+    /// Mindustry liquid name → SS14 reagent, for liquid links on the planet. One unit is one unit.
+    /// </summary>
+    [DataField]
+    public Dictionary<string, ProtoId<ReagentPrototype>> Liquids = new();
+
+    /// <summary>
+    /// Mindustry gas (a liquid there) → SS14 gas, for gas links on the planet. One unit is one mole.
+    /// </summary>
+    [DataField]
+    public Dictionary<string, Content.Shared.Atmos.Gas> Gases = new();
 }
 
 [DataDefinition]

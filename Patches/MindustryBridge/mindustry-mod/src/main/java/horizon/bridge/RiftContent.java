@@ -110,7 +110,7 @@ public final class RiftContent{
      * Clients draw all of it with SS14's own sprites; these blocks' plain sprites only show until those arrive.
      */
     public static Floor planetGround, planetWater;
-    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage, planetPower;
+    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage, planetPower, planetLiquid;
 
     /**
      * SS14 rock holding ore, by the Mindustry item it gives: rock as planetRock is, but its units mine it as Mindustry
@@ -301,6 +301,50 @@ public final class RiftContent{
         }
     }
 
+    /**
+     * An SS14 liquid link on the planet map: a liquid block of the players' team, one liquid at a time. Conduits pointing
+     * into it fill it; it pours what it holds into the conduits and blocks around it, as a liquid router does. Only the
+     * liquids SS14 has a reagent for go in. The bridge evens out how full it is with the SS14 tank (PlanetLink).
+     */
+    public static class PlanetLiquid extends PlanetStructure{
+        public PlanetLiquid(String name, float capacity){
+            super(name, false);
+            hasLiquids = true;
+            outputsLiquid = true;
+            liquidCapacity = capacity;
+            update = true;
+        }
+
+        public class PlanetLiquidBuild extends PlanetStructureBuild{
+            @Override
+            public boolean acceptLiquid(Building source, mindustry.type.Liquid liquid){
+                PlanetLink planet = HorizonBridgeMod.bridge == null ? null : HorizonBridgeMod.bridge.planet;
+                return (source == null || source.team == team) && planet != null && planet.knowsLiquid(liquid)
+                    && (liquids.current() == liquid || liquids.currentAmount() < 0.2f)
+                    && liquids.get(liquid) < block.liquidCapacity;
+            }
+
+            @Override
+            public void updateTile(){
+                if(liquids.currentAmount() > 0.01f) dumpLiquid(liquids.current(), 2f);
+            }
+
+            /** Adds (or takes, if negative) up to this much of a liquid; returns what didn't fit or wasn't there. */
+            public float fill(mindustry.type.Liquid liquid, float amount){
+                if(amount > 0f){
+                    if(liquids.current() != liquid && liquids.currentAmount() > 0.2f) return amount;
+                    if(liquids.current() != liquid) liquids.clear();
+                    float add = Math.min(amount, block.liquidCapacity - liquids.get(liquid));
+                    if(add > 0f) liquids.add(liquid, add);
+                    return amount - Math.max(0f, add);
+                }
+                float take = Math.min(-amount, liquids.get(liquid));
+                if(take > 0f) liquids.remove(liquid, take);
+                return amount + Math.max(0f, take);
+            }
+        }
+    }
+
     public static class PlanetStorage extends PlanetStructure{
         public PlanetStorage(String name){
             super(name, false);
@@ -368,6 +412,7 @@ public final class RiftContent{
             fillsTile = false; // no Mindustry darkness inside SS14 rock
         }};
         planetPower = new PlanetPower("ss14-power", 4000f);
+        planetLiquid = new PlanetLiquid("ss14-liquid", 1000f);
         for(Item ore : new Item[]{copper, lead, sand, coal, titanium, thorium, scrap}){
             planetOreRocks.put(ore, new StaticWall("ss14-rock-" + ore.name){{
                 variants = 0;

@@ -233,3 +233,86 @@
   - type: Construction
     graph: MindustryPowerLinkGraph
     node: machine
+
+- type: entity
+  parent: BaseStructure
+  id: MindustryLiquidLink
+  name: Mindustry liquid link
+  description: A tank standing on the planet in both games at once. Mindustry's conduits fill it and draw from it there; here it is filled and emptied like any tank. The bridge evens out how full the two sides are.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.4"
+        density: 190
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Structures/Storage/tanks.rsi
+    noRot: true
+    color: "#d8c8ff"
+    layers:
+    - state: watertank-2
+    - state: watertank-2-1
+      map: ["enum.SolutionContainerLayers.Fill"]
+      visible: false
+  - type: Appearance
+  - type: SolutionContainerVisuals
+    maxFillLevels: 5
+    fillBaseName: watertank-2-
+  - type: SolutionContainerManager
+    solutions:
+      tank:
+        maxVol: 1000
+  - type: DrainableSolution
+    solution: tank
+  - type: RefillableSolution
+    solution: tank
+  - type: ExaminableSolution
+    solution: tank
+  - type: ReagentTank
+  - type: Damageable
+    damageContainer: StructuralInorganic
+    damageModifierSet: StructuralMetallic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:SpillBehavior
+        solution: tank
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: MindustryLiquidLink
+  - type: Construction
+    graph: MindustryLiquidLinkGraph
+    node: machine
+
+- type: entity
+  parent: GasCanister
+  id: MindustryGasLink
+  name: Mindustry gas link
+  description: A canister that stands in both games at once while it is wrenched onto a connector port on the planet. There Mindustry's conduits fill it with their gases and draw from it; here it shares its gas with the pipes. The bridge evens out how full the two sides are.
+  components:
+  - type: Sprite
+    layers:
+    - state: storage
+    color: "#d8c8ff"
+  - type: GasCanister
+    gasMixture:
+      volume: 1500
+      temperature: 293.15
+  - type: MindustryGasLink
