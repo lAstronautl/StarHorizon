@@ -61,3 +61,12 @@
   canBuildInImpassable: false
   conditions:
     - !type:TileNotBlocked
+
+- type: construction
+  id: EncryptionKeyMindustry
+  graph: EncryptionKeyMindustryGraph
+  startNode: start
+  targetNode: key
+  category: construction-category-utilities
+  objectType: Item
+

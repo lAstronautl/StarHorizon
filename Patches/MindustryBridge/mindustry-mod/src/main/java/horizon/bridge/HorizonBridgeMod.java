@@ -47,6 +47,7 @@ public class HorizonBridgeMod extends Mod{
         }
         Vars.netServer.addPacketHandler("hb-req", (player, key) -> bridge.sendBundleToPlayer(player, key));
         arc.Events.on(mindustry.game.EventType.PlayerJoin.class, e -> bridge.announceTo(e.player));
+        arc.Events.on(mindustry.game.EventType.PlayerChatEvent.class, e -> bridge.onPlayerChat(e.player, e.message));
         arc.Events.run(mindustry.game.EventType.Trigger.update, () -> bridge.planet.trackMining());
         // Counted after the wave spawns: the wave that just came is one less. Told two seconds on, once its units are
         // out and counted.

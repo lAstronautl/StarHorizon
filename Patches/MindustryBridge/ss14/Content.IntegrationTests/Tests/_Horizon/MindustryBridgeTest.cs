@@ -162,6 +162,39 @@ public sealed class MindustryBridgeTest
         return false;
     }
 
+    /// <summary>
+    /// A spot in a 32-tile planet square with nothing on it this far around (by the cells sent to Mindustry); if the
+    /// planet came out too rocky for one, a spot cleared for the test, as a player would dig one out.
+    /// </summary>
+    private static async Task<(int X, int Y)> FreeSpot(Pair.TestPair pair, (EntityUid Map, Vector2i Origin, int Size) link,
+        List<JsonArray> cells, int marginX, int marginY)
+    {
+        var free = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .Where(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
+                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= marginX && Math.Abs((int) c[1]! - p.Y) <= marginY))
+            .Select(p => ((int X, int Y)?) p).FirstOrDefault();
+        if (free is { } found)
+            return found;
+
+        var spot = (X: 12, Y: 12);
+        var server = pair.Server;
+        await server.WaitPost(() =>
+        {
+            var entMan = server.EntMan;
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var from = link.Origin + new Vector2i(spot.X - marginX, spot.Y - marginY);
+            entMan.System<Content.Server.Parallax.BiomeSystem>().ReserveTiles(link.Map,
+                new Box2(from, from + new Vector2i(2 * marginX + 1, 2 * marginY + 1)).Enlarged(-0.1f), new List<(Vector2i, Tile)>());
+            for (var dx = -marginX; dx <= marginX; dx++)
+                for (var dy = -marginY; dy <= marginY; dy++)
+                    foreach (var thing in maps.GetAnchoredEntities(link.Map, grid, link.Origin + new Vector2i(spot.X + dx, spot.Y + dy)).ToList())
+                        entMan.DeleteEntity(thing);
+        });
+        await pair.RunTicksSync(Ticks(pair, 1f));
+        return spot;
+    }
+
     private static async Task<JsonObject?> RunUntilReceived(Pair.TestPair pair, FakeMindustry fake, string type, float seconds = 10f)
     {
         JsonObject? got = null;
@@ -1250,9 +1283,7 @@ public sealed class MindustryBridgeTest
         Assert.That(full, Is.Not.Null);
         var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
         var link = bridge.PlanetLink!.Value;
-        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
-            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
-                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 2 && Math.Abs((int) c[1]! - p.Y) <= 2));
+        var spot = await FreeSpot(pair, link, cells, 2, 2);
 
         EntityUid belt = default;
         Vector2i front = default;
@@ -1338,9 +1369,7 @@ public sealed class MindustryBridgeTest
         Assert.That(full, Is.Not.Null);
         var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
         var link = bridge.PlanetLink!.Value;
-        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
-            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
-                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 2 && Math.Abs((int) c[1]! - p.Y) <= 2));
+        var spot = await FreeSpot(pair, link, cells, 2, 2);
 
         // A 2x2 kiln: its own tile and the one up and to the right of it are covered.
         fake.Send(new JsonObject
@@ -1503,9 +1532,7 @@ public sealed class MindustryBridgeTest
         Assert.That(full, Is.Not.Null);
         var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
         var link = bridge.PlanetLink!.Value;
-        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
-            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
-                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 1));
+        var spot = await FreeSpot(pair, link, cells, 1, 1);
 
         EntityUid power = default;
         await server.WaitPost(() =>
@@ -1596,9 +1623,7 @@ public sealed class MindustryBridgeTest
             Is.EquivalentTo(new[] { "water", "oil", "nitrogen", "hydrogen", "ozone" }));
         var cells = ((JsonArray) full["cells"]!).OfType<JsonArray>().ToList();
         var link = bridge.PlanetLink!.Value;
-        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
-            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
-                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 3));
+        var spot = await FreeSpot(pair, link, cells, 1, 3);
 
         var solutions = entMan.System<Content.Shared.Chemistry.EntitySystems.SharedSolutionContainerSystem>();
         EntityUid tank = default;
@@ -1759,6 +1784,56 @@ public sealed class MindustryBridgeTest
         Wave(4, 117f, 0);
         Assert.That(await Next(), Does.Contain("3"));
         Assert.That(bridge.WaveAnnouncements.Count, Is.EqualTo(before + 4));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// One chat for both games: what is said on the Mindustry radio channel goes to Mindustry's chat, other channels
+    /// don't; Mindustry's chat comes over the bridge's radio under the writer's name, and isn't echoed back.
+    /// </summary>
+    [Test]
+    public async Task MindustryChatIsARadioChannel()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        EntityUid speaker = default;
+        await server.WaitPost(() =>
+        {
+            speaker = entMan.SpawnEntity("MobHuman", MapCoordinates.Nullspace);
+            entMan.System<MetaDataSystem>().SetEntityName(speaker, "Иван Петров");
+            _ = bridge.RadioRelay;
+        });
+
+        // On another channel: not for Mindustry.
+        while (fake.Take("chat") != null) { }
+        await server.WaitPost(() => server.System<Content.Server.Radio.EntitySystems.RadioSystem>()
+            .SendRadioMessage(speaker, "это не туда", "Handheld", speaker));
+        await pair.RunTicksSync(Ticks(pair, 0.5f));
+        Assert.That(fake.Take("chat"), Is.Null);
+
+        // On the Mindustry channel: in Mindustry's chat, under the speaker's name.
+        await server.WaitPost(() => server.System<Content.Server.Radio.EntitySystems.RadioSystem>()
+            .SendRadioMessage(speaker, "Привет, Mindustry!", MindustryBridgeSystem.ChatChannel, speaker));
+        var chat = await RunUntilReceived(pair, fake, "chat");
+        Assert.That(chat, Is.Not.Null, "the radio message should go to Mindustry");
+        Assert.That(((string) chat!["name"]!, (string) chat["text"]!), Is.EqualTo(("Иван Петров", "Привет, Mindustry!")));
+        Assert.That(fake.Take("chat"), Is.Null, "once");
+
+        // Mindustry writes: it comes over the bridge's radio, under the player's name, and doesn't go back.
+        fake.Send(new JsonObject { ["type"] = "chat", ["name"] = "anuke", ["text"] = "hi from the core" });
+        Assert.That(await RunUntil(pair, () => entMan.GetComponent<MetaDataComponent>(bridge.RadioRelay).EntityName.StartsWith("anuke")));
+        await pair.RunTicksSync(Ticks(pair, 0.5f));
+        Assert.That(fake.Take("chat"), Is.Null, "the bridge doesn't echo Mindustry back");
 
         await Disable(pair);
         await pair.CleanReturnAsync();

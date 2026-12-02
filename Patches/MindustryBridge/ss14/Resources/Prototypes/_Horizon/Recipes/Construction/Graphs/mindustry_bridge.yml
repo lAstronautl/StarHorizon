@@ -202,3 +202,21 @@
           steps:
             - tool: Welding
               doAfter: 4
+
+- type: constructionGraph
+  id: EncryptionKeyMindustryGraph
+  start: start
+  graph:
+  - node: start
+    edges:
+    - to: key
+      steps:
+      - material: Steel
+        amount: 1
+        doAfter: 1
+      - material: Cable
+        amount: 1
+        doAfter: 1
+  - node: key
+    entity: EncryptionKeyMindustry
+

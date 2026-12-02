@@ -31,3 +31,8 @@ mindustry-wave-sender = Радар аванпоста
 mindustry-wave-soon = Волна {$wave} агрессоров через {$seconds} с! Занять оборону.
 mindustry-wave-started = Волна {$wave} агрессоров на подходе: {$enemies} целей.
 mindustry-wave-beaten = Волна {$wave} отбита.
+
+mindustry-chat-name = {$name} (Mindustry)
+chat-radio-mindustry = Mindustry
+ent-EncryptionKeyMindustry = ключ шифрования Mindustry
+    .desc = Ключ шифрования канала Mindustry. Сказанное в нём пишется в чат Mindustry, а чат Mindustry слышен в нём.

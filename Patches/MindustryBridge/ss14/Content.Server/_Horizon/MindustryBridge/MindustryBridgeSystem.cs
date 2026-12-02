@@ -196,6 +196,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         InitializePlanet();
         InitializeDamage();
         InitializeWaves();
+        InitializeChat();
     }
 
     public override void Shutdown()
@@ -462,6 +463,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "planet-liquid-back":
                 HandlePlanetLiquidBack(message);
+                break;
+            case "chat":
+                HandleChat(message);
                 break;
             case "planet-wave":
                 HandlePlanetWave(message);

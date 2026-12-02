@@ -316,3 +316,41 @@
       volume: 1500
       temperature: 293.15
   - type: MindustryGasLink
+
+# The bridge's radio (see MindustryRadioRelayComponent): it lives in nullspace and is on the Mindustry channel.
+- type: entity
+  id: MindustryRadioRelay
+  name: Mindustry
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: TelecomExempt
+  - type: ActiveRadio
+    channels:
+    - MindustryChat
+  - type: MindustryRadioRelay
+
+# The Mindustry chat as a radio channel: long range, so no telecomms needed. Its key goes into any headset.
+- type: radioChannel
+  id: MindustryChat
+  name: chat-radio-mindustry
+  keycode: 'о'
+  frequency: 1951
+  color: "#d6a05a"
+  longRange: true
+
+- type: entity
+  parent: [EncryptionKey, RecyclableItemDeviceTiny]
+  id: EncryptionKeyMindustry
+  name: Mindustry encryption key
+  description: An encryption key for the Mindustry channel. What is said on it is written in Mindustry's chat, and Mindustry's chat is heard on it.
+  components:
+  - type: EncryptionKey
+    channels:
+    - MindustryChat
+    defaultChannel: MindustryChat
+  - type: Sprite
+    sprite: _NF/Objects/Devices/encryption_keys.rsi
+    layers:
+    - state: crypt_silver
+    - state: common_label
+      color: "#d6a05a"

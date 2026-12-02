@@ -237,6 +237,7 @@ public class BridgeServer{
             case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "planet-building-damage": planet.handleBuildingDamage(msg); break;
             case "planet-power-move": planet.handlePowerMove(msg); break;
+            case "chat": handleChat(msg); break;
             case "planet-liquid-move": planet.handleLiquidMove(msg); break;
             case "put": handlePut(msg); break;
             case "picked": handlePicked(msg); break;
@@ -782,6 +783,33 @@ public class BridgeServer{
             if(b == null || b.team != Vars.state.rules.defaultTeam || b.block == RiftContent.rift || proxies.containsKey(b.tile.pos())) continue;
             b.damage(Team.derelict, amount);
         }
+    }
+
+    // ---- one chat for both games ----
+
+    /** What a player writes here goes to the handheld radios on the Mindustry frequency in SS14. */
+    public void onPlayerChat(Player player, String message){
+        if(!connected() || player == null || message == null || message.startsWith("/")) return;
+        String name = arc.util.Strings.stripColors(player.name()).trim(), text = arc.util.Strings.stripColors(message).trim();
+        if(name.isEmpty() || text.isEmpty()) return;
+        send(Json.object("type", "chat", "name", cut(name, 32), "text", cut(text, 300)));
+    }
+
+    /** What is said into those radios: in this chat, marked as from SS14. */
+    private void handleChat(Jval msg){
+        String name = msg.getString("name", ""), text = msg.getString("text", "");
+        if(name.isEmpty() || text.isEmpty()) return;
+        Log.info("[horizon-bridge] [SS14] @: @", cut(name, 32), cut(text, 300));
+        mindustry.gen.Call.sendMessage("[#8fa6ff][[SS14][] " + literal(cut(name, 32)) + ": [white]" + literal(cut(text, 300)));
+    }
+
+    private static String cut(String s, int max){
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    /** Text shown as it is: Mindustry reads [ as the start of a colour, [[ is a plain one. */
+    private static String literal(String s){
+        return s.replace("[", "[[");
     }
 
     /** A new map: the old map's stand-ins went with it. */

@@ -20,3 +20,6 @@ mindustry-wave-sender = Outpost radar
 mindustry-wave-soon = Aggressor wave {$wave} in {$seconds} s! Man the defences.
 mindustry-wave-started = Aggressor wave {$wave} incoming: {$enemies} contacts.
 mindustry-wave-beaten = Wave {$wave} beaten off.
+
+mindustry-chat-name = {$name} (Mindustry)
+chat-radio-mindustry = Mindustry
