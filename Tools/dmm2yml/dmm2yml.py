@@ -905,6 +905,20 @@ def command_audit(args) -> int:
     return 0
 
 
+def command_render13(args) -> int:
+    import dmirender
+    dmm = dmmparser.parse(args.dmm)
+    repo = args.codebase or os.path.dirname(os.path.dirname(os.path.abspath(args.dmm)))
+    types = dmirender.DmTypes(os.path.join(repo, "code"))
+    icons = dmirender.Icons(repo, args.scale)
+    z_levels = dmm.z_levels if args.all_z else [args.z if args.z is not None else dmm.z_levels[0]]
+    for z_level in z_levels:
+        output = per_z_output_path(args.output, z_level) if args.all_z else args.output
+        drawn = dmirender.render(dmm, z_level, types, icons, output)
+        print(f"wrote {output} ({drawn} atoms drawn from {len(types.vars)} DM types)")
+    return 0
+
+
 def collect_problems(survey: Survey) -> list[tuple[str, str]]:
     """(path, reason) for every path that still has no decision, worst first."""
     return [
@@ -1031,6 +1045,7 @@ def command_convert(args) -> int:
     pipenode_index = pipenodes.build(args.prototypes)
 
     exit_code = 0
+    sprites = None
     for z_level in z_levels:
         output = per_z_output_path(args.output, z_level) if args.all_z else args.output
         builder = build_map(
@@ -1042,6 +1057,13 @@ def command_convert(args) -> int:
 
         print(f"wrote {output}" + (f" (z={z_level})" if args.all_z else ""))
         describe_map(builder)
+        if args.preview:
+            import preview
+            if sprites is None:
+                sprites = preview.Sprites(os.path.dirname(os.path.abspath(args.prototypes)), args.preview_scale)
+            image = per_z_output_path(args.preview, z_level) if args.all_z else args.preview
+            drawn, missing = preview.render(builder, sprites, image)
+            print(f"  preview  {image} ({drawn} entities drawn, {missing} without a sprite)")
         if not args.no_verify:
             exit_code = verify(builder) or exit_code
     return exit_code
@@ -1287,6 +1309,17 @@ def main(argv: list[str] | None = None) -> int:
                        help="show only these statuses")
     audit.set_defaults(func=command_audit)
 
+    render13 = subparsers.add_parser(
+        "render13", help="draw the source .dmm from the codebase's own .dmi icons, to compare with --preview",
+    )
+    render13.add_argument("dmm", help="the .dmm file to read")
+    render13.add_argument("-o", "--output", required=True, help="PNG to write")
+    render13.add_argument("--codebase", help="repo root holding code/ and icons/ (default: two levels above the .dmm)")
+    render13.add_argument("--z", type=int, default=None, help="z-level (default: the first one)")
+    render13.add_argument("--all-z", action="store_true", help="every z-level, one PNG each")
+    render13.add_argument("--scale", type=int, default=8, help="pixels per tile (default 8)")
+    render13.set_defaults(func=command_render13)
+
     catalog = subparsers.add_parser(
         "catalog", help="scan several .dmm files (or whole directories of them) at once"
     )
@@ -1307,6 +1340,8 @@ def main(argv: list[str] | None = None) -> int:
     convert.add_argument("--table", help="filled-in CSV from 'scan'")
     convert.add_argument("--engine-version", help="value for meta.engineVersion")
     convert.add_argument("--no-verify", action="store_true", help="skip the tile round-trip check")
+    convert.add_argument("--preview", help="also draw the result to this PNG (per-z suffix with --all-z)")
+    convert.add_argument("--preview-scale", type=int, default=8, help="pixels per tile in the preview (default 8)")
     convert.set_defaults(func=command_convert)
 
     merge = subparsers.add_parser("merge", help="fold a filled-in table into the mapping files")

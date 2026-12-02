@@ -252,6 +252,21 @@ def check_table_skip_is_exact(mapping_set, index) -> Result:
     return Result("table: skip drops only the exact path", not problems, "; ".join(problems) or "parent skipped, mapped child kept")
 
 
+def check_preview_png() -> Result:
+    """preview.py's PNG writer and reader must round-trip an RGBA image exactly."""
+    import preview
+    width, height = 5, 3
+    pixels = bytearray(b"".join(
+        bytes((x * 40 + y, y * 70, (x + y) * 20, 255 - x * 30)) for y in range(height) for x in range(width)
+    ))
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "rt.png")
+        preview.write_png(path, width, height, pixels)
+        got_w, got_h, got = preview.read_png(path)
+    ok = (got_w, got_h) == (width, height) and got == pixels
+    return Result("preview: PNG round-trip", ok, "5x3 RGBA image survives write/read" if ok else "pixels changed")
+
+
 def check_orientation(mapping_set) -> Result:
     """`wall` and `dir` must not be confused -- they are 180 degrees apart."""
     problems = []
@@ -1407,6 +1422,7 @@ def run(repo_root: str, mapping_dir: str, prototypes_dir: str) -> list[Result]:
         ("problems: one line per path", lambda: check_problem_reporting(mapping_set, index)),
         ("audit: exact vs inherited decal rules", lambda: check_audit(mapping_set)),
         ("table: skip drops only the exact path", lambda: check_table_skip_is_exact(mapping_set, index)),
+        ("preview: PNG round-trip", lambda: check_preview_png()),
         ("orientation: wall vs dir", lambda: check_orientation(mapping_set)),
         ("orientation: wall: auto derives the wall side from pixel_x/pixel_y", lambda: check_pixel_direction()),
         ("turfs: a skipped turf is covered with a stopgap tile, not left as a hole", lambda: check_stopgap_tile(index)),

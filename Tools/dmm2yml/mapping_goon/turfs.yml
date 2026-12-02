@@ -20,11 +20,45 @@
 # cordon blocks movement by preBYOND-engine special-casing, not a real wall.
 /turf/cordon: Space
 
-# code/turf/walls.dm -- asteroid rock, same pattern as tgstation's own
-# mineral-wall rule (tile underneath + WallRock entity).
+# code/obj/mining.dm -- asteroid rock: tile underneath + a rock wall entity.
+# The rock is tinted at runtime by its own stone_color var (New(): color =
+# stone_color), so the SS14 wall is picked by that colour rather than by
+# name -- found comparing `render13` against `--preview`, where the plain
+# brown WallRock stood out against the pale original everywhere:
+#   default #D1E6FF (pale blue-white, also /pod_wars) -> WallRockAndesite
+#   plasma_reef #A114FF (purple, neon's reef lines)   -> WallRockChromite
+#   ice / comet/ice (pale blue)                      -> WallIce
+#   geode, comet ice_char/glassy/iron/copper/radioactive (near-black) -> WallRockBasalt
 /turf/simulated/wall/auto/asteroid:
   tile: FloorAsteroidSand
-  entity: WallRock
+  entity: WallRockAndesite
+/turf/simulated/wall/auto/asteroid/plasma_reef:
+  tile: FloorAsteroidSand
+  entity: WallRockChromite
+/turf/simulated/wall/auto/asteroid/ice:
+  tile: FloorAsteroidSand
+  entity: WallIce
+/turf/simulated/wall/auto/asteroid/comet/ice:
+  tile: FloorAsteroidSand
+  entity: WallIce
+/turf/simulated/wall/auto/asteroid/geode:
+  tile: FloorAsteroidSand
+  entity: WallRockBasalt
+/turf/simulated/wall/auto/asteroid/comet/ice_char:
+  tile: FloorAsteroidSand
+  entity: WallRockBasalt
+/turf/simulated/wall/auto/asteroid/comet/glassy:
+  tile: FloorAsteroidSand
+  entity: WallRockBasalt
+/turf/simulated/wall/auto/asteroid/comet/iron:
+  tile: FloorAsteroidSand
+  entity: WallRockBasalt
+/turf/simulated/wall/auto/asteroid/comet/copper:
+  tile: FloorAsteroidSand
+  entity: WallRockBasalt
+/turf/simulated/wall/auto/asteroid/comet/radioactive:
+  tile: FloorAsteroidSand
+  entity: WallRockBasalt
 
 # code/turf/turf_autoalign.dm -- the standard reinforced hull/station wall
 # family (supernorn/plain). Plating underneath, same stopgap tgstation's own
@@ -373,3 +407,60 @@
 /turf/simulated/wall/auto/supernorn/wood:
   tile: Plating
   entity: WallWood
+
+# --- environment floors that fell through to the generic FloorSteel rule. ---
+# Found comparing `render13` (SS13 original) against `convert --preview`
+# on the atlas debris field: lava, snow, ice, grass, sand and cave floors
+# all came out as the same grey station floor. Each now gets the SS14 tile
+# that looks and behaves like it (lava and chasms need an entity on top).
+/turf/unsimulated/floor/lava:
+  tile: FloorBasalt
+  entity: FloorLavaEntity
+/turf/unsimulated/floor/cave: FloorCave
+/turf/unsimulated/floor/arctic/snow: FloorSnow
+/turf/unsimulated/floor/arctic/snow/ice: FloorIce
+/turf/unsimulated/floor/arctic/cliff: FloorSnow
+/turf/unsimulated/floor/arctic/abyss:
+  tile: FloorSnow
+  entity: FloorSnowChasm
+/turf/unsimulated/floor/grass: FloorGrass
+/turf/unsimulated/floor/carpet: FloorCarpetOffice
+# martian.dmi "floor1" is dark-maroon organic flooring (Goonstation's
+# martians are fleshy), not red sand.
+/turf/unsimulated/floor/martian: FloorFlesh
+/turf/unsimulated/floor/setpieces/martian: FloorFlesh
+/turf/simulated/floor/martian: FloorFlesh
+/turf/unsimulated/floor/dream/beach: FloorDesert
+/turf/unsimulated/floor/engine: FloorReinforced
+/turf/unsimulated/floor/specialroom/freezer: FloorFreezer
+/turf/simulated/floor/specialroom/freezer: FloorFreezer
+/turf/unsimulated/floor/shuttle: FloorShuttleWhite
+/turf/unsimulated/floor/setpieces/bluefloor: FloorBlue
+/turf/unsimulated/floor/setpieces/bloodfloor: FloorFlesh
+/turf/unsimulated/floor/setpieces/rootfloor: FloorPlanetDirt
+/turf/unsimulated/floor/void: FloorDark
+
+# code/turf/floors.dm -- airless plating with a catwalk grate over space:
+# SS14 draws that as a lattice tile with a catwalk entity, not a steel floor.
+/turf/simulated/floor/airless/plating/catwalk:
+  tile: Lattice
+  entity: Catwalk
+
+# code/turf/walls.dm -- the "old" reinforced wall (derelict.dmi "oldr"),
+# used for wrecks and derelicts; SS14's rusted reinforced wall.
+/turf/simulated/wall/auto/reinforced/old:
+  tile: Plating
+  entity: WallReinforcedRust
+
+# Simulated counterparts the generic /turf/simulated/floor rule was
+# swallowing (found by `audit --kind turf` on z3): wood came out as steel,
+# damaged airless plating as a whole steel floor, shuttle floors as steel.
+/turf/simulated/floor/wood: FloorWood
+/turf/simulated/floor/airless/plating: Plating
+/turf/simulated/floor/shuttle: FloorShuttleWhite
+/turf/simulated/floor/specialroom/bar: FloorBar
+
+# code/z_adventurezones -- the bee-hive setpiece's honeycomb floors (bright
+# yellow); no honey tile in SS14, the golden brass floor is the closest look.
+/turf/unsimulated/floor/setpieces/hivefloor: FloorBrassFilled
+/turf/unsimulated/floor/honeyblocks: FloorBrassFilled
