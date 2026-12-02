@@ -20,6 +20,7 @@ namespace Content.Client._Horizon.WeaponWrap;
 public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 {
     private static readonly ProtoId<ShaderPrototype> WrapShader = "WeaponWrap";
+    private static readonly ProtoId<ShaderPrototype> WrapShaderUnshaded = "WeaponWrapUnshaded";
 
     [Dependency] private readonly IPrototypeManager _proto = default!;
     [Dependency] private readonly ISerializationManager _serialization = default!;
@@ -69,8 +70,17 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         if (TerminatingOrDeleted(ent))
             return;
 
-        if (TryComp<SpriteComponent>(ent, out var sprite) && TryGetWrapLayer((ent, sprite), out var layer))
+        if (!TryComp<SpriteComponent>(ent, out var sprite))
+            return;
+
+        if (TryGetWrapLayer((ent, sprite), out var layer))
             sprite.LayerSetShader(layer, (ShaderInstance?) null);
+
+        if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.Mag, out var mag, false))
+            sprite.LayerSetShader(mag, (ShaderInstance?) null);
+
+        if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.MagUnshaded, out var magUnshaded, false))
+            sprite.LayerSetShader(magUnshaded, SpriteSystem.UnshadedId.Id);
     }
 
     /// <summary>
@@ -88,15 +98,19 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     /// <summary>
     /// Создаёт экземпляр шейдера с параметрами обёртки.
     /// </summary>
-    public ShaderInstance CreateShader(WeaponWrapPrototype wrap)
+    public ShaderInstance CreateShader(WeaponWrapPrototype wrap, bool accentOnly = false, bool unshaded = false)
     {
-        var shader = _proto.Index(WrapShader).InstanceUnique();
+        var shader = _proto.Index(unshaded ? WrapShaderUnshaded : WrapShader).InstanceUnique();
         shader.SetParameter("primary", ToVec3(wrap.Primary));
         shader.SetParameter("secondary", ToVec3(wrap.SecondaryColor));
         shader.SetParameter("tertiary", ToVec3(wrap.TertiaryColor));
         shader.SetParameter("pattern", (float) wrap.Pattern);
         shader.SetParameter("metallic", wrap.Metallic ? 1f : 0f);
-        shader.SetParameter("strength", wrap.Strength);
+        // accentOnly: корпус не трогаем, перекрашиваются только диоды (слои магазина и свечения).
+        shader.SetParameter("strength", accentOnly ? 0f : wrap.Strength);
+        shader.SetParameter("brightness", wrap.Brightness);
+        shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));
+        shader.SetParameter("accentMode", wrap.Accent != null ? 1f : 0f);
         return shader;
     }
 
@@ -105,13 +119,21 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         if (!TryComp<SpriteComponent>(ent, out var sprite) || !TryGetWrapLayer((ent, sprite), out var layer))
             return;
 
-        if (!_proto.Resolve(ent.Comp.Wrap, out var wrap))
-        {
-            sprite.LayerSetShader(layer, (ShaderInstance?) null);
-            return;
-        }
+        _proto.Resolve(ent.Comp.Wrap, out var wrap);
+        sprite.LayerSetShader(layer, wrap == null ? (ShaderInstance?) null : CreateShader(wrap));
 
-        sprite.LayerSetShader(layer, CreateShader(wrap));
+        // Диоды на слоях магазина и свечения перекрашиваются, только если у обёртки задан accent.
+        var accent = wrap?.Accent != null ? wrap : null;
+        if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.Mag, out var mag, false))
+            sprite.LayerSetShader(mag, accent == null ? (ShaderInstance?) null : CreateShader(accent, accentOnly: true));
+
+        if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.MagUnshaded, out var magUnshaded, false))
+        {
+            if (accent == null)
+                sprite.LayerSetShader(magUnshaded, SpriteSystem.UnshadedId.Id);
+            else
+                sprite.LayerSetShader(magUnshaded, CreateShader(accent, accentOnly: true, unshaded: true));
+        }
     }
 
     private void OnGetInhandVisuals(Entity<WeaponWrapComponent> ent, ref GetInhandVisualsEvent args)

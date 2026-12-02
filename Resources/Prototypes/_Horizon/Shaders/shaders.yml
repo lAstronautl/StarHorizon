@@ -40,3 +40,22 @@
     pattern: 0
     metallic: 0
     strength: 0.92
+    accent: 1, 1, 1
+    accentMode: 0
+    brightness: 1
+
+# То же, но для неосвещаемых слоёв (свечение диодов на слое MagUnshaded).
+- type: shader
+  id: WeaponWrapUnshaded
+  kind: source
+  path: "/Textures/_Horizon/Shaders/weapon_wrap_unshaded.swsl"
+  params:
+    primary: 1, 1, 1
+    secondary: 1, 1, 1
+    tertiary: 1, 1, 1
+    pattern: 0
+    metallic: 0
+    strength: 0
+    accent: 1, 1, 1
+    accentMode: 0
+    brightness: 1

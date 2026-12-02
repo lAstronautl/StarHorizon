@@ -1,0 +1,4 @@
+// _Horizon: тот же шейдер обёртки, но без освещения — для слоёв свечения (GunVisualLayers.MagUnshaded).
+light_mode unshaded;
+
+#include "/Textures/_Horizon/Shaders/weapon_wrap.swsl"

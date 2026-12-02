@@ -328,3 +328,163 @@
   secondary: "#E04A10"
   tertiary: "#FFD040"
   inhandColor: "#A0402A"
+
+# Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
+
+- type: weaponWrap
+  id: AnCoWhite
+  name: weapon-wrap-anco-white
+  pattern: Solid
+  primary: "#E2E5EA"
+  brightness: 2.6
+  accent: "#FF2A2A"
+  inhandColor: "#D8DCE2"
+
+- type: weaponWrap
+  id: AnCoCobalt
+  name: weapon-wrap-anco-cobalt
+  pattern: Solid
+  primary: "#26407A"
+  metallic: true
+  brightness: 2.0
+  accent: "#3FE8FF"
+  inhandColor: "#3A5A9A"
+
+- type: weaponWrap
+  id: AnCoCouncil
+  name: weapon-wrap-anco-council
+  pattern: Solid
+  primary: "#D9A830"
+  metallic: true
+  brightness: 2.2
+  accent: "#FF2A2A"
+  inhandColor: "#D8B050"
+
+- type: weaponWrap
+  id: AnCoToxic
+  name: weapon-wrap-anco-toxic
+  pattern: Gradient
+  primary: "#1E2A1E"
+  secondary: "#3D6B2A"
+  brightness: 1.8
+  accent: "#7CFF3A"
+  inhandColor: "#3A5A30"
+
+- type: weaponWrap
+  id: AnCoNightOps
+  name: weapon-wrap-anco-night-ops
+  pattern: Digital
+  primary: "#3A3F47"
+  secondary: "#1A1D22"
+  tertiary: "#5A616B"
+  brightness: 2.0
+  accent: "#4AFF6A"
+  inhandColor: "#40454D"
+
+- type: weaponWrap
+  id: AnCoAsh
+  name: weapon-wrap-anco-ash
+  pattern: Camo
+  primary: "#6E6E70"
+  secondary: "#2A2A2C"
+  tertiary: "#A8A6A2"
+  brightness: 2.2
+  accent: "#FF8A1E"
+  inhandColor: "#707072"
+
+- type: weaponWrap
+  id: AnCoWasteland
+  name: weapon-wrap-anco-wasteland
+  pattern: Camo
+  primary: "#9A6A44"
+  secondary: "#4A2A1A"
+  tertiary: "#C89A6A"
+  brightness: 2.2
+  accent: "#FF2A2A"
+  inhandColor: "#9A6A48"
+
+- type: weaponWrap
+  id: AnCoTactical
+  name: weapon-wrap-anco-tactical
+  pattern: Carbon
+  primary: "#3A3D44"
+  secondary: "#14151A"
+  metallic: true
+  brightness: 1.8
+  accent: "#FF2A2A"
+  inhandColor: "#3A3D44"
+
+- type: weaponWrap
+  id: AnCoWarning
+  name: weapon-wrap-anco-warning
+  pattern: Hazard
+  primary: "#B0141E"
+  secondary: "#1A1A1C"
+  brightness: 2.0
+  accent: "#FFD21E"
+  inhandColor: "#7A2A2E"
+
+- type: weaponWrap
+  id: AnCoBlackMarble
+  name: weapon-wrap-anco-black-marble
+  pattern: Marble
+  primary: "#24242A"
+  secondary: "#B01822"
+  tertiary: "#5A5A62"
+  metallic: true
+  brightness: 1.8
+  accent: "#FF2A2A"
+  inhandColor: "#38383E"
+
+- type: weaponWrap
+  id: AnCoIce
+  name: weapon-wrap-anco-ice
+  pattern: Waves
+  primary: "#9ACCE8"
+  secondary: "#E8F6FF"
+  brightness: 2.6
+  accent: "#3FA8FF"
+  inhandColor: "#B8DCF0"
+
+- type: weaponWrap
+  id: AnCoInfrared
+  name: weapon-wrap-anco-infrared
+  pattern: Circuit
+  primary: "#1A1214"
+  secondary: "#8A1018"
+  tertiary: "#FF3A3A"
+  brightness: 1.6
+  accent: "#FF2A2A"
+  inhandColor: "#3A1A1E"
+
+- type: weaponWrap
+  id: AnCoMagma
+  name: weapon-wrap-anco-magma
+  pattern: Lava
+  primary: "#1C1414"
+  secondary: "#C8300C"
+  tertiary: "#FFB030"
+  brightness: 1.6
+  accent: "#FF8A1E"
+  inhandColor: "#5A2A1E"
+
+- type: weaponWrap
+  id: AnCoSupernova
+  name: weapon-wrap-anco-supernova
+  pattern: Galaxy
+  primary: "#14101C"
+  secondary: "#6A1020"
+  tertiary: "#FFE6E6"
+  brightness: 1.6
+  accent: "#FFFFFF"
+  inhandColor: "#3A1A2A"
+
+- type: weaponWrap
+  id: AnCoHologram
+  name: weapon-wrap-anco-hologram
+  pattern: Hologram
+  primary: "#FFFFFF"
+  metallic: true
+  brightness: 2.2
+  accent: "#3FE8FF"
+  inhandColor: "#B8E8FF"

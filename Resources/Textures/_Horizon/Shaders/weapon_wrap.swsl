@@ -13,6 +13,11 @@ uniform highp vec3 tertiary;
 uniform highp float pattern;
 uniform highp float metallic;
 uniform highp float strength;
+// Высветление тёмных корпусов перед наложением цвета (1 = как есть).
+uniform highp float brightness;
+// Цвет диодов/стекла (ярко-насыщенные пиксели). accentMode = 0 — диоды красятся как корпус.
+uniform highp vec3 accent;
+uniform highp float accentMode;
 
 highp float wrapHash(highp vec2 p)
 {
@@ -51,7 +56,7 @@ void fragment()
     highp vec2 local = UV2;
 
     highp float lum = dot(base.rgb, vec3(0.299, 0.587, 0.114));
-    highp float l = clamp((lum - 0.06) * 1.55, 0.0, 1.0);
+    highp float l = clamp((lum - 0.06) * 1.55 * brightness, 0.0, 1.0);
 
     highp vec3 c = primary;
     // Доля "светящегося" цвета, почти не зависящего от яркости спрайта.
@@ -184,5 +189,18 @@ void fragment()
 
     // Очень тёмные пиксели (контур) не трогаем.
     highp float k = smoothstep(0.05, 0.13, lum) * strength;
-    COLOR = vec4(mix(base.rgb, clamp(res, 0.0, 1.0), k), base.a);
+    highp vec3 body = mix(base.rgb, clamp(res, 0.0, 1.0), k);
+
+    if (accentMode > 0.5)
+    {
+        // Диоды и стекло: яркие насыщенные пиксели получают свой цвет, сохраняя яркость и блик.
+        highp float mx = max(base.r, max(base.g, base.b));
+        highp float mn = min(base.r, min(base.g, base.b));
+        highp float sat = (mx - mn) / max(mx, 0.001);
+        highp float dmask = smoothstep(0.5, 0.65, sat) * smoothstep(0.25, 0.35, mx);
+        highp vec3 diode = clamp(accent * mx * 1.35 + vec3(mn) * 0.9, 0.0, 1.0);
+        body = mix(body, diode, dmask);
+    }
+
+    COLOR = vec4(body, base.a);
 }

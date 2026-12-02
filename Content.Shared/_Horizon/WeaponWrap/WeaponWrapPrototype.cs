@@ -51,6 +51,19 @@ public sealed partial class WeaponWrapPrototype : IPrototype
     public float Strength = 0.92f;
 
     /// <summary>
+    /// Высветление корпуса перед наложением цвета. Больше 1 — для очень тёмных спрайтов (оружие АнКо).
+    /// </summary>
+    [DataField]
+    public float Brightness = 1f;
+
+    /// <summary>
+    /// Цвет диодов и стекла (ярких насыщенных пикселей, например красных огней оружия АнКо).
+    /// Если не задан — они перекрашиваются вместе с корпусом.
+    /// </summary>
+    [DataField]
+    public Color? Accent;
+
+    /// <summary>
     /// Цвет, которым тонируются спрайты в руках и на теле (туда параметризованный шейдер не передать).
     /// </summary>
     [DataField]

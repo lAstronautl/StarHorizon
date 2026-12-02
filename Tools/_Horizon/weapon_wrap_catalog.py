@@ -95,6 +95,9 @@ def hexcol(arr):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+ANCO_DESC = ("Линейка для оружия АнКо: корпус получает узор, а диоды и стекло светятся своим цветом "
+             "(квадратик со свечением в описании обёртки).")
+
 CSS = """
 :root {
   /* Тёмная витрина в духе инвентаря: строки как в превью-сетке, спрайты в пиксельном масштабе. */
@@ -152,6 +155,7 @@ section > p { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 .sub { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .sw { display: inline-flex; gap: 3px; }
 .sw i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.15); }
+.sw i.led { border-radius: 50%; box-shadow: 0 0 6px currentColor; border: none; }
 .id { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .price { font-variant-numeric: tabular-nums; color: var(--fg); }
 .tag { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--muted); }
@@ -197,15 +201,17 @@ def main():
     wraps = wp.load_wraps()
     prices = load_prices()
     names = {v: k for k, v in wp.PATTERNS.items()}
-    guns = wp.GUNS
 
-    head = "".join(f"<div>{html.escape(g[0])}</div>" for g in guns)
-    ref = "".join(f'<div><img class="gun" src="{data_uri(wp.render_gun(g, None))}" alt="{html.escape(g[0])} без обёртки"></div>' for g in guns)
+    # (ключ фильтра, заголовок, описание, узоры, набор оружия, только АнКо)
+    plan = [(k, t, d, pats, wp.GUNS, False) for k, t, d, pats in GROUPS]
+    plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, True) for _, t, _, pats in GROUPS]
 
     sections = []
-    for key, title, desc, pats in GROUPS:
+    for key, title, desc, pats, guns, anco in plan:
+        head = "".join(f"<div>{html.escape(g[0])}</div>" for g in guns)
+        ref = "".join(f'<div><img class="gun" src="{data_uri(wp.render_gun(g, None))}" alt="{html.escape(g[0])} без обёртки"></div>' for g in guns)
         rows = []
-        for w in (w for w in wraps if w["pattern"] in pats):
+        for w in (w for w in wraps if w["pattern"] in pats and w["anco"] == anco):
             animated = w["pattern"] in wp.ANIMATED
             pat = names[w["pattern"]]
             cols = [w["primary"], w["secondary"], w["tertiary"]]
@@ -215,6 +221,10 @@ def main():
                 if h not in uniq:
                     uniq.append(h)
             sw = "".join(f'<i style="background:{h}" title="{h}"></i>' for h in uniq)
+            if w.get("accent") is not None:
+                a = hexcol(w["accent"])
+                sw += f'<i class="led" style="background:{a};color:{a}" title="диоды {a}"></i>'
+
             tags = []
             if w["metallic"]:
                 tags.append('<span class="tag">металлик</span>')
@@ -231,13 +241,16 @@ def main():
 <span class="sub"><span class="sw">{sw}</span>{html.escape(PATTERN_RU[pat])}{"".join(tags)}</span>
 <span class="sub"><span class="price">{price} спесо</span><span class="id">WeaponWrapRoll{w["id"]}</span></span></div></div>
 {cells}</div>""")
+        if not rows:
+            continue
         sections.append(f"""<section data-group="{key}"><h2>{title} <span class="id">{len(rows)}</span></h2><p>{desc}</p>
 <div class="table"><div class="grid" style="--guns:{len(guns)}"><div class="head"><div>Обёртка</div>{head}</div>
 <div class="row ref"><div class="info"><div class="meta"><span class="name">Без обёртки</span><span class="sub">исходный спрайт</span></div></div>{ref}</div>
 {"".join(rows)}</div></div></section>""")
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
-        f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS)
+        f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
+        '<button class="chip" type="button" data-group="anco" aria-pressed="false">АнКо</button>'
     n_anim = sum(1 for w in wraps if w["pattern"] in wp.ANIMATED)
     page = f"""<title>Обёртки оружия StarHorizon</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -247,7 +260,7 @@ def main():
 <div class="wrap">
 <header><h1>Обёртки оружия</h1>
 <p>Каждая обёртка показана на настоящих спрайтах оружия. Перекраска считается тем же алгоритмом, что и шейдер <code>WeaponWrap</code> в игре: объём, блики и контур сохраняются, магазины и индикаторы не перекрашиваются. Рулон плёнки наносится кликом по огнестрельному оружию.</p>
-<div class="stats"><span><b>{len(wraps)}</b> обёрток</span><span><b>{len(set(w["pattern"] for w in wraps))}</b> узоров</span><span><b>{n_anim}</b> анимированных</span></div></header>
+<div class="stats"><span><b>{len(wraps)}</b> обёрток</span><span><b>{sum(1 for w in wraps if w["anco"])}</b> в линейке АнКо</span><span><b>{len(set(w["pattern"] for w in wraps))}</b> узоров</span><span><b>{n_anim}</b> анимированных</span></div></header>
 <div class="controls"><input id="q" type="search" placeholder="Поиск по названию или узору" aria-label="Поиск обёрток"><div class="chips">{chips}</div></div>
 {"".join(sections)}
 <p class="empty" id="empty" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>

@@ -356,6 +356,171 @@
   - type: StaticPrice
     price: 900
 
+# Линейка АнКо
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoWhite
+  name: "рулон плёнки «АнКо: Белый отдел»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoWhite
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoCobalt
+  name: "рулон плёнки «АнКо: Кобальтовый реактор»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoCobalt
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoCouncil
+  name: "рулон плёнки «АнКо: Золото совета»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoCouncil
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoToxic
+  name: "рулон плёнки «АнКо: Токсин»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoToxic
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoNightOps
+  name: "рулон плёнки «АнКо: Ночная операция»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoNightOps
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoAsh
+  name: "рулон плёнки «АнКо: Пепел»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoAsh
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoWasteland
+  name: "рулон плёнки «АнКо: Кровавая пустошь»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoWasteland
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoTactical
+  name: "рулон плёнки «АнКо: Тактическая сетка»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoTactical
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoWarning
+  name: "рулон плёнки «АнКо: Предупреждение»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoWarning
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoBlackMarble
+  name: "рулон плёнки «АнКо: Чёрный мрамор»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoBlackMarble
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoIce
+  name: "рулон плёнки «АнКо: Лёд»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoIce
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoInfrared
+  name: "рулон плёнки «АнКо: Инфракрасный»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoInfrared
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoMagma
+  name: "рулон плёнки «АнКо: Магма»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoMagma
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoSupernova
+  name: "рулон плёнки «АнКо: Сверхновая»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoSupernova
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoHologram
+  name: "рулон плёнки «АнКо: Голограмма»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoHologram
+  - type: StaticPrice
+    price: 900
+
+# Ящик линейки АнКо — для проверки в игре.
+- type: entity
+  parent: CratePlastic
+  id: CrateWeaponWrapsAnCo
+  name: ящик плёнок АнКо
+  description: Набор обёрток линейки АнКо и оружие АнКо, чтобы их примерить.
+  suffix: Обёртки, тест
+  components:
+  - type: StorageFill
+    contents:
+      - id: WeaponWrapRollAnCoWhite
+      - id: WeaponWrapRollAnCoCobalt
+      - id: WeaponWrapRollAnCoCouncil
+      - id: WeaponWrapRollAnCoToxic
+      - id: WeaponWrapRollAnCoNightOps
+      - id: WeaponWrapRollAnCoAsh
+      - id: WeaponWrapRollAnCoWasteland
+      - id: WeaponWrapRollAnCoTactical
+      - id: WeaponWrapRollAnCoWarning
+      - id: WeaponWrapRollAnCoBlackMarble
+      - id: WeaponWrapRollAnCoIce
+      - id: WeaponWrapRollAnCoInfrared
+      - id: WeaponWrapRollAnCoMagma
+      - id: WeaponWrapRollAnCoSupernova
+      - id: WeaponWrapRollAnCoHologram
+      - id: WeaponPistolAnCo
+      - id: LaserAnCoGun
+      - id: AnCoCounselorGun
+      - id: WeaponLaserMinigunAnCo
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic

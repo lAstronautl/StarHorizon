@@ -43,6 +43,18 @@ GUNS = [
     ("Лазер", "Objects/Weapons/Guns/Battery/laser_gun.rsi", "base", "mag-unshaded-4"),
 ]
 
+# Оружие фракции АнКо: тёмный корпус + красные диоды/стекло (для обёрток с accent)
+ANCO = "_Horizon/_Fractions/AnCo/Objects/Weapons/Guns/"
+GUNS_ANCO = [
+    ("Пистолет", ANCO + "Ballistic/semiauto-pistol.rsi", "base", "mag-0"),
+    ("Автомат", ANCO + "Ballistic/fullauto-rifle.rsi", "base", "mag-0"),
+    ("Пулемёт", ANCO + "Ballistic/machinegun-rifle30.rsi", "base", "mag-0"),
+    ("Дробовик", ANCO + "Ballistic/shotgun-plus.rsi", "base", "mag-0"),
+    ("Консул", ANCO + "Battery/consulgun.rsi", "base", "mag-unshaded-3"),
+    ("Миниган", ANCO + "Battery/minigun.rsi", "base", "mag-unshaded-1"),
+    ("Снайпер", ANCO + "Battery/sniperdisabler.rsi", "base", "mag-unshaded-5"),
+]
+
 LUMA = np.array([0.299, 0.587, 0.114])
 
 
@@ -104,7 +116,7 @@ def wrap_shader(rgba, wrap, time=0.0):
     pattern = wrap["pattern"]
 
     lum = rgb @ LUMA
-    l = np.clip((lum - 0.06) * 1.55, 0.0, 1.0)
+    l = np.clip((lum - 0.06) * 1.55 * wrap.get("brightness", 1.0), 0.0, 1.0)
     # glow: доля "светящегося" цвета, который почти не зависит от яркости спрайта
     glow = np.zeros_like(lum)
 
@@ -198,6 +210,15 @@ def wrap_shader(rgba, wrap, time=0.0):
     # контур (очень тёмные пиксели) не трогаем
     k = smoothstep(0.05, 0.13, lum) * wrap["strength"]
     out = mix(rgb, np.clip(res, 0.0, 1.0), k[..., None])
+
+    if wrap.get("accent") is not None:
+        # диоды и стекло: яркие насыщенные пиксели получают свой цвет
+        mx = rgb.max(-1)
+        mn = rgb.min(-1)
+        sat = (mx - mn) / np.maximum(mx, 0.001)
+        dmask = smoothstep(0.5, 0.65, sat) * smoothstep(0.25, 0.35, mx)
+        diode = np.clip(wrap["accent"] * mx[..., None] * 1.35 + mn[..., None] * 0.9, 0.0, 1.0)
+        out = mix(out, diode, dmask[..., None])
     return np.concatenate([out, rgba[..., 3:]], -1)
 
 
@@ -231,6 +252,9 @@ def load_wraps():
             "metallic": bool(p.get("metallic", False)),
             "strength": float(p.get("strength", 0.92)),
             "inhand": hex_color(p.get("inhandColor", prim)),
+            "brightness": float(p.get("brightness", 1.0)),
+            "accent": hex_color(p["accent"]) if "accent" in p else None,
+            "anco": p["id"].startswith("AnCo"),
         })
     return wraps
 
@@ -255,7 +279,11 @@ def render_gun(gun, wrap, time=0.0):
         arr = wrap_shader(arr, wrap, time)
     img = to_img(arr)
     if mag:
-        img.alpha_composite(to_img(load_state(rsi, mag)))
+        m = load_state(rsi, mag)
+        if wrap is not None and wrap.get("accent") is not None:
+            # слой магазина/свечения: только диоды (strength = 0)
+            m = wrap_shader(m, dict(wrap, strength=0.0), time)
+        img.alpha_composite(to_img(m))
     return img
 
 
@@ -279,15 +307,16 @@ def font(size, bold=False):
         return ImageFont.load_default()
 
 
-def build_grid(wraps):
+def build_grid(wraps, guns=None):
+    guns = guns or GUNS
     rows = [None] + wraps
-    w = LABEL_W + CELL * len(GUNS) + 16
+    w = LABEL_W + CELL * len(guns) + 16
     h = HEAD_H + CELL * len(rows) + 16
     sheet = Image.new("RGBA", (w, h), BG)
     d = ImageDraw.Draw(sheet)
     f, fb, fs = font(18), font(18, True), font(13)
 
-    for ci, gun in enumerate(GUNS):
+    for ci, gun in enumerate(guns):
         x = LABEL_W + ci * CELL
         d.text((x + CELL // 2, HEAD_H // 2), gun[0], fill=FG, font=fb, anchor="mm")
 
@@ -303,13 +332,14 @@ def build_grid(wraps):
             kind = [k for k, v in PATTERNS.items() if v == wrap["pattern"]][0]
             d.text((56, y + CELL // 2 + 13), kind + (" · metallic" if wrap["metallic"] else ""),
                    fill=MUTED, font=fs, anchor="lm")
-        for ci, gun in enumerate(GUNS):
+        for ci, gun in enumerate(guns):
             img = render_gun(gun, wrap).resize((CELL, CELL), Image.NEAREST)
             sheet.alpha_composite(img, (LABEL_W + ci * CELL, y))
     return sheet
 
 
-def build_animated_gif(wraps, out):
+def build_animated_gif(wraps, out, guns=None):
+    guns = guns or GUNS
     """GIF всех анимированных обёрток (голограмма, пламя, галактика, микросхема, лава)."""
     anim = [w for w in wraps if w["pattern"] in ANIMATED]
     if not anim:
@@ -317,13 +347,13 @@ def build_animated_gif(wraps, out):
     frames = []
     for i in range(24):
         t = i / 24 * 4.0
-        fr = Image.new("RGBA", (LABEL_W + CELL * len(GUNS), CELL * len(anim)), BG)
+        fr = Image.new("RGBA", (LABEL_W + CELL * len(guns), CELL * len(anim)), BG)
         d = ImageDraw.Draw(fr)
         for ri, wrap in enumerate(anim):
             y = ri * CELL
             d.rectangle((0, y, fr.width, y + CELL - 1), fill=BG_ALT if ri % 2 else BG)
             d.text((16, y + CELL // 2), wrap["label"], fill=FG, font=font(18), anchor="lm")
-            for ci, gun in enumerate(GUNS):
+            for ci, gun in enumerate(guns):
                 fr.alpha_composite(render_gun(gun, wrap, t).resize((CELL, CELL), Image.NEAREST),
                                    (LABEL_W + ci * CELL, y))
         frames.append(fr.convert("RGB"))
@@ -352,12 +382,17 @@ def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else Path("weapon_wraps_preview.png")
     wraps = load_wraps()
     # Сетка разбита на части, чтобы картинки оставались читаемыми.
-    classic = [w for w in wraps if w["pattern"] <= 5]
-    patterned = [w for w in wraps if w["pattern"] > 5]
+    anco = [w for w in wraps if w["anco"]]
+    rest = [w for w in wraps if not w["anco"]]
+    classic = [w for w in rest if w["pattern"] <= 5]
+    patterned = [w for w in rest if w["pattern"] > 5]
     build_grid(classic).save(out)
     if patterned:
         build_grid(patterned).save(out.with_name(out.stem + "_patterns.png"))
-    build_animated_gif(wraps, out.with_name(out.stem + "_animated.gif"))
+    if anco:
+        build_grid(anco, GUNS_ANCO).save(out.with_name(out.stem + "_anco.png"))
+        build_animated_gif(anco, out.with_name(out.stem + "_anco_animated.gif"), GUNS_ANCO)
+    build_animated_gif(rest, out.with_name(out.stem + "_animated.gif"))
     build_rolls(wraps, out.with_name(out.stem + "_rolls.png"))
     print(f"saved {out}")
 
