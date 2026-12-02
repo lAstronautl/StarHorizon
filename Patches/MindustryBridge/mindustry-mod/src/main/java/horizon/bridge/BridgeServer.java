@@ -473,7 +473,7 @@ public class BridgeServer{
         relay(null, "hb-parcels", parcelsJson());
     }
 
-    private void freeParcel(int slot){
+    void freeParcel(int slot){
         if(slot < 0 || parcelLayers[slot] == null) return;
         parcelLayers[slot] = null;
         relay(null, "hb-parcels", parcelsJson());

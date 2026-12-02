@@ -118,6 +118,9 @@ public final class PlanetLink{
         }
 
         lastBuilds = ""; // SS14 (re)connected: it needs our buildings again
+        groundItems.clear();
+        Jval known = msg.get("items");
+        if(known != null && known.isArray()) for(Jval k : known.asArray()) groundItems.add(k.asString());
         bridge.fx.forgetTypes();
         boolean rebuild = !active || w != width || h != height || Vars.state.isMenu() || Vars.world.width() != w || Vars.world.height() != h;
         width = w;
@@ -473,6 +476,8 @@ public final class PlanetLink{
      */
     public void fastTick(){
         if(!active || !bridge.connected() || Vars.world.width() != width || Vars.world.height() != height) return;
+        beltsOntoGround();
+        flushDrops();
 
         List<Object> hurt = new ArrayList<>();
         for(Map.Entry<String, mindustry.gen.Unit> e : mobs.entrySet()){
@@ -517,6 +522,77 @@ public final class PlanetLink{
         if(!active) return;
         bridge.relay(player, "hb-planet", clientJson());
         if(loose != null) bridge.relay(player, "hb-planet-loose", loose.toString(Jval.Jformat.plain));
+    }
+
+    // ---- things put down on SS14's ground ----
+
+    /** Mindustry items SS14 has a thing for (sent with the planet); others can't land there. */
+    private final Set<String> groundItems = new HashSet<>();
+    /** Items landing on SS14's ground since the last flush: [x, y, item, amount], x and y in tiles. */
+    private final List<Object> drops = new ArrayList<>();
+    /** Items put down per tile since the last flush, so a belt doesn't pile up more than lies there. */
+    private final Map<Integer, Integer> dropsAt = new HashMap<>();
+    /** Most things a belt piles up on one SS14 tile before it stops, like a blocked belt. */
+    private static final int PILE = 8;
+
+    private boolean landsOnGround(mindustry.type.Item item){
+        return RiftContent.parcelSlot(item) >= 0 || groundItems.contains(item.name);
+    }
+
+    private void land(float x, float y, mindustry.type.Item item, int amount){
+        drops.add(Arrays.asList(Math.round(x * 100f) / 100f, Math.round(y * 100f) / 100f, item.name, amount));
+        dropsAt.merge(arc.math.geom.Point2.pack(Math.round(x), Math.round(y)), amount, Integer::sum);
+        int slot = RiftContent.parcelSlot(item);
+        if(slot >= 0) bridge.freeParcel(slot); // the thing itself comes out in SS14
+    }
+
+    /**
+     * A player drops what their unit carries (Mindustry throws it away): on the planet map it lands on SS14's
+     * ground where the unit is, as the SS14 thing it stands for. Runs before the drop is handled.
+     */
+    public void onDrop(Player player){
+        if(!active || !bridge.connected() || player.dead() || Vars.world.width() != width) return;
+        mindustry.gen.Unit unit = player.unit();
+        if(unit == null || unit.stack.amount <= 0 || !landsOnGround(unit.stack.item)) return;
+        float x = unit.x / Vars.tilesize, y = unit.y / Vars.tilesize;
+        if(x < 0 || y < 0 || x >= width || y >= height) return;
+        land(x, y, unit.stack.item, unit.stack.amount);
+    }
+
+    /** SS14 things lying within half a tile of a tile's centre. */
+    private int lyingAt(int x, int y){
+        int n = dropsAt.getOrDefault(arc.math.geom.Point2.pack(x, y), 0);
+        if(loose == null) return n;
+        for(Jval e : loose.asArray()){
+            if(e.isArray() && e.asArray().size >= 3 && Math.round(e.asArray().get(1).asFloat()) == x && Math.round(e.asArray().get(2).asFloat()) == y) n++;
+        }
+        return n;
+    }
+
+    /**
+     * Belts of ours ending at open SS14 ground put their front item down on it, one per belt each 0.1 s, until
+     * a few lie there (then the belt stands blocked, as against a full building).
+     */
+    private void beltsOntoGround(){
+        Vars.state.rules.defaultTeam.data().buildings.each(b -> {
+            if(!(b instanceof mindustry.world.blocks.distribution.Conveyor.ConveyorBuild c) || c.len <= 0 || c.ys[c.len - 1] < 1f) return;
+            Tile next = c.tile.nearby(c.rotation);
+            if(next == null || next.build != null || next.solid() || next.x >= width || next.y >= height) return;
+            mindustry.type.Item item = c.ids[c.len - 1];
+            if(item == null || !landsOnGround(item) || lyingAt(next.x, next.y) >= PILE) return;
+            c.remove(c.len - 1);
+            c.items.remove(item, 1);
+            c.noSleep();
+            land(next.x, next.y, item, 1);
+        });
+    }
+
+    /** Sends what landed: planet-drop {drops: [[x, y, item, amount]]}. */
+    private void flushDrops(){
+        if(drops.isEmpty()) return;
+        bridge.send(Json.object("type", "planet-drop", "drops", new ArrayList<>(drops)));
+        drops.clear();
+        dropsAt.clear();
     }
 
     // ---- SS14 things lying on the planet ----

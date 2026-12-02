@@ -58,6 +58,12 @@ public class HorizonBridgeMod extends Mod{
             bridge.onBuildEnd(e.tile, e.breaking);
             bridge.planet.onBuildEnd(e.tile, e.breaking);
         });
+        // A player dropping what their unit carries: on the planet map it lands on SS14's ground. The packet is
+        // handled as always afterwards (the load goes from the unit).
+        Vars.net.handleServer(mindustry.gen.DropItemCallPacket.class, (con, packet) -> {
+            if(con.player != null) bridge.planet.onDrop(con.player);
+            packet.handleServer(con);
+        });
         bridge.fx.init();
         bridge.start();
         Timer.schedule(() -> Core.app.post(bridge::tick), 0.5f, 0.5f);

@@ -9,6 +9,7 @@ using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
+using Content.Shared.Stacks;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Sequence;
 using Robust.Shared.Serialization.Markdown.Value;
@@ -443,6 +444,8 @@ public sealed partial class MindustryBridgeSystem
         {
             ["type"] = "planet", ["w"] = size, ["h"] = size,
             ["floorKeys"] = floorKeys, ["looks"] = looks, ["floors"] = floors, ["cells"] = cells,
+            // The Mindustry items that can land on the planet's ground here (see HandlePlanetDrop).
+            ["items"] = new JsonArray(_toStack.Keys.Select(k => (JsonNode) k).ToArray()),
         });
         _planetSynced = true;
         _lastPlanetLoose = null;
@@ -514,6 +517,36 @@ public sealed partial class MindustryBridgeSystem
         }
 
         _conn.Send(message);
+    }
+
+    /// <summary>
+    /// Mindustry put things down on the planet: <c>planet-drop {drops: [[x, y, item, amount]]}</c>, x and y in
+    /// Mindustry tiles. A drone dropped its load, or a belt ran out onto open ground. Each lands here as the SS14
+    /// thing it stands for: a parcel as the very thing in it, an item as its stack.
+    /// </summary>
+    private void HandlePlanetDrop(JsonObject message)
+    {
+        if (!_planetSynced || _planetMap is not { } map || message["drops"] is not JsonArray drops)
+            return;
+
+        foreach (var node in drops.Take(1000))
+        {
+            if (node is not JsonArray d || d.Count < 4 || (float?) d[0] is not { } x || (float?) d[1] is not { } y
+                || (string?) d[2] is not { } item || (int?) d[3] is not { } amount || amount is <= 0 or > 10000
+                || !float.IsFinite(x) || !float.IsFinite(y) || x < -0.5f || y < -0.5f || x > _planetSize || y > _planetSize)
+                continue;
+
+            var tile = _planetOrigin + new Vector2i((int) MathF.Round(x), (int) MathF.Round(y));
+            if (PlanetAnchor(tile) is not { } anchor)
+                continue;
+            var local = _map.GridTileToLocal(anchor.Grid, anchor.Comp, anchor.Indices)
+                .Offset(new Vector2(x - MathF.Round(x), y - MathF.Round(y)));
+
+            if (ParcelSlot(item) is { } slot)
+                ReleaseParcel(slot, local, null);
+            else if (_toStack.TryGetValue(item, out var stackType) && _proto.TryIndex<StackPrototype>(stackType, out var stackProto))
+                _stack.SpawnMultiple(stackProto.Spawn, amount, local);
+        }
     }
 
     /// <summary>

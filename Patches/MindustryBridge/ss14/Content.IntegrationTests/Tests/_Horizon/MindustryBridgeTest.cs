@@ -1156,6 +1156,39 @@ public sealed class MindustryBridgeTest
         Assert.That(((string) picked!["item"]!, (int) picked["amount"]!), Is.EqualTo((MindustryBridgeSystem.ParcelPrefix + 3, 1)));
         Assert.That(bridge.Parcels.TryGetValue(3, out var held) && held == crowbar, "the crowbar waits for its parcel");
 
+        // The drone drops it again: the crowbar itself lands back on the ground where the drone is.
+        Assert.That(((JsonArray) full["items"]!).Select(i => (string) i!).ToList(), Does.Contain("copper"), "SS14 says which items can land");
+        fake.Send(new JsonObject { ["type"] = "planet-drop", ["drops"] = new JsonArray(new JsonArray((float) stand.X, (float) stand.Y, MindustryBridgeSystem.ParcelPrefix + 3, 1)) });
+        Assert.That(await RunUntil(pair, () => !bridge.Parcels.ContainsKey(3)), "the crowbar left its parcel");
+        await server.WaitAssertion(() =>
+        {
+            var pos = server.System<SharedTransformSystem>().GetWorldPosition(crowbar) - (Vector2) link.Origin;
+            Assert.That(pos.X, Is.EqualTo(stand.X + 0.5f).Within(0.6f));
+            Assert.That(pos.Y, Is.EqualTo(stand.Y + 0.5f).Within(0.6f));
+        });
+
+        // A belt runs copper out onto the ground: copper stacks lie there in SS14.
+        fake.Send(new JsonObject { ["type"] = "planet-drop", ["drops"] = new JsonArray(new JsonArray((float) lie.X, (float) lie.Y, "copper", 5)) });
+        Assert.That(await RunUntil(pair, () =>
+        {
+            var total = 0;
+            var q = entMan.EntityQueryEnumerator<StackComponent, TransformComponent>();
+            while (q.MoveNext(out _, out var st, out var xf))
+            {
+                if (st.StackTypeId == "MindustryCopper" && xf.MapUid == planet)
+                    total += st.Count;
+            }
+            return total == 5;
+        }), "five copper should lie on the planet");
+
+        // Picked up again for the rest.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "pick", ["id"] = 78, ["entity"] = id, ["space"] = 10, ["slot"] = 3, ["holding"] = "", ["where"] = "planet",
+        });
+        Assert.That(await RunUntilReceived(pair, fake, "picked"), Is.Not.Null);
+        Assert.That(await RunUntil(pair, () => bridge.Parcels.ContainsKey(3)));
+
         // A Mindustry container on the planet: the SS14 player takes the parcel back out of it, then puts it in again.
         fake.Send(new JsonObject
         {
