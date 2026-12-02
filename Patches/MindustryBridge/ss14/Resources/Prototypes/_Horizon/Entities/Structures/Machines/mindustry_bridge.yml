@@ -173,3 +173,63 @@
     factions: []
   - type: MindustryRiftProxy
     kind: unit
+
+- type: entity
+  parent: BaseMachine
+  id: MindustryPowerLink
+  name: Mindustry power link
+  description: A superconducting store standing on the planet in both games at once. Wired into the high-voltage grid here and into the Mindustry power grid there, it evens out the charge of the two, so power runs from whichever side has more to spare.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: Structures/Power/smes.rsi
+    snapCardinals: true
+    layers:
+    - state: smes
+    - map: ["enum.SmesVisualLayers.Charge"]
+      state: "smes-og1"
+      shader: unshaded
+      visible: false
+    - map: ["enum.SmesVisualLayers.Input"]
+      state: "smes-oc0"
+      shader: unshaded
+    - map: ["enum.SmesVisualLayers.Output"]
+      state: "smes-op1"
+      shader: unshaded
+    color: "#d8c8ff"
+  - type: Smes
+  - type: Appearance
+  - type: Battery
+    maxCharge: 2000000
+    startingCharge: 0
+  - type: ExaminableBattery
+  - type: NodeContainer
+    examinable: true
+    nodes:
+      input:
+        !type:CableTerminalPortNode
+        nodeGroupID: HVPower
+      output:
+        !type:CableDeviceNode
+        nodeGroupID: HVPower
+  - type: BatteryDischarger
+    voltage: High
+    node: output
+  - type: BatteryCharger
+    voltage: High
+    node: input
+  - type: PowerNetworkBattery
+    maxSupply: 150000
+    maxChargeRate: 100000
+    supplyRampTolerance: 5000
+    supplyRampRate: 5000
+  - type: PointLight
+    radius: 1.2
+    energy: 3.0
+    color: "#b496ff"
+    castShadows: false
+  - type: MindustryPowerLink
+  - type: Construction
+    graph: MindustryPowerLinkGraph
+    node: machine

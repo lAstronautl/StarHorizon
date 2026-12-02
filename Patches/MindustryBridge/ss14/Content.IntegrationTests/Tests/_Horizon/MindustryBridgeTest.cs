@@ -1479,6 +1479,97 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// A power link on the planet goes to Mindustry as a battery of its grid (<c>power</c>), and the bridge evens out the
+    /// two charges: SS14 moves energy to the emptier side, no faster than the link allows, and takes back what
+    /// Mindustry couldn't use.
+    /// </summary>
+    [Test]
+    public async Task PlanetPowerLinkEvensOutCharge()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .First(p => p.X > 3 && p.Y > 3 && p.X < 28 && p.Y < 28
+                        && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 1));
+
+        EntityUid power = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            maps.SetTile(planet, grid, link.Origin + new Vector2i(spot.X, spot.Y), steel);
+            power = entMan.SpawnEntity("MindustryPowerLink", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(spot.X, spot.Y)));
+            entMan.System<Content.Server.Power.EntitySystems.BatterySystem>().SetCharge(power, 2_000_000f);
+        });
+
+        Assert.That(await RunUntil(pair, () =>
+        {
+            while (fake.Take("planet-diff") is { } diff)
+            {
+                if (((JsonArray) diff["cells"]!).OfType<JsonArray>().Any(c => (int) c[0]! == spot.X && (int) c[1]! == spot.Y && (string) c[2]! == "power"))
+                    return true;
+            }
+            return false;
+        }), "the link should go over as a power cell");
+
+        float Charge() => entMan.GetComponent<Content.Server.Power.Components.BatteryComponent>(power).CurrentCharge;
+
+        // Full here, empty there (4000 units, 2 MJ): energy goes over, no more than the link carries in half a second.
+        while (fake.Take("planet-power-move") != null) { }
+        fake.Send(new JsonObject { ["type"] = "planet-power", ["links"] = new JsonArray(new JsonArray(spot.X, spot.Y, 0f, 4000f)) });
+        var move = await RunUntilReceived(pair, fake, "planet-power-move");
+        Assert.That(move, Is.Not.Null);
+        var m = (JsonArray) ((JsonArray) move!["moves"]!)[0]!;
+        var units = MindustryBridgeSystem.PowerLinkMaxWatts * 0.5f / MindustryBridgeSystem.JoulesPerPowerUnit;
+        Assert.That(((int) m[0]!, (int) m[1]!, (float) m[2]!), Is.EqualTo((spot.X, spot.Y, units)));
+        float afterMove = 0;
+        await server.WaitAssertion(() =>
+        {
+            afterMove = Charge();
+            Assert.That(afterMove, Is.EqualTo(2_000_000f - units * MindustryBridgeSystem.JoulesPerPowerUnit).Within(1f));
+        });
+
+        // Mindustry could only take part of it: the rest comes back here.
+        fake.Send(new JsonObject { ["type"] = "planet-power-back", ["backs"] = new JsonArray(new JsonArray(spot.X, spot.Y, 50f)) });
+        Assert.That(await RunUntil(pair, () => Charge() > afterMove + 1f));
+        await server.WaitAssertion(() => Assert.That(Charge(), Is.EqualTo(afterMove + 50f * MindustryBridgeSystem.JoulesPerPowerUnit).Within(1f)));
+
+        // Empty here, full there: it comes this way.
+        await server.WaitPost(() => entMan.System<Content.Server.Power.EntitySystems.BatterySystem>().SetCharge(power, 0f));
+        fake.Send(new JsonObject { ["type"] = "planet-power", ["links"] = new JsonArray(new JsonArray(spot.X, spot.Y, 4000f, 4000f)) });
+        move = await RunUntilReceived(pair, fake, "planet-power-move");
+        m = (JsonArray) ((JsonArray) move!["moves"]!)[0]!;
+        Assert.That((float) m[2]!, Is.EqualTo(-units));
+        await server.WaitAssertion(() =>
+            Assert.That(Charge(), Is.EqualTo(units * MindustryBridgeSystem.JoulesPerPowerUnit).Within(1f)));
+
+        // Equally full: nothing moves.
+        await server.WaitPost(() => entMan.System<Content.Server.Power.EntitySystems.BatterySystem>().SetCharge(power, 1_000_000f));
+        fake.Send(new JsonObject { ["type"] = "planet-power", ["links"] = new JsonArray(new JsonArray(spot.X, spot.Y, 2000f, 4000f)) });
+        await pair.RunTicksSync(Ticks(pair, 1f));
+        Assert.That(fake.Take("planet-power-move"), Is.Null);
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

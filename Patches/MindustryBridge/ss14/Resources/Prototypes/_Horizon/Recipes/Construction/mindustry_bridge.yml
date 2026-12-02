@@ -37,3 +37,15 @@
   canBuildInImpassable: false
   conditions:
     - !type:TileNotBlocked
+
+- type: construction
+  id: MindustryPowerLink
+  graph: MindustryPowerLinkGraph
+  startNode: start
+  targetNode: machine
+  category: construction-category-machines
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canBuildInImpassable: false
+  conditions:
+    - !type:TileNotBlocked

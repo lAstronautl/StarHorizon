@@ -15,6 +15,8 @@ ent-MindustryRiftBlock = постройка Mindustry
     .desc = Что-то, построенное по ту сторону разлома, в Mindustry. Её видно и в неё можно упереться, но живёт она там.
 ent-MindustryRiftConveyor = конвейер Mindustry
     .desc = Конвейер, построенный по ту сторону разлома, в Mindustry. Здесь он тоже везёт вещи.
+ent-MindustryPowerLink = силовой мост в Mindustry
+    .desc = Сверхпроводящий накопитель, который стоит на планете сразу в обеих играх. Подключён к высоковольтной сети здесь и к сети Mindustry там и выравнивает их заряд: энергия течёт туда, где её меньше.
 
 mindustry-rift-no-link = Нет связи с Mindustry.
 mindustry-rift-take-nothing = Брать нечего.

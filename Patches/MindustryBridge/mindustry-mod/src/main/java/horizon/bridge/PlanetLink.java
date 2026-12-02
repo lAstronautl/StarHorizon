@@ -31,7 +31,7 @@ import java.util.*;
  * Clients get the same data (`hb-planet`, `hb-planet-diff`) and draw every cell with SS14's own sprites (RiftClient).
  */
 public final class PlanetLink{
-    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8;
+    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8, POWER = 9;
     private static final int CORE_CLEAR = 3; // tiles kept clear around the core's centre
 
     private final BridgeServer bridge;
@@ -64,6 +64,7 @@ public final class PlanetLink{
             case "door": return DOOR;
             case "door-open": return DOOR_OPEN;
             case "storage": return STORAGE;
+            case "power": return POWER;
             default: return NONE;
         }
     }
@@ -78,6 +79,7 @@ public final class PlanetLink{
             case DOOR: return "door";
             case DOOR_OPEN: return "door-open";
             case STORAGE: return "storage";
+            case POWER: return "power";
             default: return "";
         }
     }
@@ -228,6 +230,42 @@ public final class PlanetLink{
         });
     }
 
+    // ---- power links ----
+
+    private int powerTicks;
+
+    /** How full each SS14 power link is here, twice a second: planet-power {links: [[x, y, stored, capacity]]}. */
+    private void sendPower(){
+        List<Object> links = new ArrayList<>();
+        for(int i = 0; i < kinds.length && links.size() < 500; i++){
+            if(kinds[i] != POWER) continue;
+            Tile tile = Vars.world.tile(i % width, i / width);
+            if(tile == null || !(tile.build instanceof RiftContent.PlanetPower.PlanetPowerBuild link)) continue;
+            links.add(Arrays.asList(i % width, i / width, Math.round(link.stored() * 100f) / 100f, link.block.consPower.capacity));
+        }
+        if(!links.isEmpty()) bridge.send(Json.object("type", "planet-power", "links", links));
+    }
+
+    /**
+     * SS14 evened out a link's charge: planet-power-move {moves: [[x, y, units]]}, to this side if positive. What
+     * doesn't fit here (or isn't here to give) goes back: planet-power-back {backs: [[x, y, units]]}.
+     */
+    public void handlePowerMove(Jval msg){
+        Jval moves = msg.get("moves");
+        if(!active || moves == null || !moves.isArray()) return;
+        List<Object> backs = new ArrayList<>();
+        for(Jval m : moves.asArray()){
+            if(!m.isArray() || m.asArray().size < 3) continue;
+            int x = m.asArray().get(0).asInt(), y = m.asArray().get(1).asInt();
+            float units = m.asArray().get(2).asFloat();
+            if(!Float.isFinite(units) || Math.abs(units) > 1e7f) continue;
+            Tile tile = x < 0 || y < 0 || x >= width || y >= height ? null : Vars.world.tile(x, y);
+            float left = tile != null && tile.build instanceof RiftContent.PlanetPower.PlanetPowerBuild link ? link.charge(units) : units;
+            if(Math.abs(left) > 0.01f) backs.add(Arrays.asList(x, y, Math.round(left * 100f) / 100f));
+        }
+        if(!backs.isEmpty()) bridge.send(Json.object("type", "planet-power-back", "backs", backs));
+    }
+
     /** Ore left in a cell, for tests and the console. */
     public float oreLeft(int x, int y){
         return !active || ores == null || x < 0 || y < 0 || x >= width || y >= height || ores[y * width + x] == null ? 0f : oreLeft[y * width + x];
@@ -254,6 +292,7 @@ public final class PlanetLink{
             case BUILDING: return RiftContent.planetBuilding;
             case DOOR: case DOOR_OPEN: return RiftContent.planetDoor;
             case STORAGE: return RiftContent.planetStorage;
+            case POWER: return RiftContent.planetPower;
             default: return Blocks.air;
         }
     }
@@ -274,11 +313,12 @@ public final class PlanetLink{
 
     /** Brings one map tile in line with the SS14 cell; Mindustry's own buildings on it stay. */
     private static boolean isTeamKind(int kind){
-        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE;
+        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE || kind == POWER;
     }
 
     private static boolean ours(Block block){
-        return block == RiftContent.planetBuilding || block == RiftContent.planetDoor || block == RiftContent.planetStorage;
+        return block == RiftContent.planetBuilding || block == RiftContent.planetDoor || block == RiftContent.planetStorage
+            || block == RiftContent.planetPower;
     }
 
     /** Brings one map tile in line with the SS14 cell; buildings Mindustry players put there stay. */
@@ -545,6 +585,10 @@ public final class PlanetLink{
         beltsOntoGround();
         flushDrops();
         flushStore();
+        if(++powerTicks >= 5){
+            powerTicks = 0;
+            sendPower();
+        }
 
         List<Object> hurt = new ArrayList<>();
         for(Map.Entry<String, mindustry.gen.Unit> e : mobs.entrySet()){

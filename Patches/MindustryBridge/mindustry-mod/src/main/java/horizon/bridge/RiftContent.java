@@ -110,7 +110,7 @@ public final class RiftContent{
      * Clients draw all of it with SS14's own sprites; these blocks' plain sprites only show until those arrive.
      */
     public static Floor planetGround, planetWater;
-    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage;
+    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage, planetPower;
 
     /**
      * SS14 rock holding ore, by the Mindustry item it gives: rock as planetRock is, but its units mine it as Mindustry
@@ -270,6 +270,37 @@ public final class RiftContent{
      * (as long as SS14 says there's room) and unloaders and drones take from it. What it holds lives in SS14 alone:
      * each put and take goes there (PlanetLink.storePut/storeTake) and comes back in SS14's next count.
      */
+    /**
+     * An SS14 power link on the planet map: a battery of the players' power grid (nodes and neighbours join it as any
+     * battery). Its charge here is its own, and the bridge evens it out with the SS14 battery's (PlanetLink), so power
+     * runs between the two grids.
+     */
+    public static class PlanetPower extends PlanetStructure{
+        public PlanetPower(String name, float capacity){
+            super(name, false);
+            hasPower = true;
+            outputsPower = true;
+            consumesPower = true;
+            canOverdrive = false;
+            flags = arc.struct.EnumSet.of(mindustry.world.meta.BlockFlag.battery);
+            consumePowerBuffered(capacity);
+        }
+
+        public class PlanetPowerBuild extends PlanetStructureBuild{
+            public float stored(){
+                return power.status * block.consPower.capacity;
+            }
+
+            /** Adds (or takes, if negative) up to this much; returns what didn't fit. */
+            public float charge(float amount){
+                float cap = block.consPower.capacity, now = stored();
+                float next = Math.max(0f, Math.min(cap, now + amount));
+                power.status = cap <= 0f ? 0f : next / cap;
+                return amount - (next - now);
+            }
+        }
+    }
+
     public static class PlanetStorage extends PlanetStructure{
         public PlanetStorage(String name){
             super(name, false);
@@ -336,6 +367,7 @@ public final class RiftContent{
             variants = 0;
             fillsTile = false; // no Mindustry darkness inside SS14 rock
         }};
+        planetPower = new PlanetPower("ss14-power", 4000f);
         for(Item ore : new Item[]{copper, lead, sand, coal, titanium, thorium, scrap}){
             planetOreRocks.put(ore, new StaticWall("ss14-rock-" + ore.name){{
                 variants = 0;
