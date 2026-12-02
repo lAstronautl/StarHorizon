@@ -139,6 +139,6 @@
       - id: WeaponWrapRollCarbon
       - id: WeaponWrapRollSynthwave
       - id: WeaponWrapRollHologram
-      - id: WeaponRifleAk
-      - id: WeaponPistolMk58
-      - id: WeaponSubMachineGunC20r
+      - id: NFWeaponRifleAssaultSm
+      - id: NFWeaponPistolMk58
+      - id: NFWeaponSubMachineGunC20r

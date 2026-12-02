@@ -14,8 +14,8 @@ namespace Content.IntegrationTests.Tests._Horizon;
 [TestFixture]
 public sealed class WeaponWrapTest
 {
-    private const string Gun = "WeaponRifleAk";
-    private const string WrappedGun = "WeaponRifleAkWrapped";
+    private const string Gun = "NFWeaponRifleAssaultSm";
+    private const string WrappedGun = "NFWeaponRifleAssaultSmWrapped";
 
     [Test]
     public async Task WrapAppliesShaderOnClient()

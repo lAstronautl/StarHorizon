@@ -27,7 +27,7 @@ PATTERNS = {"Solid": 0, "Camo": 1, "Stripes": 2, "Carbon": 3, "Gradient": 4, "Ho
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
-    ("АК", "Objects/Weapons/Guns/Rifles/ak.rsi", "base", "mag-0"),
+    ("Soland-Moss", "_NF/Objects/Weapons/Guns/Rifles/solandmoss.rsi", "base", "mag-0"),
     ("Mk58", "Objects/Weapons/Guns/Pistols/mk58.rsi", "base", "mag-0"),
     ("C-20r", "Objects/Weapons/Guns/SMGs/c20r.rsi", "base", "mag-0"),
     ("Лектер", "Objects/Weapons/Guns/Rifles/lecter.rsi", "base", "mag-0"),
