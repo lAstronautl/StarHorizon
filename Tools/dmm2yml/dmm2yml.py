@@ -907,6 +907,26 @@ def command_audit(args) -> int:
     return 0
 
 
+def command_editor(args) -> int:
+    import webbrowser
+
+    import editor
+    app = editor.Editor(args.dmm, args.mapping_dir, args.prototypes, args.codebase, args.z)
+    if args.table:
+        applied, added = app.load_table(args.table)
+        print(f"table {args.table}: applied {applied}, added {added}")
+    server = editor.serve(app, args.host, args.port)
+    url = f"http://{args.host}:{args.port}/"
+    print(f"{len(app.rows)} unmapped paths -- open {url}  (Ctrl+C to stop)")
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def command_decalmatch(args) -> int:
     import decalcheck
     import dmirender
@@ -1194,7 +1214,6 @@ def merge_table(
 ) -> int:
     """Append the decisions in `table` to the shared mapping files. Returns how many."""
     additions: dict[str, dict] = {"turf": {}, "decal": {}, "entity": {}}
-    skips: list[str] = []
 
     for dmm_path, row in table.items():
         kind = row.get("kind") or "entity"
@@ -1206,7 +1225,9 @@ def merge_table(
             log(f"skipped {dmm_path}: {result.problem}")
             continue
         if result.state == "skip":
-            skips.append(dmm_path)
+            # An exact "skip" rule, never an ignore.yml prefix: a prefix would
+            # also drop every already-mapped child of this path.
+            additions["turf" if kind == "turf" else "entity"][dmm_path] = mapping_rules.SKIP
         elif result.kind == "turf":
             # A turf answer may combine a tile and a wall entity with '+' (see
             # classify_answer) -- writing the raw string back verbatim would
@@ -1237,22 +1258,18 @@ def merge_table(
 
     written = 0
     for name, key in (("turfs.yml", "turf"), ("decals.yml", "decal"), ("entities.yml", "entity")):
+        path = os.path.join(mapping_dir, name)
+        existing = mapping_rules._load_yaml(path)
+        for dmm_path in [p for p in additions[key] if p in existing]:
+            log(f"kept the existing rule for {dmm_path} in {name} (edit it there to change it)")
+            del additions[key][dmm_path]
         if not additions[key]:
             continue
-        path = os.path.join(mapping_dir, name)
         with open(path, "a", encoding="utf-8") as handle:
             handle.write("\n# Added by dmm2yml merge\n")
             handle.write(yaml.safe_dump(additions[key], allow_unicode=True, sort_keys=True, default_flow_style=False))
         log(f"appended {len(additions[key])} rule(s) to {path}")
         written += len(additions[key])
-
-    if skips:
-        path = os.path.join(mapping_dir, "ignore.yml")
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write("\n# Added by dmm2yml merge\n")
-            handle.write(yaml.safe_dump(sorted(skips), allow_unicode=True, default_flow_style=False))
-        log(f"appended {len(skips)} ignore rule(s) to {path}")
-        written += len(skips)
 
     return written
 
@@ -1344,6 +1361,20 @@ def main(argv: list[str] | None = None) -> int:
     audit.add_argument("--only", nargs="+", choices=("exact", "inherited", "ignored", "unresolved"),
                        help="show only these statuses")
     audit.set_defaults(func=command_audit)
+
+    editor_parser = subparsers.add_parser(
+        "editor", help="visual table editor in the browser: see each unmapped object and pick its SS14 id",
+    )
+    editor_parser.add_argument("dmm", help="the .dmm file to work on")
+    editor_parser.add_argument("--mapping-dir", default=DEFAULT_MAPPING_DIR, help="directory holding the mapping files")
+    editor_parser.add_argument("--prototypes", default=DEFAULT_PROTOTYPES, help="Resources/Prototypes")
+    editor_parser.add_argument("--codebase", help="SS13 repo root with code/ and icons/ (default: two levels above the .dmm)")
+    editor_parser.add_argument("--table", help="CSV table to load on start")
+    editor_parser.add_argument("--z", type=int, default=None, help="z-level (default: the first one)")
+    editor_parser.add_argument("--host", default="127.0.0.1")
+    editor_parser.add_argument("--port", type=int, default=8714)
+    editor_parser.add_argument("--no-browser", action="store_true", help="don't open a browser window")
+    editor_parser.set_defaults(func=command_editor)
 
     decalmatch = subparsers.add_parser(
         "decalmatch", help="pixel-match every placed decal against SS14's and write exact rules only",

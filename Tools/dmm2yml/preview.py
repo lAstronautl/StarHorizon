@@ -118,18 +118,20 @@ def read_png(path: str) -> tuple[int, int, bytearray]:
     return width, height, rgba
 
 
-def write_png(path: str, width: int, height: int, rgba: bytearray) -> None:
+def encode_png(width: int, height: int, rgba: bytearray) -> bytes:
     stride = width * 4
     raw = b"".join(b"\x00" + bytes(rgba[row * stride:(row + 1) * stride]) for row in range(height))
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
 
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def write_png(path: str, width: int, height: int, rgba: bytearray) -> None:
     with open(path, "wb") as handle:
-        handle.write(b"\x89PNG\r\n\x1a\n")
-        handle.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)))
-        handle.write(chunk(b"IDAT", zlib.compress(raw, 6)))
-        handle.write(chunk(b"IEND", b""))
+        handle.write(encode_png(width, height, rgba))
 
 
 # ---------------------------------------------------------------- prototypes

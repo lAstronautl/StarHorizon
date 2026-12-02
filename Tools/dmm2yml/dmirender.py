@@ -10,6 +10,7 @@ icon changes (smoothing, overlays added in New()).
 
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import zlib
@@ -248,20 +249,25 @@ def _parse_description(text: str):
 _HIDDEN = ("/area", "/obj/landmark", "/obj/mapping_helper", "/obj/marker", "/obj/effect/landmark", "/obj/effect/mapping_helpers")
 
 
-def render(dmm: dmmparser.DmmMap, z_level: int, types: DmTypes, icons: Icons, output: str) -> int:
-    """Paint one z-level of a parsed .dmm to `output`. Returns atoms drawn."""
+def atom_frame(path: str, variables: dict, types: DmTypes, icons: Icons):
+    """(frame, width, height, tint) of one atom as BYOND would draw it, or None."""
+    icon = variables.get("icon") or types.get(path, "icon")
+    state = variables.get("icon_state", types.get(path, "icon_state", ""))
+    if not isinstance(icon, str):
+        return None
+    direction = variables.get("dir", types.get(path, "dir", 2))
+    got = icons.frame(icon, str(state), direction if isinstance(direction, int) else 2)
+    if got is None:
+        return None
+    tint = _hex(variables.get("color") or types.get(path, "color") or types.get(path, "stone_color"))
+    return got[0], got[1], got[2], tint
+
+
+def paint(dmm: dmmparser.DmmMap, z_level: int, types: DmTypes, icons: Icons,
+          bounds: tuple[int, int, int, int]) -> tuple[int, int, bytearray, int]:
+    """Paint the cells min_x..max_x, min_y..max_y of a z-level. Returns (w, h, RGBA, atoms drawn)."""
+    min_x, max_x, min_y, max_y = bounds
     s = icons.scale
-    cells = [(x, y) for (x, y, z) in dmm.grid if z == z_level]
-    min_x, max_x = min(x for x, _ in cells), max(x for x, _ in cells)
-    min_y, max_y = min(y for _, y in cells), max(y for _, y in cells)
-
-    def solid(x, y):
-        atoms = dmm.definitions[dmm.grid[(x, y, z_level)]]
-        return any(a.kind == "turf" and not a.path.startswith("/turf/space") for a in atoms)
-
-    solid_cells = [(x, y) for x, y in cells if solid(x, y)] or cells
-    min_x, max_x = min(x for x, _ in solid_cells), max(x for x, _ in solid_cells)
-    min_y, max_y = min(y for _, y in solid_cells), max(y for _, y in solid_cells)
     width, height = (max_x - min_x + 1) * s, (max_y - min_y + 1) * s
     canvas = bytearray(width * height * 4)
     for i in range(3, len(canvas), 4):
@@ -270,8 +276,9 @@ def render(dmm: dmmparser.DmmMap, z_level: int, types: DmTypes, icons: Icons, ou
     drawn = 0
     # A .dmm cell lists movables first and its turf (then area) last; paint the
     # turf first, then the rest in layer order, as BYOND would.
-    for (x, y, z), key in dmm.grid.items():
-        if z != z_level or not (min_x <= x <= max_x and min_y <= y <= max_y):
+    for x, y in itertools.product(range(min_x, max_x + 1), range(min_y, max_y + 1)):
+        key = dmm.grid.get((x, y, z_level))
+        if key is None:
             continue
         atoms = [a for a in dmm.definitions[key] if not a.path.startswith(_HIDDEN)]
         atoms.sort(key=lambda a: (a.kind != "turf", types.number(a.vars.get("layer", types.get(a.path, "layer", 3)))))
@@ -282,25 +289,33 @@ def render(dmm: dmmparser.DmmMap, z_level: int, types: DmTypes, icons: Icons, ou
             # are hidden by any intact floor tile in play, so don't draw them.
             if atom.kind != "turf" and types.number(atom.vars.get("level", types.get(atom.path, "level", 2)), 2) == 1:
                 continue
-            icon = atom.vars.get("icon") or types.get(atom.path, "icon")
-            state = atom.vars.get("icon_state", types.get(atom.path, "icon_state", ""))
-            if not isinstance(icon, str):
-                continue
-            direction = atom.vars.get("dir", types.get(atom.path, "dir", 2))
-            got = icons.frame(icon, str(state), direction if isinstance(direction, int) else 2)
+            got = atom_frame(atom.path, atom.vars, types, icons)
             if got is None:
                 continue
-            frame, fw, fh = got
+            frame, fw, fh, tint = got
             pixel_x = atom.vars.get("pixel_x", types.get(atom.path, "pixel_x", 0))
             pixel_y = atom.vars.get("pixel_y", types.get(atom.path, "pixel_y", 0))
             px = (x - min_x) * s + int((pixel_x if isinstance(pixel_x, (int, float)) else 0) * s / 32)
             py = (max_y - y) * s - (fh - s) - int((pixel_y if isinstance(pixel_y, (int, float)) else 0) * s / 32)
-            if fw != s or fh != s or not (0 <= px <= width - fw and 0 <= py <= height - fh):
-                if not (0 <= px <= width - fw and 0 <= py <= height - fh):
-                    continue
-            tint = _hex(atom.vars.get("color") or types.get(atom.path, "color") or types.get(atom.path, "stone_color"))
+            if not (0 <= px <= width - fw and 0 <= py <= height - fh):
+                continue
             _blit_any(canvas, width, frame, fw, fh, px, py, tint)
             drawn += 1
+    return width, height, canvas, drawn
+
+
+def render(dmm: dmmparser.DmmMap, z_level: int, types: DmTypes, icons: Icons, output: str) -> int:
+    """Paint one z-level of a parsed .dmm to `output`, cropped to its non-space turfs. Returns atoms drawn."""
+    cells = [(x, y) for (x, y, z) in dmm.grid if z == z_level]
+
+    def solid(x, y):
+        atoms = dmm.definitions[dmm.grid[(x, y, z_level)]]
+        return any(a.kind == "turf" and not a.path.startswith("/turf/space") for a in atoms)
+
+    solid_cells = [(x, y) for x, y in cells if solid(x, y)] or cells
+    bounds = (min(x for x, _ in solid_cells), max(x for x, _ in solid_cells),
+              min(y for _, y in solid_cells), max(y for _, y in solid_cells))
+    width, height, canvas, drawn = paint(dmm, z_level, types, icons, bounds)
     write_png(output, width, height, canvas)
     return drawn
 

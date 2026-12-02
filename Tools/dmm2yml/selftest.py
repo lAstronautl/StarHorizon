@@ -689,6 +689,28 @@ def check_merge_table(index) -> Result:
         if plain is None or plain.tile != "FloorSteel":
             problems.append(f"plain tile answer round-tripped as {plain!r}, expected tile='FloorSteel'")
 
+        # A skip must be an exact rule (an ignore.yml prefix would drop mapped
+        # children too), and merging the same table twice must not write a
+        # duplicate key the loader then refuses.
+        skip_table = {
+            "/obj/item/test_parent": {"dmm_path": "/obj/item/test_parent", "kind": "entity", "ss14_id": "skip", "color": ""},
+            "/obj/item/test_parent/child": {"dmm_path": "/obj/item/test_parent/child", "kind": "entity", "ss14_id": "Crowbar", "color": ""},
+        }
+        dmm2yml.merge_table(skip_table, directory, index, lambda *a: None)
+        dmm2yml.merge_table(skip_table, directory, index, lambda *a: None)
+        try:
+            again = mapping_rules.load(directory)
+        except Exception as error:
+            problems.append(f"merging twice broke the dictionary: {error}")
+        else:
+            if again.ignore:
+                problems.append("a skip answer was written to ignore.yml as a prefix")
+            if not again.resolve("/obj/item/test_parent", "entity").skipped and again.resolve("/obj/item/test_parent", "entity").rule.entities:
+                problems.append("the skipped path still resolves to something")
+            child = again.resolve("/obj/item/test_parent/child", "entity")
+            if child.rule is None or child.rule.entities != ["Crowbar"]:
+                problems.append("skipping a parent dropped its mapped child")
+
     return Result(
         "merge_table: combined tile+entity turf answers split correctly",
         not problems,
