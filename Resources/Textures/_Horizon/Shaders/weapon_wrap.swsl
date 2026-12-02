@@ -1,0 +1,90 @@
+// _Horizon: обёртка (скин) оружия.
+// Перекрашивает спрайт по яркости исходных пикселей (overlay), сохраняя объём, блики и контур.
+// Алгоритм продублирован в Tools/_Horizon/weapon_wrap_preview.py — при изменении правьте оба.
+//
+// pattern:
+// 0 = сплошной, 1 = камуфляж, 2 = полосы (тигр), 3 = карбон, 4 = градиент, 5 = голограмма
+
+uniform highp vec3 primary;
+uniform highp vec3 secondary;
+uniform highp vec3 tertiary;
+uniform highp float pattern;
+uniform highp float metallic;
+uniform highp float strength;
+
+highp float wrapHash(highp vec2 p)
+{
+    return fract(sin(p.x * 127.1 + p.y * 311.7) * 43758.5453);
+}
+
+highp float wrapNoise(highp vec2 p)
+{
+    highp vec2 i = floor(p);
+    highp vec2 f = p - i;
+    highp float a = wrapHash(i);
+    highp float b = wrapHash(i + vec2(1.0, 0.0));
+    highp float c = wrapHash(i + vec2(0.0, 1.0));
+    highp float d = wrapHash(i + vec2(1.0, 1.0));
+    highp vec2 u = f * f * (3.0 - 2.0 * f);
+    return (a + (b - a) * u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+}
+
+highp vec3 wrapHsv2Rgb(highp float h, highp float s, highp float v)
+{
+    highp vec3 p = abs(fract(vec3(h) + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return v * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), s);
+}
+
+void fragment()
+{
+    highp vec4 base = zTexture(UV);
+
+    // Пиксельные координаты (в атласе), чтобы узор лежал ровно по пикселям спрайта.
+    highp vec2 pix = floor(UV / TEXTURE_PIXEL_SIZE);
+    highp vec2 local = UV2;
+
+    highp float lum = dot(base.rgb, vec3(0.299, 0.587, 0.114));
+    highp float l = clamp((lum - 0.06) * 1.55, 0.0, 1.0);
+
+    highp vec3 c = primary;
+    if (pattern > 0.5 && pattern < 1.5)
+    {
+        highp float n = wrapNoise(pix / 4.0) * 0.65 + wrapNoise(pix / 2.0 + vec2(17.0, 3.0)) * 0.35;
+        c = n < 0.40 ? secondary : (n < 0.64 ? primary : tertiary);
+    }
+    else if (pattern < 2.5 && pattern > 1.5)
+    {
+        highp float s = fract((pix.x + pix.y * 0.7 + wrapNoise(pix / 3.0) * 3.0) / 6.0);
+        c = s < 0.30 ? secondary : primary;
+    }
+    else if (pattern < 3.5 && pattern > 2.5)
+    {
+        highp float cell = mod(floor(pix.x / 2.0) + floor(pix.y / 2.0), 2.0);
+        highp float weave = mod(pix.x + pix.y, 2.0) * 0.35;
+        c = mix(primary, secondary, clamp(cell * 0.75 + weave, 0.0, 1.0));
+    }
+    else if (pattern < 4.5 && pattern > 3.5)
+    {
+        c = mix(primary, secondary, smoothstep(0.1, 0.9, local.x));
+    }
+    else if (pattern > 4.5)
+    {
+        // У перевёрнутого UV2.y в Robust направление другое, на анимацию это не влияет.
+        c = wrapHsv2Rgb(fract(local.x * 0.9 + local.y * 0.35 + TIME * 0.25), 0.55, 1.0);
+    }
+
+    // overlay
+    highp vec3 lo = 2.0 * l * c;
+    highp vec3 hi = vec3(1.0) - 2.0 * (1.0 - l) * (vec3(1.0) - c);
+    highp vec3 res = l < 0.5 ? lo : hi;
+
+    if (metallic > 0.5)
+    {
+        highp float spec = pow(l, 3.0) * 0.75;
+        res = res * (0.75 + 0.35 * l) + spec * mix(vec3(1.0), c, 0.35);
+    }
+
+    // Очень тёмные пиксели (контур) не трогаем.
+    highp float k = smoothstep(0.05, 0.13, lum) * strength;
+    COLOR = vec4(mix(base.rgb, clamp(res, 0.0, 1.0), k), base.a);
+}

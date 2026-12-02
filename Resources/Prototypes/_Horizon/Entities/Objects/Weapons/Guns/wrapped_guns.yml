@@ -1,0 +1,26 @@
+# _Horizon: оружие с заводской (случайной) обёрткой, которую нельзя снять.
+
+- type: entity
+  parent: WeaponRifleAk
+  id: WeaponRifleAkWrapped
+  suffix: Заводская обёртка
+  components:
+  - type: RandomWeaponWrap
+
+- type: entity
+  parent: WeaponPistolMk58
+  id: WeaponPistolMk58Wrapped
+  suffix: Заводская обёртка
+  components:
+  - type: RandomWeaponWrap
+
+- type: entity
+  parent: WeaponSubMachineGunC20r
+  id: WeaponSubMachineGunC20rWrapped
+  suffix: Заводская обёртка, камуфляж
+  components:
+  - type: RandomWeaponWrap
+    wraps:
+    - Desert
+    - Woodland
+    - Urban

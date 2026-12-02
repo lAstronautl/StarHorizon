@@ -1,0 +1,166 @@
+using Content.Shared.DoAfter;
+using Content.Shared.Examine;
+using Content.Shared.Interaction;
+using Content.Shared.Item;
+using Content.Shared.Popups;
+using Content.Shared.Verbs;
+using Content.Shared.Weapons.Ranged.Components;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
+
+namespace Content.Shared._Horizon.WeaponWrap;
+
+/// <summary>
+/// Обёртки (скины) для оружия: нанесение рулоном, снятие, осмотр.
+/// Визуал — в клиентском WeaponWrapSystem, случайные заводские обёртки — в серверном.
+/// </summary>
+public abstract class SharedWeaponWrapSystem : EntitySystem
+{
+    [Dependency] private readonly IPrototypeManager _proto = default!;
+    [Dependency] private readonly SharedAudioSystem _audio = default!;
+    [Dependency] private readonly SharedDoAfterSystem _doAfter = default!;
+    [Dependency] private readonly SharedItemSystem _item = default!;
+    [Dependency] private readonly SharedPopupSystem _popup = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<WeaponWrapItemComponent, AfterInteractEvent>(OnAfterInteract);
+        SubscribeLocalEvent<WeaponWrapItemComponent, WeaponWrapApplyDoAfterEvent>(OnApplyDoAfter);
+        SubscribeLocalEvent<WeaponWrapItemComponent, ExaminedEvent>(OnItemExamined);
+
+        SubscribeLocalEvent<WeaponWrapComponent, ExaminedEvent>(OnExamined);
+        SubscribeLocalEvent<WeaponWrapComponent, GetVerbsEvent<Verb>>(OnGetVerbs);
+        SubscribeLocalEvent<WeaponWrapComponent, WeaponWrapRemoveDoAfterEvent>(OnRemoveDoAfter);
+    }
+
+    /// <summary>
+    /// Можно ли обернуть эту сущность.
+    /// </summary>
+    public bool CanWrap(EntityUid target)
+    {
+        return HasComp<GunComponent>(target);
+    }
+
+    /// <summary>
+    /// Наносит обёртку на оружие (или снимает, если <paramref name="wrap"/> == null).
+    /// </summary>
+    public void SetWrap(EntityUid uid, ProtoId<WeaponWrapPrototype>? wrap, bool removable = true)
+    {
+        var comp = EnsureComp<WeaponWrapComponent>(uid);
+        comp.Wrap = wrap;
+        comp.Removable = removable;
+        Dirty(uid, comp);
+        _item.VisualsChanged(uid);
+    }
+
+    private void OnAfterInteract(Entity<WeaponWrapItemComponent> ent, ref AfterInteractEvent args)
+    {
+        if (args.Handled || !args.CanReach || args.Target is not { } target)
+            return;
+
+        if (!CanWrap(target))
+            return;
+
+        args.Handled = true;
+
+        if (TryComp<WeaponWrapComponent>(target, out var existing) && existing.Wrap != null)
+        {
+            if (!existing.Removable)
+            {
+                _popup.PopupClient(Loc.GetString("weapon-wrap-popup-factory"), target, args.User);
+                return;
+            }
+
+            if (existing.Wrap == ent.Comp.Wrap)
+            {
+                _popup.PopupClient(Loc.GetString("weapon-wrap-popup-same"), target, args.User);
+                return;
+            }
+        }
+
+        var doAfter = new DoAfterArgs(EntityManager, args.User, ent.Comp.ApplyTime,
+            new WeaponWrapApplyDoAfterEvent(), ent, target: target, used: ent)
+        {
+            BreakOnMove = true,
+            BreakOnDamage = true,
+            NeedHand = true,
+        };
+
+        if (_doAfter.TryStartDoAfter(doAfter))
+            _popup.PopupClient(Loc.GetString("weapon-wrap-popup-start", ("target", target)), target, args.User);
+    }
+
+    private void OnApplyDoAfter(Entity<WeaponWrapItemComponent> ent, ref WeaponWrapApplyDoAfterEvent args)
+    {
+        if (args.Handled || args.Cancelled || args.Target is not { } target)
+            return;
+
+        if (!CanWrap(target) ||
+            TryComp<WeaponWrapComponent>(target, out var existing) && existing.Wrap != null && !existing.Removable)
+            return;
+
+        args.Handled = true;
+
+        SetWrap(target, ent.Comp.Wrap);
+        _audio.PlayPredicted(ent.Comp.ApplySound, target, args.User);
+        _popup.PopupClient(Loc.GetString("weapon-wrap-popup-applied", ("target", target)), target, args.User);
+        PredictedQueueDel(ent.Owner);
+    }
+
+    private void OnGetVerbs(Entity<WeaponWrapComponent> ent, ref GetVerbsEvent<Verb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract || ent.Comp.Wrap == null || !ent.Comp.Removable)
+            return;
+
+        var user = args.User;
+        var target = ent.Owner;
+        var delay = ent.Comp.RemoveTime;
+
+        args.Verbs.Add(new Verb
+        {
+            Text = Loc.GetString("weapon-wrap-verb-remove"),
+            Icon = new SpriteSpecifier.Texture(new ResPath("/Textures/Interface/VerbIcons/knife.svg.192dpi.png")),
+            Act = () =>
+            {
+                var doAfter = new DoAfterArgs(EntityManager, user, delay,
+                    new WeaponWrapRemoveDoAfterEvent(), target, target: target)
+                {
+                    BreakOnMove = true,
+                    BreakOnDamage = true,
+                    NeedHand = true,
+                };
+                _doAfter.TryStartDoAfter(doAfter);
+            },
+        });
+    }
+
+    private void OnRemoveDoAfter(Entity<WeaponWrapComponent> ent, ref WeaponWrapRemoveDoAfterEvent args)
+    {
+        if (args.Handled || args.Cancelled || ent.Comp.Wrap == null || !ent.Comp.Removable)
+            return;
+
+        args.Handled = true;
+        SetWrap(ent, null);
+        _popup.PopupClient(Loc.GetString("weapon-wrap-popup-removed", ("target", ent.Owner)), ent, args.User);
+    }
+
+    private void OnExamined(Entity<WeaponWrapComponent> ent, ref ExaminedEvent args)
+    {
+        if (ent.Comp.Wrap is not { } wrapId || !_proto.Resolve(wrapId, out var wrap))
+            return;
+
+        var key = ent.Comp.Removable ? "weapon-wrap-examine" : "weapon-wrap-examine-factory";
+        args.PushMarkup(Loc.GetString(key, ("name", Loc.GetString(wrap.Name))));
+    }
+
+    private void OnItemExamined(Entity<WeaponWrapItemComponent> ent, ref ExaminedEvent args)
+    {
+        if (!_proto.Resolve(ent.Comp.Wrap, out var wrap))
+            return;
+
+        args.PushMarkup(Loc.GetString("weapon-wrap-item-examine", ("name", Loc.GetString(wrap.Name))));
+    }
+}

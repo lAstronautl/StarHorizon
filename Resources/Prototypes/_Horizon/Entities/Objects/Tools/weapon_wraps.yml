@@ -1,0 +1,144 @@
+# _Horizon: рулоны плёнки для обёртки оружия. Клик рулоном по огнестрельному оружию наносит обёртку.
+# Узор рулона рисуется тем же шейдером WeaponWrap, что и на оружии (слой "film").
+
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: BaseWeaponWrapRoll
+  name: рулон плёнки для оружия
+  description: Виниловая плёнка, чтобы обернуть оружие. Кликните рулоном по оружию, чтобы нанести.
+  components:
+  - type: Sprite
+    sprite: _Horizon/Objects/Tools/weapon_wrap.rsi
+    layers:
+    - state: roll
+    - state: film
+      map: [ "film" ]
+    - state: shine
+  - type: Item
+    size: Small
+  - type: StaticPrice
+    price: 250
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollArctic
+  name: рулон плёнки «Арктика»
+  components:
+  - type: WeaponWrapItem
+    wrap: Arctic
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDesert
+  name: рулон плёнки «Пустынный камуфляж»
+  components:
+  - type: WeaponWrapItem
+    wrap: Desert
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollWoodland
+  name: рулон плёнки «Лесной камуфляж»
+  components:
+  - type: WeaponWrapItem
+    wrap: Woodland
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollUrban
+  name: рулон плёнки «Городской камуфляж»
+  components:
+  - type: WeaponWrapItem
+    wrap: Urban
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCobalt
+  name: рулон плёнки «Кобальт»
+  components:
+  - type: WeaponWrapItem
+    wrap: Cobalt
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCrimson
+  name: рулон плёнки «Багровый»
+  components:
+  - type: WeaponWrapItem
+    wrap: Crimson
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGold
+  name: рулон плёнки «Золото»
+  components:
+  - type: WeaponWrapItem
+    wrap: Gold
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTiger
+  name: рулон плёнки «Тигр»
+  components:
+  - type: WeaponWrapItem
+    wrap: Tiger
+  - type: StaticPrice
+    price: 350
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCarbon
+  name: рулон плёнки «Карбон»
+  components:
+  - type: WeaponWrapItem
+    wrap: Carbon
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSynthwave
+  name: рулон плёнки «Синтвейв»
+  components:
+  - type: WeaponWrapItem
+    wrap: Synthwave
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollHologram
+  name: рулон плёнки «Голограмма»
+  components:
+  - type: WeaponWrapItem
+    wrap: Hologram
+  - type: StaticPrice
+    price: 900
+
+# Ящик со всеми обёртками — тестовый стенд для проверки в игре.
+- type: entity
+  parent: CratePlastic
+  id: CrateWeaponWraps
+  name: ящик плёнок для оружия
+  description: Полный набор виниловых обёрток для оружия.
+  suffix: Обёртки, тест
+  components:
+  - type: StorageFill
+    contents:
+      - id: WeaponWrapRollArctic
+      - id: WeaponWrapRollDesert
+      - id: WeaponWrapRollWoodland
+      - id: WeaponWrapRollUrban
+      - id: WeaponWrapRollCobalt
+      - id: WeaponWrapRollCrimson
+      - id: WeaponWrapRollGold
+      - id: WeaponWrapRollTiger
+      - id: WeaponWrapRollCarbon
+      - id: WeaponWrapRollSynthwave
+      - id: WeaponWrapRollHologram
+      - id: WeaponRifleAk
+      - id: WeaponPistolMk58
+      - id: WeaponSubMachineGunC20r

@@ -27,3 +27,16 @@
   id: ShiftStartBackground
   kind: source
   path: "/Textures/_Horizon/Shaders/shift_start_bg.swsl"
+
+# _Horizon: обёртки (скины) оружия, см. Resources/Prototypes/_Horizon/WeaponWrap/wraps.yml
+- type: shader
+  id: WeaponWrap
+  kind: source
+  path: "/Textures/_Horizon/Shaders/weapon_wrap.swsl"
+  params:
+    primary: 1, 1, 1
+    secondary: 1, 1, 1
+    tertiary: 1, 1, 1
+    pattern: 0
+    metallic: 0
+    strength: 0.92

@@ -1,0 +1,71 @@
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._Horizon.WeaponWrap;
+
+/// <summary>
+/// Обёртка (скин) для оружия. Перекрашивает основной слой спрайта оружия шейдером WeaponWrap.
+/// </summary>
+[Prototype("weaponWrap")]
+public sealed partial class WeaponWrapPrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    /// <summary>
+    /// Название обёртки (для осмотра и названий рулонов).
+    /// </summary>
+    [DataField(required: true)]
+    public LocId Name;
+
+    [DataField]
+    public WeaponWrapPattern Pattern = WeaponWrapPattern.Solid;
+
+    /// <summary>
+    /// Основной цвет.
+    /// </summary>
+    [DataField]
+    public Color Primary = Color.White;
+
+    /// <summary>
+    /// Второй цвет узора. Если не задан — равен основному.
+    /// </summary>
+    [DataField]
+    public Color? Secondary;
+
+    /// <summary>
+    /// Третий цвет узора (камуфляж). Если не задан — равен второму.
+    /// </summary>
+    [DataField]
+    public Color? Tertiary;
+
+    /// <summary>
+    /// Металлический блеск (усиленные блики).
+    /// </summary>
+    [DataField]
+    public bool Metallic;
+
+    /// <summary>
+    /// Насколько сильно обёртка перекрывает исходный спрайт (0..1).
+    /// </summary>
+    [DataField]
+    public float Strength = 0.92f;
+
+    /// <summary>
+    /// Цвет, которым тонируются спрайты в руках и на теле (туда параметризованный шейдер не передать).
+    /// </summary>
+    [DataField]
+    public Color? InhandColor;
+
+    public Color SecondaryColor => Secondary ?? Primary;
+    public Color TertiaryColor => Tertiary ?? SecondaryColor;
+}
+
+public enum WeaponWrapPattern : byte
+{
+    Solid = 0,
+    Camo = 1,
+    Stripes = 2,
+    Carbon = 3,
+    Gradient = 4,
+    Hologram = 5,
+}

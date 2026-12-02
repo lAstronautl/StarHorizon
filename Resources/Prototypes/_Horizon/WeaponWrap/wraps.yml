@@ -1,0 +1,94 @@
+# _Horizon: обёртки (скины) для оружия.
+# Цвет накладывается шейдером WeaponWrap на слой GunVisualLayers.Base по яркости исходного спрайта,
+# поэтому объём, блики и контур оружия сохраняются.
+# Превью: python3 Tools/_Horizon/weapon_wrap_preview.py
+
+- type: weaponWrap
+  id: Arctic
+  name: weapon-wrap-arctic
+  pattern: Solid
+  primary: "#DCE9F0"
+  inhandColor: "#E4EEF4"
+
+- type: weaponWrap
+  id: Desert
+  name: weapon-wrap-desert
+  pattern: Camo
+  primary: "#C9A66B"
+  secondary: "#6E4F28"
+  tertiary: "#EEDDB0"
+  inhandColor: "#D2B47E"
+
+- type: weaponWrap
+  id: Woodland
+  name: weapon-wrap-woodland
+  pattern: Camo
+  primary: "#5C7236"
+  secondary: "#232D14"
+  tertiary: "#9A8550"
+  inhandColor: "#6F8248"
+
+- type: weaponWrap
+  id: Urban
+  name: weapon-wrap-urban
+  pattern: Camo
+  primary: "#8E9BA6"
+  secondary: "#343A42"
+  tertiary: "#E2E7EB"
+  inhandColor: "#9AA2A8"
+
+- type: weaponWrap
+  id: Cobalt
+  name: weapon-wrap-cobalt
+  pattern: Solid
+  primary: "#2F67E0"
+  metallic: true
+  inhandColor: "#5A85E6"
+
+- type: weaponWrap
+  id: Crimson
+  name: weapon-wrap-crimson
+  pattern: Solid
+  primary: "#C01F35"
+  inhandColor: "#C84556"
+
+- type: weaponWrap
+  id: Gold
+  name: weapon-wrap-gold
+  pattern: Solid
+  primary: "#E8B93C"
+  metallic: true
+  inhandColor: "#E8C35E"
+
+- type: weaponWrap
+  id: Tiger
+  name: weapon-wrap-tiger
+  pattern: Stripes
+  primary: "#E8821E"
+  secondary: "#1B1B1B"
+  inhandColor: "#D98A3C"
+
+- type: weaponWrap
+  id: Carbon
+  name: weapon-wrap-carbon
+  pattern: Carbon
+  primary: "#555863"
+  secondary: "#111214"
+  metallic: true
+  inhandColor: "#6A6B70"
+
+- type: weaponWrap
+  id: Synthwave
+  name: weapon-wrap-synthwave
+  pattern: Gradient
+  primary: "#B23CFF"
+  secondary: "#24D8FF"
+  inhandColor: "#9A7CFF"
+
+- type: weaponWrap
+  id: Hologram
+  name: weapon-wrap-hologram
+  pattern: Hologram
+  primary: "#FFFFFF"
+  metallic: true
+  inhandColor: "#B8E8FF"
