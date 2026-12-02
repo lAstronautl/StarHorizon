@@ -1795,6 +1795,115 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// End to end on the planet with a real Mindustry server (same HORIZON_MINDUSTRY_E2E as below): SS14 copper on an
+    /// SS14 belt goes into a Mindustry container, a Mindustry unloader and belt carry it out onto SS14's ground, and
+    /// an SS14 autolathe takes it as steel.
+    /// </summary>
+    [Test]
+    public async Task RealMindustryPlanetItemChain()
+    {
+        var spec = Environment.GetEnvironmentVariable("HORIZON_MINDUSTRY_E2E");
+        if (string.IsNullOrEmpty(spec))
+            Assert.Ignore("Set HORIZON_MINDUSTRY_E2E to run against a real Mindustry server.");
+
+        var parts = spec!.Split(';');
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 48));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        await Enable(pair, parts[0], parts[1]);
+        Assert.That(await RunUntil(pair, () => bridge.Connected, 20f), "Should connect to the real Mindustry server");
+        Assert.That(await RunUntil(pair, () => bridge.PlanetLink != null, 30f), "SS14 should send its planet");
+        var link = bridge.PlanetLink!.Value;
+        await pair.RunTicksSync(Ticks(pair, 5f)); // Mindustry builds the planet map
+
+        // A strip cleared for it: SS14 belt at x-1, Mindustry container (2x2) at x, unloader at x+2, belt at x+3,
+        // ground at x+4.
+        var spot = (X: 8, Y: 12);
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var from = link.Origin + new Vector2i(spot.X - 2, spot.Y - 1);
+            entMan.System<Content.Server.Parallax.BiomeSystem>().ReserveTiles(planet,
+                new Box2(from, from + new Vector2i(9, 4)).Enlarged(-0.1f), new List<(Vector2i, Tile)>());
+            for (var dx = -2; dx <= 6; dx++)
+                for (var dy = -1; dy <= 2; dy++)
+                    foreach (var thing in maps.GetAnchoredEntities(planet, grid, link.Origin + new Vector2i(spot.X + dx, spot.Y + dy)).ToList())
+                        entMan.DeleteEntity(thing);
+        });
+        await pair.RunTicksSync(Ticks(pair, 2f)); // Mindustry hears the strip is clear
+
+        EntityUid belt = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            for (var dx = -2; dx <= 6; dx++)
+                for (var dy = -1; dy <= 2; dy++)
+                    maps.SetTile(planet, grid, link.Origin + new Vector2i(spot.X + dx, spot.Y + dy), steel);
+            belt = entMan.SpawnEntity("ConveyorBelt", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(spot.X - 1, spot.Y)));
+            entMan.System<SharedTransformSystem>().SetLocalRotation(belt, Angle.FromDegrees(90));
+            var conveyor = entMan.GetComponent<Content.Shared.Conveyor.ConveyorComponent>(belt);
+            conveyor.State = Content.Shared.Conveyor.ConveyorState.Forward;
+            conveyor.Powered = true;
+            var (pos, rot) = entMan.System<SharedTransformSystem>().GetWorldPositionRotation(belt);
+            Assert.That((pos + rot.ToWorldVec() - (Vector2) link.Origin).X, Is.EqualTo(spot.X + 0.5f).Within(0.1f), "the belt runs east");
+        });
+
+        await File.AppendAllTextAsync(parts[2],
+            $"js Vars.world.tile({spot.X},{spot.Y}).setNet(Blocks.container, Team.sharded, 0); " +
+            $"Vars.world.tile({spot.X + 2},{spot.Y}).setNet(Blocks.unloader, Team.sharded, 0); " +
+            $"Vars.world.tile({spot.X + 2},{spot.Y}).build.configure(Items.copper); " +
+            $"Vars.world.tile({spot.X + 3},{spot.Y}).setNet(Blocks.conveyor, Team.sharded, 0); \"chain placed\"\n");
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.ContainsKey(link.Origin + new Vector2i(spot.X, spot.Y)), 20f),
+            "the Mindustry container stands on the planet in SS14");
+
+        await server.WaitPost(() =>
+            entMan.System<SharedStackSystem>().SetCount(entMan.SpawnEntity("MindustryCopper1", entMan.GetComponent<TransformComponent>(belt).Coordinates), 10));
+
+        // Out on the ground at x+4: copper that went through Mindustry.
+        var ground = link.Origin + new Vector2i(spot.X + 4, spot.Y);
+        List<EntityUid> landed = new();
+        Assert.That(await RunUntil(pair, () =>
+        {
+            landed.Clear();
+            var q = entMan.EntityQueryEnumerator<StackComponent, TransformComponent>();
+            while (q.MoveNext(out var uid, out var st, out var xf))
+            {
+                if (st.StackTypeId != "MindustryCopper" || xf.MapUid != planet || xf.ParentUid != xf.GridUid)
+                    continue;
+                var p = entMan.System<SharedTransformSystem>().GetWorldPosition(xf);
+                if ((int) MathF.Floor(p.X) == ground.X && (int) MathF.Floor(p.Y) == ground.Y)
+                    landed.Add(uid);
+            }
+            return landed.Count >= 5;
+        }, 60f), "copper should come out of Mindustry onto SS14's ground");
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var lathe = entMan.SpawnEntity("Autolathe", maps.GridTileToLocal(planet, grid, link.Origin + new Vector2i(spot.X + 5, spot.Y + 2)));
+            entMan.RemoveComponent<Content.Server.Power.Components.ApcPowerReceiverComponent>(lathe);
+            var user = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(planet, grid, ground));
+            var materials = entMan.System<Content.Shared.Materials.SharedMaterialStorageSystem>();
+            foreach (var copper in landed)
+                Assert.That(materials.TryInsertMaterialEntity(user, copper, lathe));
+            Assert.That(materials.GetMaterialAmount(lathe, "Steel"), Is.EqualTo(landed.Count * 25));
+        });
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// End to end with a real Mindustry dedicated server running the horizon-bridge mod and a map.
     /// HORIZON_MINDUSTRY_E2E = "host:port;token;FIFO piped into the Mindustry server console[;Mindustry server log]".
     /// </summary>
