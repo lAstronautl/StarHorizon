@@ -110,7 +110,7 @@ public final class RiftContent{
      * Clients draw all of it with SS14's own sprites; these blocks' plain sprites only show until those arrive.
      */
     public static Floor planetGround, planetWater;
-    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor;
+    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage;
 
     /**
      * An SS14 mob on the planet map (crew of NanoTrasen on the Sharded team, Syndicate on the aggressors'): a unit
@@ -258,6 +258,64 @@ public final class RiftContent{
         }
     }
 
+    /**
+     * An SS14 locker, closet or crate standing on the planet map: a Sharded storage for Mindustry's logistics. It
+     * shows what SS14 has inside it (things with a Mindustry item: copper, lead...), belts and players put into it
+     * (as long as SS14 says there's room) and unloaders and drones take from it. What it holds lives in SS14 alone:
+     * each put and take goes there (PlanetLink.storePut/storeTake) and comes back in SS14's next count.
+     */
+    public static class PlanetStorage extends PlanetStructure{
+        public PlanetStorage(String name){
+            super(name, false);
+            hasItems = true;
+            acceptsItems = true;
+            unloadable = true;
+            itemCapacity = 100000;
+            update = false;
+        }
+
+        public class PlanetStorageBuild extends PlanetStructureBuild{
+            /** Room SS14 last reported, less what was put in since. */
+            public int free;
+
+            private int room(Item item){
+                PlanetLink planet = HorizonBridgeMod.bridge == null ? null : HorizonBridgeMod.bridge.planet;
+                return planet == null || !planet.landsOnGround(item) ? 0 : Math.max(0, free);
+            }
+
+            @Override
+            public boolean acceptItem(Building source, Item item){
+                return (source == null || source.team == team) && room(item) > 0;
+            }
+
+            @Override
+            public void handleItem(Building source, Item item){
+                handleStack(item, 1, null);
+            }
+
+            @Override
+            public int acceptStack(Item item, int amount, mindustry.gen.Teamc source){
+                return Math.min(amount, room(item));
+            }
+
+            @Override
+            public void handleStack(Item item, int amount, mindustry.gen.Teamc source){
+                if(amount <= 0 || HorizonBridgeMod.bridge == null) return;
+                free -= amount;
+                HorizonBridgeMod.bridge.planet.storePut(this, item, amount);
+            }
+
+            @Override
+            public int removeStack(Item item, int amount){
+                int n = Math.min(items.get(item), amount);
+                if(n <= 0 || HorizonBridgeMod.bridge == null) return 0;
+                items.remove(item, n);
+                HorizonBridgeMod.bridge.planet.storeTake(this, item, n);
+                return n;
+            }
+        }
+    }
+
     public static void load(){
         planetGround = new Floor("ss14-ground", 0);
         planetWater = new Floor("ss14-water", 0){{
@@ -314,6 +372,7 @@ public final class RiftContent{
 
         planetBuilding = new PlanetStructure("ss14-building", false);
         planetDoor = new PlanetDoor("ss14-door");
+        planetStorage = new PlanetStorage("ss14-storage");
         planetDeco = new Prop("ss14-deco"){
             {
                 solid = false;             // lamps, chairs and the like: units walk through

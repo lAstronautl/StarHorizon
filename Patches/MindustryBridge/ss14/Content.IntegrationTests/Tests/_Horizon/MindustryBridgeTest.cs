@@ -1295,6 +1295,78 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
+    /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
+    /// </summary>
+    [Test]
+    public async Task PlanetStoragesServeMindustry()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .First(p => p.X > 2 && p.Y > 2 && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 1));
+
+        EntityUid locker = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var at = link.Origin + new Vector2i(spot.X, spot.Y);
+            maps.SetTile(planet, grid, at, new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId));
+            locker = entMan.SpawnEntity("LockerSteel", maps.GridTileToLocal(planet, grid, at));
+            entMan.System<SharedTransformSystem>().AnchorEntity(locker);
+            var copper = entMan.SpawnEntity("MindustryCopper1", maps.GridTileToLocal(planet, grid, at));
+            entMan.System<SharedStackSystem>().SetCount(copper, 10);
+            Assert.That(entMan.System<Content.Shared.Storage.EntitySystems.SharedEntityStorageSystem>().Insert(copper, locker));
+        });
+
+        Assert.That(await RunUntil(pair, () =>
+            fake.Take("planet-diff") is { } d && ((JsonArray) d["cells"]!).OfType<JsonArray>()
+                .Any(c => (int) c[0]! == spot.X && (int) c[1]! == spot.Y && (string) c[2]! == "storage"), 20f), "the locker goes over as a storage");
+
+        JsonArray? StoreIn(JsonObject m) => ((JsonArray) m["stores"]!).OfType<JsonArray>()
+            .FirstOrDefault(e => (int) e[0]! == spot.X && (int) e[1]! == spot.Y);
+        JsonObject? stores = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("planet-stores") is { } m && StoreIn(m) is { } e && (int?) ((JsonObject) e[3]!)["copper"] == 10)
+                stores = m;
+            return stores != null;
+        }, 20f), "Mindustry should hear of the ten copper inside");
+        Assert.That((int) StoreIn(stores!)![2]!, Is.GreaterThan(0), "with room left");
+
+        // Mindustry puts five lead in and takes four copper out.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-store", ["seq"] = 1,
+            ["puts"] = new JsonArray(new JsonArray(spot.X, spot.Y, "lead", 5)),
+            ["takes"] = new JsonArray(new JsonArray(spot.X, spot.Y, "copper", 4)),
+        });
+        Assert.That(await RunUntil(pair, () =>
+            fake.Take("planet-stores") is { } m && (long) m["seq"]! == 1 && StoreIn(m) is { } e
+            && (int?) ((JsonObject) e[3]!)["copper"] == 6 && (int?) ((JsonObject) e[3]!)["lead"] == 5, 20f),
+            "the locker should hold six copper and five lead, counted up to that put");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 door on the planet works as a Mindustry door: it goes over shut (<c>door</c>), Mindustry asks it open
     /// for its own side (<c>planet-door</c>), the real door opens here and goes back as <c>door-open</c>, and shut again.
     /// </summary>

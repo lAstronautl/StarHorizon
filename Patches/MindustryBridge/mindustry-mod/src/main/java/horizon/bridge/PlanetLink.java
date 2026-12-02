@@ -30,7 +30,7 @@ import java.util.*;
  * Clients get the same data (`hb-planet`, `hb-planet-diff`) and draw every cell with SS14's own sprites (RiftClient).
  */
 public final class PlanetLink{
-    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7;
+    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8;
     private static final int CORE_CLEAR = 3; // tiles kept clear around the core's centre
 
     private final BridgeServer bridge;
@@ -59,6 +59,7 @@ public final class PlanetLink{
             case "building": return BUILDING;
             case "door": return DOOR;
             case "door-open": return DOOR_OPEN;
+            case "storage": return STORAGE;
             default: return NONE;
         }
     }
@@ -72,6 +73,7 @@ public final class PlanetLink{
             case BUILDING: return "building";
             case DOOR: return "door";
             case DOOR_OPEN: return "door-open";
+            case STORAGE: return "storage";
             default: return "";
         }
     }
@@ -194,6 +196,7 @@ public final class PlanetLink{
             case DECO: return RiftContent.planetDeco;
             case BUILDING: return RiftContent.planetBuilding;
             case DOOR: case DOOR_OPEN: return RiftContent.planetDoor;
+            case STORAGE: return RiftContent.planetStorage;
             default: return Blocks.air;
         }
     }
@@ -208,11 +211,11 @@ public final class PlanetLink{
 
     /** Brings one map tile in line with the SS14 cell; Mindustry's own buildings on it stay. */
     private static boolean isTeamKind(int kind){
-        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN;
+        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE;
     }
 
     private static boolean ours(Block block){
-        return block == RiftContent.planetBuilding || block == RiftContent.planetDoor;
+        return block == RiftContent.planetBuilding || block == RiftContent.planetDoor || block == RiftContent.planetStorage;
     }
 
     /** Brings one map tile in line with the SS14 cell; buildings Mindustry players put there stay. */
@@ -478,6 +481,7 @@ public final class PlanetLink{
         if(!active || !bridge.connected() || Vars.world.width() != width || Vars.world.height() != height) return;
         beltsOntoGround();
         flushDrops();
+        flushStore();
 
         List<Object> hurt = new ArrayList<>();
         for(Map.Entry<String, mindustry.gen.Unit> e : mobs.entrySet()){
@@ -535,7 +539,7 @@ public final class PlanetLink{
     /** Most things a belt piles up on one SS14 tile before it stops, like a blocked belt. */
     private static final int PILE = 8;
 
-    private boolean landsOnGround(mindustry.type.Item item){
+    boolean landsOnGround(mindustry.type.Item item){
         return RiftContent.parcelSlot(item) >= 0 || groundItems.contains(item.name);
     }
 
@@ -593,6 +597,67 @@ public final class PlanetLink{
         bridge.send(Json.object("type", "planet-drop", "drops", new ArrayList<>(drops)));
         drops.clear();
         dropsAt.clear();
+    }
+
+    // ---- SS14 storages ----
+
+    /** Number of the last put or take sent to an SS14 storage. */
+    private long storeSeq;
+    /** Puts and takes sent since: [seq, x, y, item, amount], amount below zero for a take. */
+    private final ArrayDeque<Object[]> storeSent = new ArrayDeque<>();
+    private final List<Object> storePuts = new ArrayList<>(), storeTakes = new ArrayList<>();
+
+    void storePut(RiftContent.PlanetStorage.PlanetStorageBuild b, mindustry.type.Item item, int amount){
+        storePuts.add(Arrays.asList((int)b.tile.x, (int)b.tile.y, item.name, amount));
+        storeSent.add(new Object[]{storeSeq + 1, (int)b.tile.x, (int)b.tile.y, item, amount});
+        int slot = RiftContent.parcelSlot(item);
+        if(slot >= 0) bridge.freeParcel(slot); // the thing itself goes into the storage in SS14
+    }
+
+    void storeTake(RiftContent.PlanetStorage.PlanetStorageBuild b, mindustry.type.Item item, int amount){
+        storeTakes.add(Arrays.asList((int)b.tile.x, (int)b.tile.y, item.name, amount));
+        storeSent.add(new Object[]{storeSeq + 1, (int)b.tile.x, (int)b.tile.y, item, -amount});
+    }
+
+    /** Sends the puts and takes since the last flush as one numbered message: planet-store {seq, puts, takes}. */
+    private void flushStore(){
+        if(storePuts.isEmpty() && storeTakes.isEmpty()) return;
+        storeSeq++;
+        bridge.send(Json.object("type", "planet-store", "seq", storeSeq, "puts", new ArrayList<>(storePuts), "takes", new ArrayList<>(storeTakes)));
+        storePuts.clear();
+        storeTakes.clear();
+    }
+
+    /**
+     * What SS14's storages on the planet hold now (planet-stores {seq, stores: [[x, y, free, {item: count}]]}),
+     * after every put and take up to {@code seq}: each storage shows that, less what was taken and put since.
+     */
+    public void handleStores(Jval msg){
+        if(!active || Vars.world.width() != width) return;
+        long seq = msg.getLong("seq", 0);
+        while(!storeSent.isEmpty() && (long)storeSent.peek()[0] <= seq) storeSent.poll();
+        Jval list = msg.get("stores");
+        if(list == null || !list.isArray()) return;
+        for(Jval e : list.asArray()){
+            if(!e.isArray() || e.asArray().size < 4) continue;
+            Tile tile = Vars.world.tile(e.asArray().get(0).asInt(), e.asArray().get(1).asInt());
+            if(tile == null || !(tile.build instanceof RiftContent.PlanetStorage.PlanetStorageBuild b)) continue;
+            b.items.clear();
+            b.free = e.asArray().get(2).asInt();
+            Jval counts = e.asArray().get(3);
+            if(counts != null && counts.isObject()){
+                for(var c : counts.asObject()){
+                    mindustry.type.Item item = Vars.content.item(c.key);
+                    if(item != null) b.items.add(item, Math.max(0, c.value.asInt()));
+                }
+            }
+            for(Object[] sent : storeSent){
+                if((int)sent[1] != tile.x || (int)sent[2] != tile.y) continue;
+                int amount = (int)sent[4];
+                if(amount < 0) b.items.remove((mindustry.type.Item)sent[3], Math.min(-amount, b.items.get((mindustry.type.Item)sent[3])));
+                else b.free -= amount;
+            }
+        }
     }
 
     // ---- SS14 things lying on the planet ----

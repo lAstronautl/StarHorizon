@@ -45,7 +45,7 @@ public sealed partial class MindustryBridgeSystem
     [Dependency] private readonly SharedDoorSystem _doors = default!;
 
     private const float PlanetInterval = 0.5f;
-    private const string Rock = "rock", Tree = "tree", Water = "water", Deco = "deco", Building = "building", Door = "door", DoorOpen = "door-open";
+    private const string Rock = "rock", Tree = "tree", Water = "water", Deco = "deco", Building = "building", Door = "door", DoorOpen = "door-open", StorageKind = "storage";
 
     private bool _planetSynced;
     private float _planetAccumulator;
@@ -144,6 +144,7 @@ public sealed partial class MindustryBridgeSystem
 
         FlushPlanetDiff();
         SendPlanetLoose();
+        SendPlanetStores();
     }
 
     private bool FindPlanet()
@@ -201,7 +202,9 @@ public sealed partial class MindustryBridgeSystem
         else if (comps.ContainsKey("Door"))
             kind = Door;                            // a Sharded door: shut to enemies, opens for its own side
         else if (BlocksMobs(comps))
-            kind = Building;                        // a Sharded building enemies shoot down
+            kind = comps.ContainsKey("EntityStorage")
+                ? StorageKind                       // a locker or crate: a storage for Mindustry's logistics
+                : Building;                         // a Sharded building enemies shoot down
         else
             kind = Deco;                            // lights, chairs...: walked through in SS14, walked through here
 
@@ -209,7 +212,7 @@ public sealed partial class MindustryBridgeSystem
         return kind;
     }
 
-    private static int Rank(string? kind) => kind switch { Water => 6, Rock => 5, Building => 4, Door => 3, Tree => 2, Deco => 1, _ => 0 };
+    private static int Rank(string? kind) => kind switch { Water => 6, Rock => 5, Building or StorageKind => 4, Door => 3, Tree => 2, Deco => 1, _ => 0 };
 
     private const int MobMask = (int) (CollisionGroup.Impassable | CollisionGroup.MidImpassable
                                        | CollisionGroup.HighImpassable | CollisionGroup.LowImpassable);
@@ -449,6 +452,7 @@ public sealed partial class MindustryBridgeSystem
         });
         _planetSynced = true;
         _lastPlanetLoose = null;
+        _lastPlanetStores = null;
         Log.Info($"Sent the planet to Mindustry: {size}x{size} from {_planetOrigin}, {cells.Count} things on it");
     }
 
@@ -605,7 +609,7 @@ public sealed partial class MindustryBridgeSystem
 
         var tile = _planetOrigin + new Vector2i(x, y);
         var (_, proto, real, all) = PlanetCell(tile);
-        if (proto == null || KindOf(proto) is not (Tree or Deco or Building or Door))
+        if (proto == null || KindOf(proto) is not (Tree or Deco or Building or StorageKind or Door))
             return;
 
         // Built over by a drone: everything on the tile just goes (a window's grille too), so its building fits.
@@ -670,7 +674,7 @@ public sealed partial class MindustryBridgeSystem
                 continue;
 
             var (_, proto, real, _) = PlanetCell(_planetOrigin + new Vector2i(x, y));
-            if (real is not { } target || proto == null || KindOf(proto) is not (Building or Door))
+            if (real is not { } target || proto == null || KindOf(proto) is not (Building or StorageKind or Door))
                 continue;
 
             var damage = new Content.Shared.Damage.DamageSpecifier();
