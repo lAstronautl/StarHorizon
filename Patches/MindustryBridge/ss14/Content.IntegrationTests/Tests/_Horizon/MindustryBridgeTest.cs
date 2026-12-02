@@ -1053,6 +1053,37 @@ public sealed class MindustryBridgeTest
             entMan.GetComponent<DamageableComponent>(wall).Damage.DamageDict.GetValueOrDefault("Piercing") > FixedPoint2.Zero),
             "the shot should damage the SS14 wall");
 
+        // The drone builds over the wall: it goes without leaving a girder.
+        fake.Send(new JsonObject { ["type"] = "planet-break", ["x"] = open.X, ["y"] = open.Y, ["replace"] = true });
+        Assert.That(await RunUntil(pair, () => entMan.Deleted(wall)), "a Mindustry building takes the wall's place");
+        await server.WaitAssertion(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var anchored = maps.GetAnchoredEntities(planet, grid, link.Origin + new Vector2i(open.X, open.Y)).ToList();
+            Assert.That(anchored, Is.Empty, "no girder is left when a wall is built over");
+        });
+
+        // A Mindustry 2x2 building on the planet stands in SS14 as solid stand-ins on all its tiles.
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(open.X, open.Y, "block", 0, 2, new JsonArray(new JsonArray("md:block:kiln", "kiln.png")))),
+        });
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.Count == 4), "the kiln covers four tiles");
+        await server.WaitAssertion(() =>
+        {
+            foreach (var proxy in bridge.PlanetProxies.Values)
+            {
+                Assert.That(entMan.GetComponent<TransformComponent>(proxy).Anchored, "stand-ins are anchored");
+                Assert.That(entMan.GetComponent<Robust.Shared.Physics.Components.PhysicsComponent>(proxy).Hard, "and solid, so nothing is built over them");
+            }
+        });
+
+        // Taken down in Mindustry: gone here.
+        fake.Send(new JsonObject { ["type"] = "planet-builds", ["builds"] = new JsonArray() });
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.Count == 0));
+
         await Disable(pair);
         await pair.CleanReturnAsync();
     }

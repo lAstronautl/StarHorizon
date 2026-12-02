@@ -305,6 +305,7 @@ public class BridgeServer{
 
     /** Runs every half second on the game thread. */
     public void tick(){
+        planet.sendBuilds();
         if(socket == null) return;
         long now = System.currentTimeMillis();
 
@@ -511,7 +512,7 @@ public class BridgeServer{
         return found;
     }
 
-    private static String kindOf(Block block){
+    static String kindOf(Block block){
         if(block instanceof Conveyor) return "conveyor";
         if(block instanceof Wall) return "wall";
         return "block";
@@ -534,7 +535,7 @@ public class BridgeServer{
     }
 
     /** A block's layers for the SS14 side: [key, file] each, bottom first. */
-    private List<Object> layers(Block block){
+    List<Object> layers(Block block){
         List<Object> out = new ArrayList<>();
         List<String> names = sprites == null ? Collections.emptyList() : sprites.iconLayers(block);
         if(names.isEmpty()) names = Collections.singletonList(region(block.name, block.name + "-0-0", block.name + "-full"));

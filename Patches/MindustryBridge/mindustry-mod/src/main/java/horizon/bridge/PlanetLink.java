@@ -114,6 +114,7 @@ public final class PlanetLink{
             }
         }
 
+        lastBuilds = ""; // SS14 (re)connected: it needs our buildings again
         boolean rebuild = !active || w != width || h != height || Vars.state.isMenu() || Vars.world.width() != w || Vars.world.height() != h;
         width = w;
         height = h;
@@ -320,6 +321,52 @@ public final class PlanetLink{
                 bridge.relay("hb-planet", clientJson());
             }
         }), 2f);
+    }
+
+    /**
+     * A drone started building over SS14 things (trees, small things, SS14 buildings; rock can't be built over):
+     * its building takes their place, and they go in SS14 too, without debris.
+     */
+    public void onBuildBegin(Tile tile, boolean breaking){
+        if(!active || breaking || tile == null || tile.build == null) return;
+        Block block = tile.build instanceof mindustry.world.blocks.ConstructBlock.ConstructBuild c && c.current != null ? c.current : tile.block();
+        int offset = -(block.size - 1) / 2;
+        List<Object> cells = new ArrayList<>();
+        for(int dx = 0; dx < block.size; dx++){
+            for(int dy = 0; dy < block.size; dy++){
+                int x = tile.x + offset + dx, y = tile.y + offset + dy;
+                if(x < 0 || y < 0 || x >= width || y >= height) continue;
+                int i = y * width + x;
+                if(kinds[i] != TREE && kinds[i] != DECO && !isTeamKind(kinds[i])) continue;
+                kinds[i] = NONE;
+                lookOf[i] = -1;
+                bridge.send(Json.object("type", "planet-break", "x", x, "y", y, "replace", true));
+                cells.add(Arrays.asList(x, y, "", -1));
+            }
+        }
+        if(!cells.isEmpty()) bridge.relay("hb-planet-diff", Json.object("cells", cells));
+    }
+
+    private String lastBuilds = "";
+
+    /**
+     * The players' own buildings on the planet, so SS14 shows them and nobody there builds over them:
+     * planet-builds {builds: [[x, y, kind, rot, size, layers]]}, sent when they change.
+     */
+    public void sendBuilds(){
+        if(!active || !bridge.connected() || Vars.world.width() != width || Vars.world.height() != height) return;
+        List<Object> builds = new ArrayList<>();
+        // All the team's buildings: Groups.build holds only those that update (no walls).
+        Vars.state.rules.defaultTeam.data().buildings.each(b -> {
+            if(b.team != Vars.state.rules.defaultTeam || ours(b.block) || b.block == RiftContent.rift || b.block == RiftContent.structure) return;
+            if(b.tile.x >= width || b.tile.y >= height || builds.size() >= 4000) return;
+            boolean turned = b.block.rotate && b.block.rotateDraw && b.block.rotateDrawEditor;
+            builds.add(Arrays.asList((int)b.tile.x, (int)b.tile.y, BridgeServer.kindOf(b.block), turned ? b.rotation * 90 : 0, b.block.size, bridge.layers(b.block)));
+        });
+        String json = Json.object("type", "planet-builds", "builds", builds);
+        if(json.equals(lastBuilds)) return;
+        lastBuilds = json;
+        bridge.send(json);
     }
 
     /** A drone broke something standing on the planet: it goes in SS14 too. */

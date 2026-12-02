@@ -124,6 +124,7 @@ public final class RiftContent{
             size = 1;
             solid = !passable;
             hasShadow = false; // the SS14 sprite is drawn over it, a Mindustry shadow would only darken it
+            alwaysReplace = true; // the player's drone builds its own in its place (and it goes in SS14)
             update = false;
             destructible = true;
             health = 1000;

@@ -369,6 +369,7 @@ public sealed partial class MindustryBridgeSystem
 
     private void SendPlanet()
     {
+        ClearPlanetProxies();
         if (!FindPlanet() || _conn == null)
             return;
 
@@ -507,12 +508,23 @@ public sealed partial class MindustryBridgeSystem
             return;
 
         var tile = _planetOrigin + new Vector2i(x, y);
-        var (_, proto, real, _) = PlanetCell(tile);
+        var (_, proto, real, all) = PlanetCell(tile);
         if (proto == null || KindOf(proto) is not (Tree or Deco or Building or Door))
             return;
 
-        if (real is { } uid)
-            _destructible.DestroyEntity(uid);
+        // Built over by a drone: everything on the tile just goes (a window's grille too), so its building fits.
+        // Broken by a drone: the thing breaks as it would here (a wall leaves a girder).
+        var replaced = (bool?) message["replace"] == true;
+        if (replaced)
+        {
+            foreach (var (_, thing) in all)
+            {
+                if (thing is { } uid && !TerminatingOrDeleted(uid))
+                    QueueDel(uid);
+            }
+        }
+        else if (real is { } broken)
+            _destructible.DestroyEntity(broken);
         else
             _biome.ReserveTiles(map, new Box2(tile, tile + Vector2i.One).Enlarged(-0.1f), new List<(Vector2i, Tile)>());
 
@@ -550,4 +562,138 @@ public sealed partial class MindustryBridgeSystem
             _damageable.TryChangeDamage(target, damage);
         }
     }
+
+    #region Mindustry buildings on the planet
+
+    /// <summary>
+    /// Stand-ins for the Mindustry players' buildings on the planet, by planet tile: solid, drawn with Mindustry's
+    /// sprites (the rift's proxies), so SS14 sees them and nobody builds over them.
+    /// </summary>
+    private readonly Dictionary<Vector2i, EntityUid> _planetProxies = new();
+
+    public IReadOnlyDictionary<Vector2i, EntityUid> PlanetProxies => _planetProxies;
+
+    private void ClearPlanetProxies()
+    {
+        foreach (var proxy in _planetProxies.Values)
+        {
+            if (!TerminatingOrDeleted(proxy))
+                QueueDel(proxy);
+        }
+
+        _planetProxies.Clear();
+    }
+
+    /// <summary>
+    /// The grid and tile a planet tile is on: the outpost's (or another grid's) where it covers the planet, else the
+    /// planet's own, whose tile is laid first if it isn't spawned yet.
+    /// </summary>
+    private (EntityUid Grid, MapGridComponent Comp, Vector2i Indices)? PlanetAnchor(Vector2i tile)
+    {
+        var map = _planetMap!.Value;
+        var center = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+        foreach (var gridUid in _planetGrids)
+        {
+            if (TerminatingOrDeleted(gridUid) || !TryComp(gridUid, out MapGridComponent? grid))
+                continue;
+            var local = Vector2.Transform(center, _transform.GetInvWorldMatrix(gridUid));
+            var indices = new Vector2i((int) MathF.Floor(local.X / grid.TileSize), (int) MathF.Floor(local.Y / grid.TileSize));
+            if (_map.TryGetTileRef(gridUid, grid, indices, out var tileRef) && !tileRef.Tile.IsEmpty)
+                return (gridUid, grid, indices);
+        }
+
+        var mapGrid = Comp<MapGridComponent>(map);
+        if (!_map.TryGetTileRef(map, mapGrid, tile, out var own) || own.Tile.IsEmpty)
+            _biome.ReserveTiles(map, new Box2(tile, tile + Vector2i.One).Enlarged(-0.1f), new List<(Vector2i, Tile)>());
+        if (!_map.TryGetTileRef(map, mapGrid, tile, out own) || own.Tile.IsEmpty)
+            return null;
+        return (map, mapGrid, tile);
+    }
+
+    /// <summary>
+    /// The Mindustry players' buildings on the planet: <c>[x, y, kind, rot, size, layers]</c>, x and y the
+    /// building's own tile in the square. Each covered tile gets a stand-in; one SS14 holds keeps its own thing.
+    /// </summary>
+    private void HandlePlanetBuilds(JsonObject message)
+    {
+        if (!_planetSynced || _planetMap == null || message["builds"] is not JsonArray builds)
+            return;
+
+        var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size)>();
+        foreach (var node in builds)
+        {
+            if (node is not JsonArray b || b.Count < 6 || (int?) b[0] is not { } x || (int?) b[1] is not { } y
+                || (string?) b[2] is not { } kind || (float?) b[3] is not { } rotation || (int?) b[4] is not { } size
+                || size is < 1 or > 6 || b[5] is not JsonArray layers || wanted.Count > 20000)
+                continue;
+
+            var keys = new List<string>();
+            var files = new List<string>();
+            foreach (var l in layers)
+            {
+                if (l is JsonArray layer && layer.Count >= 2 && (string?) layer[0] is { } key && (string?) layer[1] is { } file
+                    && keys.Count < MaxProxyLayers)
+                {
+                    keys.Add(key);
+                    files.Add(file);
+                    RequestMindustrySprite(key);
+                }
+            }
+
+            if (keys.Count == 0)
+                continue;
+
+            var offset = -(size - 1) / 2;
+            for (var dx = 0; dx < size; dx++)
+            {
+                for (var dy = 0; dy < size; dy++)
+                {
+                    var cx = x + offset + dx;
+                    var cy = y + offset + dy;
+                    if (cx < 0 || cy < 0 || cx >= _planetSize || cy >= _planetSize)
+                        continue;
+                    var main = cx == x && cy == y;
+                    wanted[_planetOrigin + new Vector2i(cx, cy)] = (main ? kind : "part", keys, files, rotation, size);
+                }
+            }
+        }
+
+        foreach (var (tile, proxy) in _planetProxies.ToArray())
+        {
+            if (!TerminatingOrDeleted(proxy) && wanted.TryGetValue(tile, out var want)
+                && TryComp<MindustryRiftProxyComponent>(proxy, out var comp)
+                && comp.Kind == want.Kind && comp.LayerKeys.SequenceEqual(want.Keys) && MathHelper.CloseTo(comp.Rotation, want.Rotation))
+                continue;
+
+            if (!TerminatingOrDeleted(proxy))
+                QueueDel(proxy);
+            _planetProxies.Remove(tile);
+        }
+
+        foreach (var (tile, want) in wanted)
+        {
+            // A tile an SS14 thing holds keeps it (it was built after the Mindustry building, or the replace is
+            // still on its way); markers and things under the floor don't count.
+            if (_planetProxies.ContainsKey(tile) || PlanetCell(tile).Real != null || PlanetAnchor(tile) is not { } anchor)
+                continue;
+
+            var conveyor = want.Kind == "conveyor";
+            var proxy = Spawn(conveyor ? ProxyConveyorPrototype : ProxyBlockPrototype,
+                _map.GridTileToLocal(anchor.Grid, anchor.Comp, anchor.Indices));
+            _transform.SetLocalRotation(proxy, conveyor ? FromMindustryRotation((int) MathF.Round(want.Rotation / 90f)) : Angle.Zero);
+
+            var comp = EnsureComp<MindustryRiftProxyComponent>(proxy);
+            comp.Kind = want.Kind;
+            comp.Key = want.Keys[0];
+            comp.File = want.Files[0];
+            comp.LayerKeys = want.Keys;
+            comp.LayerFiles = want.Files;
+            comp.Rotation = want.Rotation;
+            comp.Size = want.Size;
+            Dirty(proxy, comp);
+            _planetProxies[tile] = proxy;
+        }
+    }
+
+    #endregion
 }
