@@ -424,6 +424,7 @@ def walk(
             rule = resolution.rule
 
             if kind == "turf":
+                rule = rule.for_state(atom.vars.get("icon_state"))
                 if rule.tile:
                     variants = index.variants(rule.tile)
                     variant = 0 if variant_mode == "zero" else tile_variant(tile_x, tile_y, variants)

@@ -82,7 +82,23 @@
 
 # code/turf/floors.dm: icon_state "floor" -- the bare default station floor.
 /turf/simulated/floor: FloorSteel
-/turf/unsimulated/floor: FloorSteel
+# The bare floor is also the one mappers repaint per instance most often
+# (icon_state set in the map: ~1900 across the debris field), so its byState
+# covers the common repaints instead of drawing all of them as steel.
+/turf/unsimulated/floor:
+  tile: FloorSteel
+  byState:
+    sand: FloorDesert
+    plating_dusty: Plating
+    plating_dusty2: Plating
+    plating_dusty3: Plating
+    plating: Plating
+    track_1: FloorDark
+    track_2: FloorDark
+    rainbow_road: FloorClown
+    black: FloorDark
+    white: FloorWhite
+    grass: FloorGrass
 
 # Solid colour floor families (code/turf/floors.dm -- white/black/red/blue/
 # yellow/green/purple), each with /side and /corner trim subtypes folded on
@@ -424,7 +440,17 @@
   tile: FloorSnow
   entity: FloorSnowChasm
 /turf/unsimulated/floor/grass: FloorGrass
-/turf/unsimulated/floor/carpet: FloorCarpetOffice
+# Goonstation carpets are coloured per instance (icon_state fred*/fblue*/
+# fpurple*); SS14 lays carpet as an entity over a floor tile, in colours.
+/turf/unsimulated/floor/carpet:
+  tile: FloorCarpetOffice
+  byState:
+    fred1: {tile: FloorSteel, entity: Carpet}
+    fred2: {tile: FloorSteel, entity: Carpet}
+    fblue1: {tile: FloorSteel, entity: CarpetBlue}
+    fblue2: {tile: FloorSteel, entity: CarpetBlue}
+    fpurple1: {tile: FloorSteel, entity: CarpetPurple}
+    fpurple2: {tile: FloorSteel, entity: CarpetPurple}
 # martian.dmi "floor1" is dark-maroon organic flooring (Goonstation's
 # martians are fleshy), not red sand.
 /turf/unsimulated/floor/martian: FloorFlesh
@@ -464,3 +490,26 @@
 # yellow); no honey tile in SS14, the golden brass floor is the closest look.
 /turf/unsimulated/floor/setpieces/hivefloor: FloorBrassFilled
 /turf/unsimulated/floor/honeyblocks: FloorBrassFilled
+
+# Station floors that fell back to plain FloorSteel (counts over pod_wars,
+# neon, z3, z5 from `audit --kind turf`), most visible next to `render13`:
+/turf/simulated/floor/grime: FloorSteelDirty
+/turf/simulated/floor/industrial: FloorSteelDirty
+/turf/simulated/floor/shuttlebay: FloorTechMaint
+/turf/simulated/floor/sanitary: FloorWhiteMini
+/turf/simulated/floor/specialroom/medbay: FloorWhite
+/turf/simulated/floor/specialroom/cafeteria: FloorKitchen
+/turf/simulated/floor/specialroom/arcade: FloorArcadeBlue
+/turf/simulated/floor/specialroom/chapel: FloorDark
+/turf/unsimulated/floor/specialroom/chapel: FloorDark
+/turf/simulated/floor/longtile/black: FloorDarkMono
+/turf/simulated/floor/darkblue: FloorDark
+/turf/simulated/floor/void: FloorDark
+/turf/simulated/floor/grass: FloorGrass
+/turf/simulated/floor/airless/circuit: FloorGreenCircuit
+# Two-tone floors: "<colour>white" is a white floor with a coloured trim
+# (render13 shows them mostly white), so it becomes white; "redblack" keeps
+# its dominant red.
+/turf/simulated/floor/purplewhite: FloorWhite
+/turf/simulated/floor/redblack: FloorRedMono
+/turf/simulated/floor/bluewhite: FloorWhite

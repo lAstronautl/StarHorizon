@@ -20,7 +20,7 @@ from preview import _blit, read_png, write_png
 # ---------------------------------------------------------------- DM source
 
 _TYPE_ROOTS = ("datum", "atom", "obj", "turf", "mob", "area")
-_ASSIGN = re.compile(r"^(icon|icon_state|dir|pixel_x|pixel_y|layer|invisibility|plane|color|stone_color)\s*=\s*(.+?)\s*(//.*)?$")
+_ASSIGN = re.compile(r"^(icon|icon_state|dir|pixel_x|pixel_y|layer|invisibility|plane|color|stone_color|level)\s*=\s*(.+?)\s*(//.*)?$")
 _NAME = re.compile(r"^/?[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*)*$")
 _SKIP_SEGMENTS = {"proc", "verb", "var", "tmp", "static", "global", "const"}
 _DIRS = {"NORTH": 1, "SOUTH": 2, "EAST": 4, "WEST": 8, "NORTHEAST": 5, "NORTHWEST": 9, "SOUTHEAST": 6, "SOUTHWEST": 10}
@@ -253,6 +253,10 @@ def render(dmm: dmmparser.DmmMap, z_level: int, types: DmTypes, icons: Icons, ou
         atoms.sort(key=lambda a: (a.kind != "turf", types.number(a.vars.get("layer", types.get(a.path, "layer", 3)))))
         for atom in atoms:
             if types.number(types.get(atom.path, "invisibility", 0), 1) > 0:
+                continue
+            # level = 1 is BYOND's "under the floor": pipes, cables and the like
+            # are hidden by any intact floor tile in play, so don't draw them.
+            if atom.kind != "turf" and types.number(atom.vars.get("level", types.get(atom.path, "level", 2)), 2) == 1:
                 continue
             icon = atom.vars.get("icon") or types.get(atom.path, "icon")
             state = atom.vars.get("icon_state", types.get(atom.path, "icon_state", ""))

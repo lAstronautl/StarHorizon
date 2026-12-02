@@ -51,6 +51,13 @@ class MappingError(Exception):
 class TurfRule:
     tile: str | None = None
     entity: str | None = None
+    # A map can repaint one turf type per instance (icon_state = "sand" on a
+    # plain /turf/unsimulated/floor); byState picks a different answer for
+    # those instead of the path's own.
+    by_state: dict[str, "TurfRule"] = field(default_factory=dict)
+
+    def for_state(self, state) -> "TurfRule":
+        return self.by_state.get(state, self) if isinstance(state, str) else self
 
 
 @dataclass
@@ -202,7 +209,11 @@ def _parse_turf(path: str, raw: Any) -> TurfRule:
     if isinstance(raw, str):
         return TurfRule(tile=raw)
     if isinstance(raw, dict):
-        return TurfRule(tile=raw.get("tile"), entity=raw.get("entity"))
+        states_raw = raw.get("byState") or {}
+        if not isinstance(states_raw, dict):
+            raise MappingError(f"{path}: byState must be a mapping of icon_state -> rule")
+        by_state = {str(state): _parse_turf(f"{path} byState {state}", answer) for state, answer in states_raw.items()}
+        return TurfRule(tile=raw.get("tile"), entity=raw.get("entity"), by_state=by_state)
     raise MappingError(f"{path}: a turf rule must be a tile id or a mapping, got {type(raw).__name__}")
 
 

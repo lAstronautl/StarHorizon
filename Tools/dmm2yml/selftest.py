@@ -267,6 +267,19 @@ def check_preview_png() -> Result:
     return Result("preview: PNG round-trip", ok, "5x3 RGBA image survives write/read" if ok else "pixels changed")
 
 
+def check_turf_by_state() -> Result:
+    """A turf rule's byState must pick the instance's icon_state answer, else the path's."""
+    rule = mapping_rules._parse_turf("/turf/x", {"tile": "FloorSteel", "byState": {"sand": "FloorDesert", "rug": {"tile": "FloorSteel", "entity": "Carpet"}}})
+    problems = []
+    if rule.for_state("sand").tile != "FloorDesert":
+        problems.append("byState sand not applied")
+    if rule.for_state("rug").entity != "Carpet":
+        problems.append("byState tile+entity answer lost its entity")
+    if rule.for_state("other").tile != "FloorSteel" or rule.for_state(None).tile != "FloorSteel":
+        problems.append("an unlisted or missing icon_state did not fall back to the path's own tile")
+    return Result("turfs: byState follows a per-instance icon_state", not problems, "; ".join(problems) or "listed, unlisted and missing states behave")
+
+
 def check_orientation(mapping_set) -> Result:
     """`wall` and `dir` must not be confused -- they are 180 degrees apart."""
     problems = []
@@ -671,10 +684,12 @@ def check_dictionaries(mapping_set, index) -> Result:
     problems = []
 
     for path, rule in mapping_set.turfs.items():
-        if rule.tile and not index.has(protoindex.TILE, rule.tile):
-            problems.append(f"{path}: no tile {rule.tile}")
-        if rule.entity and not index.has(protoindex.ENTITY, rule.entity):
-            problems.append(f"{path}: no entity {rule.entity}")
+        for state, variant in [("", rule)] + list(rule.by_state.items()):
+            where = f"{path} byState {state}" if state else path
+            if variant.tile and not index.has(protoindex.TILE, variant.tile):
+                problems.append(f"{where}: no tile {variant.tile}")
+            if variant.entity and not index.has(protoindex.ENTITY, variant.entity):
+                problems.append(f"{where}: no entity {variant.entity}")
 
     for path, rule in mapping_set.decals.items():
         ids = set(rule.dirs.values()) | set(rule.ids)
@@ -1423,6 +1438,7 @@ def run(repo_root: str, mapping_dir: str, prototypes_dir: str) -> list[Result]:
         ("audit: exact vs inherited decal rules", lambda: check_audit(mapping_set)),
         ("table: skip drops only the exact path", lambda: check_table_skip_is_exact(mapping_set, index)),
         ("preview: PNG round-trip", lambda: check_preview_png()),
+        ("turfs: byState follows a per-instance icon_state", lambda: check_turf_by_state()),
         ("orientation: wall vs dir", lambda: check_orientation(mapping_set)),
         ("orientation: wall: auto derives the wall side from pixel_x/pixel_y", lambda: check_pixel_direction()),
         ("turfs: a skipped turf is covered with a stopgap tile, not left as a hole", lambda: check_stopgap_tile(index)),
