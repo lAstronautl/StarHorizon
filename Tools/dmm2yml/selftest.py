@@ -280,6 +280,23 @@ def check_turf_by_state() -> Result:
     return Result("turfs: byState follows a per-instance icon_state", not problems, "; ".join(problems) or "listed, unlisted and missing states behave")
 
 
+def check_exact_decals() -> Result:
+    """exact_decals: only a decal's own exact rule draws it; no parent rule, no entity stand-in."""
+    ms = mapping_rules.MappingSet()
+    ms.exact_decals = True
+    ms.decals["/obj/decal/line"] = mapping_rules._parse_decal("/obj/decal/line", {"byState": {"tile1": {"dirs": {1: "TechN"}}}})
+    ms.entities["/obj/decal/blood"] = mapping_rules.EntityRule(entities=["PuddleBlood"])
+    problems = []
+    if ms.resolve("/obj/decal/line/red", "decal").rule is not None:
+        problems.append("a child decal inherited its parent's rule")
+    if ms.resolve("/obj/decal/blood", "decal").rule is not None:
+        problems.append("a decal fell back to an entity stand-in")
+    own = ms.resolve("/obj/decal/line", "decal").rule
+    if own is None or own.for_state("tile1").ids_for(1) != ["TechN"] or own.for_state(None).ids_for(1):
+        problems.append("the exact rule's byState was not honoured (or an unlisted state drew something)")
+    return Result("decals: exact_decals draws only verified exact rules", not problems, "; ".join(problems) or "no inheritance, no stand-ins, byState honoured")
+
+
 def check_orientation(mapping_set) -> Result:
     """`wall` and `dir` must not be confused -- they are 180 degrees apart."""
     problems = []
@@ -692,9 +709,11 @@ def check_dictionaries(mapping_set, index) -> Result:
                 problems.append(f"{where}: no entity {variant.entity}")
 
     for path, rule in mapping_set.decals.items():
-        ids = set(rule.dirs.values()) | set(rule.ids)
-        if rule.decal_id:
-            ids.add(rule.decal_id)
+        ids = set()
+        for variant in [rule] + list(rule.by_state.values()):
+            ids |= set(variant.dirs.values()) | set(variant.ids)
+            if variant.decal_id:
+                ids.add(variant.decal_id)
         for decal_id in sorted(ids):
             if not index.has(protoindex.DECAL, decal_id):
                 problems.append(f"{path}: no decal {decal_id}")
@@ -1439,6 +1458,7 @@ def run(repo_root: str, mapping_dir: str, prototypes_dir: str) -> list[Result]:
         ("table: skip drops only the exact path", lambda: check_table_skip_is_exact(mapping_set, index)),
         ("preview: PNG round-trip", lambda: check_preview_png()),
         ("turfs: byState follows a per-instance icon_state", lambda: check_turf_by_state()),
+        ("decals: exact_decals draws only verified exact rules", lambda: check_exact_decals()),
         ("orientation: wall vs dir", lambda: check_orientation(mapping_set)),
         ("orientation: wall: auto derives the wall side from pixel_x/pixel_y", lambda: check_pixel_direction()),
         ("turfs: a skipped turf is covered with a stopgap tile, not left as a hole", lambda: check_stopgap_tile(index)),

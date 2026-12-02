@@ -25,13 +25,7 @@
 # both classes directly: neither sets an icon file, only a /datum/light
 # attached in New(). Never rendered in play, same reasoning as /obj/
 # landmark above.
-- /obj/decal/glow
 - /obj/map/light
-
-# WorkInProgress/actuallyKeelinsStuff.dm -- literally "nothing": blank
-# icon_state, opacity/density both FALSE, PLANE_ABOVE_LIGHTING. Confirmed
-# non-rendered by its own name/icon, same reasoning as /obj/landmark.
-- /obj/decal/nothing
 
 # code/modules/fluids/fluid_objects.dm -- a fluid-mechanics flow-
 # restricting gate; sets INVIS_ALWAYS_ISH in New(), never actually seen
@@ -71,43 +65,6 @@
 # mapping_helper entries above.
 - /obj/mapping_helper/airlock/cycler/manual
 - /obj/mapping_helper/glassware_spawn
-
-# code/obj/decal.dm -- department wayfinding floor guides and arrows
-# (icon 'icons/obj/decals/floorguides.dmi', a completely different sprite
-# set from tile_edge's own hazard-stripe icon). None of its subtypes
-# (security/science/mining/medbay/evac/engineering/command/botany/qm/hop/
-# ai/catering, arrow_e/w/n/s) have their own rule, so without this they
-# fall through decals.yml's prefix-walk to the unrelated parent
-# /obj/decal/tile_edge rule and render as hazard-stripe/corner lines --
-# wrong shape and wrong icon entirely. Confirmed via neon.dmm grep: 38
-# instances (floorguide/evac x15, arrow_e x11, arrow_n x7, arrow_s x2,
-# ai x2, arrow_w x1) were rendering this way before this entry existed.
-# No equivalent SS14 department-floor-guide decal exists to map to
-# instead, so these are left invisible rather than guessed at.
-- /obj/decal/tile_edge/floorguide
-
-# code/obj/decal/tile_edge.dm -- a plain solid-color line decoration
-# (icon 'icons/obj/line.dmi', icon_state "linefull" -- not the hazard-
-# stripe "stripe-edge" icon tile_edge/stripe uses). Its only subtypes are
-# flat colour variants (white/grey/black/red/orange/yellow/green/blue/
-# purple/darkpurple/darkblue), none separately mapped, so without this
-# entry it falls through to the unrelated tile_edge hazard-stripe rule
-# the same way floorguide did above (4 /line/blue instances confirmed in
-# neon.dmm). No matching plain-colour-line SS14 decal exists; left
-# invisible rather than guessed at.
-- /obj/decal/tile_edge/line
-
-# code/obj/decal/tile_edge.dm -- three more /obj/decal/tile_edge siblings
-# with their own sprites: a black/white checker pattern (hazard_stripes.dmi
-# "checkfull", incl. its colour subtypes), a rug edge ("rugfull"/"frugfull")
-# and scattered flowers. Without these they inherit /obj/decal/tile_edge's
-# hazard-stripe rule exactly like floorguide/line did above (found by the
-# audit command over every Goonstation map: check x53, carpet x24). SS14 has
-# no checker decal, and its carpets are floor tiles rather than decals, so
-# they are left invisible instead of drawing the wrong thing.
-- /obj/decal/tile_edge/check
-- /obj/decal/tile_edge/carpet
-- /obj/decal/tile_edge/flowers
 
 # code/modules/power/terminal.dm -- an underfloor (level = 1) data-network
 # connection point, hidden under intact floor like the navbeacon above;

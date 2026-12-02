@@ -176,6 +176,7 @@ class Sprites:
         self.entities: dict[str, dict] = {}
         self.tiles: dict[str, tuple[str, int]] = {}
         self.decals: dict[str, tuple[str, str]] = {}
+        self.recolourable_decals: set[str] = set()
         self._entity_cache: dict[str, SpriteRef | None] = {}
         self._frames: dict[tuple, bytearray | None] = {}
         self.directions: dict[tuple[str, str], int] = {}
@@ -202,7 +203,9 @@ class Sprites:
                     elif kind == "decal" and isinstance(item.get("sprite"), dict):
                         sprite = item["sprite"]
                         if sprite.get("sprite") and sprite.get("state"):
-                            self.decals[item["id"]] = (str(sprite["sprite"]), str(sprite["state"]))
+                            self.decals[str(item["id"])] = (str(sprite["sprite"]), str(sprite["state"]))
+                            if str(item.get("defaultCustomColor", "")).lower() == "true":
+                                self.recolourable_decals.add(str(item["id"]))
 
     def _path(self, rsi: str) -> str:
         rel = rsi.lstrip("/")

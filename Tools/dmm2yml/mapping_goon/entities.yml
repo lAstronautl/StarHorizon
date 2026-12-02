@@ -637,18 +637,6 @@
 # cooking item set (ladle/soup_pot above); no matching SS14 prototype,
 # left unmapped.
 
-# code/obj/decal/cleanable.dm -- a motor-oil floor spill; SS14 has no oil-
-# specific puddle, folded onto the plain generic liquid puddle (this is a
-# "decal"-kind path with no decals.yml rule, so it falls through to this
-# table per mappings.py's own decal->entity fallback, same as cobwebs).
-/obj/decal/cleanable/oil: Puddle
-
-# code/obj/decal/poster.dm -- "Miner's almanac", a specific informational
-# poster with its own in-game readable image; no SS14 poster prototype
-# carries matching content, and unlike a purely decorative pick, the wrong
-# poster image would misrepresent what's actually on it, so this is left
-# unmapped rather than forced onto an unrelated poster.
-
 # mob/living/carbon/human/monkeys.dm -- a pod_wars-aware pet monkey NPC
 # (team-targeting logic only, same base appearance); direct SS14 match.
 /mob/living/carbon/human/npc/monkey/oppenheimer/pod_wars: MobMonkey
@@ -707,18 +695,10 @@
 # hostile "martian" critters/corpse-spawner; SS14 has no matching drone
 # pool or "martian" species/mob at all, left unmapped.
 
-# --- atlas debris field (z2/z3/z5): decal->entity fallback, lighting,
-# structures, misc items. ---
-
-# code/obj/decal/cleanable.dm -- a "decal"-kind path with no decals.yml
-# rule (blood puddle/smear variants, and robot-debris shrapnel that reuses
-# the exact same gib icon tgstation's own robot_debris rule already maps
-# to PuddleSmear), falling through to this table per mappings.py's own
-# decal->entity fallback, same as the oil puddle in pod_wars.
-/obj/decal/cleanable/blood/splatter: PuddleBlood
-/obj/decal/cleanable/blood/tracks: PuddleBloodSmall
-/obj/decal/cleanable/machine_debris: PuddleSmear
-/obj/decal/cleanable/cobweb2: Cobweb2
+# /obj/decal/* (blood, oil, cobwebs, debris, posters, ...) have no rules
+# here on purpose: settings.yml sets exact_decals, so a decal-kind path is
+# drawn only by an exact, pixel-verified decals.yml rule and never by an
+# entity stand-in such as a puddle.
 
 # code/obj/wallsigns.dm -- direct SS14 match.
 /obj/securearea: SignSecurearea
@@ -790,19 +770,6 @@
 # code/obj/mobile_ai.dm-style industrial cargo rail track (/obj/rail, NOT
 # the already-mapped /obj/railing) and code/obj/crevice.dm's martian-
 # biome ground crevice -- no matching SS14 prototype; left unmapped.
-
-# code/obj/decal/cleanable.dm -- the base blood decal and the base cobweb
-# decal (decal-kind paths with no decals.yml rule, falling through to this
-# table) and robot debris (same gib icon file/states already mapped for
-# machine_debris above, so the same PuddleSmear match applies).
-/obj/decal/cleanable/blood: PuddleBlood
-/obj/decal/cleanable/cobweb: Cobweb1
-/obj/decal/cleanable/robot_debris: PuddleSmear
-
-# code/obj/decal.dm's icy floor hazard and theatre-curtain stage edge
-# (a directional-collision prop, not a flat decal), code/obj/decal/
-# cleanable.dm's spraypainted gang tag and molten-goo blob -- none have a
-# matching SS14 decal/prop; left unmapped.
 
 # code/modules/events/gimmick/kudzu.dm -- "space kudzu", a spreading
 # invasive vine; direct SS14 match.
@@ -910,17 +877,6 @@
 # code/obj/fakedoor.dm -- "rusted airlock" (distinct from its mapped
 # /firelock child); no SS14 equivalent, same explicit-skip treatment.
 /obj/fakeobject/airlock_broken: skip
-
-# code/obj/decal.dm -- the bare /obj/decal base class itself (every decal
-# rule in decals.yml inherits from it). decals.yml itself has no "skip"
-# sentinel (_parse_decal always treats a bare string as a literal decal
-# id, unlike _parse_turf/_parse_entity), so this relies on mappings.py's
-# own decal->entity fallback: decals.yml has no rule for this exact path,
-# so resolve() falls through to this table, finds this "skip" entry, and
-# treats the bare path as resolved-to-nothing without ever touching
-# ignore.yml -- same shadow-avoidance reasoning as every other base-class
-# rule in this section.
-/obj/decal: skip
 
 # code/obj/stool.dm -- "a four-legged padded stool", same closest match
 # as the already-mapped /obj/stool/chair child.

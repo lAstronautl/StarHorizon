@@ -58,8 +58,32 @@ class DmTypes:
         except OSError:
             return
         stack: list[tuple[int, str | None]] = []  # (indent, type path or None for a proc body)
+        # #if/#ifdef/#ifndef nesting: a normal build defines none of the
+        # optional flags (XMAS, HALLOWEEN, map-specific switches...), so
+        # #ifdef X is off, #ifndef X is on and #else flips the innermost one.
+        active: list[bool] = []
         for line in lines:
             stripped = line.strip()
+            if stripped.startswith(("#ifdef", "#if ")) or stripped == "#if":
+                active.append(False)
+                continue
+            if stripped.startswith("#ifndef"):
+                active.append(True)
+                continue
+            if stripped.startswith("#elif"):
+                if active:
+                    active[-1] = False
+                continue
+            if stripped.startswith("#else"):
+                if active:
+                    active[-1] = not active[-1]
+                continue
+            if stripped.startswith("#endif"):
+                if active:
+                    active.pop()
+                continue
+            if not all(active):
+                continue
             if stripped.startswith("#define"):
                 parts = stripped.split(None, 2)
                 if len(parts) == 3 and "(" not in parts[1]:

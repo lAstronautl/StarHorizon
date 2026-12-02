@@ -70,6 +70,12 @@ class DecalRule:
     angle: float | None = None
     z_index: int | None = None
     cleanable: bool | None = None
+    # Per-instance icon_state repaints (a stripe decal set to "bot2" in the
+    # map is a different picture); same idea as TurfRule.by_state.
+    by_state: dict[str, "DecalRule"] = field(default_factory=dict)
+
+    def for_state(self, state) -> "DecalRule":
+        return self.by_state.get(state, self) if isinstance(state, str) else self
 
     def ids_for(self, direction: int) -> list[str]:
         if self.dirs:
@@ -231,7 +237,13 @@ def _parse_decal(path: str, raw: Any) -> DecalRule:
         if direction not in DECAL_DIRECTIONS:
             raise MappingError(f"{path}: dir {direction} is not one of {DECAL_DIRECTIONS}")
 
+    states_raw = raw.get("byState") or {}
+    if not isinstance(states_raw, dict):
+        raise MappingError(f"{path}: byState must be a mapping of icon_state -> rule")
+    by_state = {str(state): _parse_decal(f"{path} byState {state}", answer) for state, answer in states_raw.items()}
+
     return DecalRule(
+        by_state=by_state,
         decal_id=raw.get("id"),
         dirs=dirs,
         ids=list(raw.get("decals") or []),
@@ -379,6 +391,12 @@ class MappingSet:
     # ignore.yml's prefixes: skipping an unmapped parent must not also drop
     # its children that do have rules of their own.
     skip_paths: set[str] = field(default_factory=set)
+    # settings.yml `exact_decals: true`: a decal is drawn only by a rule
+    # written for its own exact path (never a parent's, never an entity
+    # stand-in); anything else is dropped. For dictionaries whose decal
+    # rules were checked pixel by pixel (see decalcheck.py), so a near miss
+    # never reaches the map.
+    exact_decals: bool = False
 
     def table_for(self, kind: str) -> dict[str, Any]:
         if kind == "turf":
@@ -394,6 +412,11 @@ class MappingSet:
         if path in self.skip_paths or self.is_ignored(path):
             return Resolution(rule=None, matched_path=None, exact=True, skipped=True)
 
+        if kind == "decal" and self.exact_decals:
+            rule = self.decals.get(path)
+            if rule is None:
+                return Resolution(rule=None, matched_path=None, exact=True, skipped=True)
+            return Resolution(rule=rule, matched_path=path, exact=True)
         rule, matched, exact = _lookup(self.table_for(kind), path)
         if rule is None and kind == "decal":
             # Not everything SS13 calls a decal has an SS14 decal to become --
@@ -414,6 +437,11 @@ def load(mapping_dir: str) -> MappingSet:
         mappings.decals[path] = _parse_decal(path, raw)
     for path, raw in _load_yaml(os.path.join(mapping_dir, "entities.yml")).items():
         mappings.entities[path] = _parse_entity(path, raw)
+
+    settings_file = os.path.join(mapping_dir, "settings.yml")
+    if os.path.exists(settings_file):
+        settings = _load_yaml(settings_file)
+        mappings.exact_decals = bool(settings.get("exact_decals", False))
 
     ignore_file = os.path.join(mapping_dir, "ignore.yml")
     if os.path.exists(ignore_file):

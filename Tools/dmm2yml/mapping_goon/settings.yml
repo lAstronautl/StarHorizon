@@ -1,0 +1,9 @@
+# Dictionary-wide switches (see mappings.load).
+
+# Decals are pictures, so a near miss (a thicker stripe, a differently drawn
+# dirt speck, a puddle entity standing in for a blood splat) is a visible
+# mapping error, not an approximation. With this on, a decal is placed only
+# by a rule for its own exact path -- no parent rule, no entity stand-in --
+# and decals.yml holds only rules `dmm2yml.py decalmatch` verified pixel by
+# pixel against the source .dmi. Everything else is dropped.
+exact_decals: true
