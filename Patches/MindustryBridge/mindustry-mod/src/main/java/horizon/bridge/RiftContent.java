@@ -163,6 +163,101 @@ public final class RiftContent{
         }
     }
 
+    /**
+     * An SS14 door on the planet map, working like Mindustry's doors: closed, it stops everyone, so enemy waves have to
+     * shoot it down (the hits go to the SS14 door); its own side (Sharded, NanoTrasen) gets it opened when a ground unit
+     * of theirs comes up to it, like a blast door, and a Sharded player opens or closes it with a tap, like a door.
+     *
+     * Whether it is open is up to SS14 alone: this side only asks (PlanetLink.askDoor), and SS14 opens or closes the real
+     * door if it can (bolted, welded or unpowered, it won't). The answer comes back as the cell's kind (door or
+     * door-open). SS14 crew opening it there open it here too; crew standing in for SS14 mobs here don't trigger it.
+     */
+    public static class PlanetDoor extends PlanetStructure{
+        public final int timerCheck = timers++;
+        public float checkInterval = 20f, triggerMargin = 12f;
+        private static final arc.math.geom.Rect rect = new arc.math.geom.Rect();
+        private static final arc.struct.Seq<mindustry.gen.Unit> units = new arc.struct.Seq<>();
+
+        public PlanetDoor(String name){
+            super(name, true);
+            solid = false;
+            solidifes = true;
+            teamPassable = true; // its own side paths through it; it opens for them
+            update = true;
+            consumesTap = true;
+
+            // A player's tap (the client calls configure, as for a door): open or close it, if SS14 lets.
+            config(Boolean.class, (PlanetDoorBuild door, Boolean open) -> door.wanted(open));
+        }
+
+        public class PlanetDoorBuild extends PlanetStructureBuild{
+            /** As SS14 has it (on clients, RiftClient's copy). */
+            public boolean open;
+            /** A player opened it: stays open with nobody near. */
+            boolean held;
+            /** This side asked it open: it asks it closed again once nobody of ours is near. */
+            boolean weOpened;
+            float lastAsk = -1000f;
+
+            public boolean isOpen(){
+                return mindustry.Vars.net.client() ? RiftClient.planetDoorOpen(tile.x, tile.y) : open;
+            }
+
+            @Override
+            public boolean checkSolid(){
+                return !isOpen();
+            }
+
+            /** SS14 says how the door stands. */
+            public void setOpen(boolean now){
+                if(now == open) return;
+                open = now;
+                if(!now){
+                    held = false;
+                    weOpened = false;
+                }
+                mindustry.Vars.pathfinder.updateTile(tile);
+            }
+
+            private void ask(boolean want){
+                if(arc.util.Time.time - lastAsk < 60f) return;
+                lastAsk = arc.util.Time.time;
+                if(want) weOpened = true;
+                if(HorizonBridgeMod.bridge != null) HorizonBridgeMod.bridge.planet.askDoor(tile, want);
+            }
+
+            void wanted(boolean want){
+                if(mindustry.Vars.net.client()) return;
+                held = want;
+                if(want && !open) ask(true);
+                else if(!want && open && !mindustry.entities.Units.anyEntities(tile)){
+                    lastAsk = -1000f;
+                    ask(false);
+                }
+            }
+
+            @Override
+            public void updateTile(){
+                if(mindustry.Vars.net.client() || !timer(timerCheck, checkInterval)) return;
+                units.clear();
+                team.data().tree().intersect(rect.setSize(size * mindustry.Vars.tilesize + triggerMargin * 2f).setCenter(x, y), units);
+                boolean near = units.contains(u -> u.isGrounded() && !u.type.allowLegStep && u.type != ss14Mob);
+                if((held || near) && !open) ask(true);
+                else if(!held && !near && open && weOpened && !mindustry.entities.Units.anyEntities(tile)) ask(false);
+            }
+
+            @Override
+            public void tapped(){
+                configure(!isOpen());
+            }
+
+            @Override
+            public Boolean config(){
+                return isOpen();
+            }
+        }
+    }
+
     public static void load(){
         planetGround = new Floor("ss14-ground", 0);
         planetWater = new Floor("ss14-water", 0){{
@@ -218,10 +313,10 @@ public final class RiftContent{
         };
 
         planetBuilding = new PlanetStructure("ss14-building", false);
-        planetDoor = new PlanetStructure("ss14-door", true);
+        planetDoor = new PlanetDoor("ss14-door");
         planetDeco = new Prop("ss14-deco"){
             {
-                solid = false;             // doors and the like: units walk through
+                solid = false;             // lamps, chairs and the like: units walk through
                 unitMoveBreakable = false;
                 breakable = true;
                 alwaysReplace = true;

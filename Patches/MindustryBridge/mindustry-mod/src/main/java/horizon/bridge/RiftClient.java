@@ -374,6 +374,7 @@ public final class RiftClient{
             for(Jval k : m.get("floorKeys").asArray()) planetFloorKeys.add(k);
             for(Jval l : m.get("looks").asArray()) planetLookList.add(l);
             int[] floors = new int[w * h], looks = new int[w * h];
+            boolean[] doors = new boolean[w * h];
             Arrays.fill(floors, -1);
             Arrays.fill(looks, -1);
             int i = 0;
@@ -384,8 +385,12 @@ public final class RiftClient{
             for(Jval cell : m.get("cells").asArray()){
                 var a = cell.asArray();
                 int x = a.get(0).asInt(), y = a.get(1).asInt();
-                if(x >= 0 && y >= 0 && x < w && y < h) looks[y * w + x] = a.get(3).asInt();
+                if(x >= 0 && y >= 0 && x < w && y < h){
+                    looks[y * w + x] = a.get(3).asInt();
+                    doors[y * w + x] = a.get(2).asString().equals("door-open");
+                }
             }
+            planetDoorsOpen = doors;
             planetW = w;
             planetH = h;
             planetFloors = floors;
@@ -393,6 +398,14 @@ public final class RiftClient{
         }catch(Exception e){
             Log.err("[horizon-bridge] Bad planet data: @", e.getMessage());
         }
+    }
+
+    /** Planet doors SS14 has open: units walk through them (Mindustry clients move their own unit). */
+    private static boolean[] planetDoorsOpen;
+
+    public static boolean planetDoorOpen(int x, int y){
+        boolean[] d = planetDoorsOpen;
+        return d != null && x >= 0 && y >= 0 && x < planetW && y < planetH && x + y * planetW < d.length && d[y * planetW + x];
     }
 
     private static void onPlanetDiff(String c){
@@ -410,7 +423,10 @@ public final class RiftClient{
             if(cells != null && cells.isArray()) for(Jval cell : cells.asArray()){
                 var a = cell.asArray();
                 int x = a.get(0).asInt(), y = a.get(1).asInt();
-                if(x >= 0 && y >= 0 && x < planetW && y < planetH) planetLooks[y * planetW + x] = a.get(3).asInt();
+                if(x >= 0 && y >= 0 && x < planetW && y < planetH){
+                    planetLooks[y * planetW + x] = a.get(3).asInt();
+                    planetDoorsOpen[y * planetW + x] = a.get(2).asString().equals("door-open");
+                }
             }
         }catch(Exception e){
             Log.err("[horizon-bridge] Bad planet change: @", e.getMessage());

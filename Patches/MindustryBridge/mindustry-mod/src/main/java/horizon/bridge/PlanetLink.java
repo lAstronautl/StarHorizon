@@ -21,15 +21,16 @@ import java.util.*;
  * SS14 sends a square of its planet around the outpost (`planet`), then what changes on it (`planet-diff`). Each cell
  * is ground or water with an SS14 floor, and maybe a thing standing on it: rock (a static wall nobody can remove,
  * which every unit goes around), a tree or SS14 building that blocks SS14 mobs (a solid prop the player's drone can
- * break, which enemy units neither shoot nor walk through), or a door or other thing SS14 mobs walk through (a prop
- * units walk through too). The Mindustry core stands where the outpost is, enemy waves come from
+ * break, which enemy units neither shoot nor walk through), an SS14 building (a Sharded building enemies shoot down),
+ * a door (a Sharded door, shut or open as it is in SS14: see RiftContent.PlanetDoor) or another thing SS14 mobs walk
+ * through (a prop units walk through too). The Mindustry core stands where the outpost is, enemy waves come from
  * the map's edges and walk around everything to reach it. When a drone breaks a prop, SS14 is told (`planet-break`)
  * and the thing goes there too.
  *
  * Clients get the same data (`hb-planet`, `hb-planet-diff`) and draw every cell with SS14's own sprites (RiftClient).
  */
 public final class PlanetLink{
-    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6;
+    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7;
     private static final int CORE_CLEAR = 3; // tiles kept clear around the core's centre
 
     private final BridgeServer bridge;
@@ -57,6 +58,7 @@ public final class PlanetLink{
             case "deco": return DECO;
             case "building": return BUILDING;
             case "door": return DOOR;
+            case "door-open": return DOOR_OPEN;
             default: return NONE;
         }
     }
@@ -69,6 +71,7 @@ public final class PlanetLink{
             case DECO: return "deco";
             case BUILDING: return "building";
             case DOOR: return "door";
+            case DOOR_OPEN: return "door-open";
             default: return "";
         }
     }
@@ -187,7 +190,7 @@ public final class PlanetLink{
             case TREE: return RiftContent.planetTree;
             case DECO: return RiftContent.planetDeco;
             case BUILDING: return RiftContent.planetBuilding;
-            case DOOR: return RiftContent.planetDoor;
+            case DOOR: case DOOR_OPEN: return RiftContent.planetDoor;
             default: return Blocks.air;
         }
     }
@@ -202,7 +205,7 @@ public final class PlanetLink{
 
     /** Brings one map tile in line with the SS14 cell; Mindustry's own buildings on it stay. */
     private static boolean isTeamKind(int kind){
-        return kind == BUILDING || kind == DOOR;
+        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN;
     }
 
     private static boolean ours(Block block){
@@ -219,9 +222,17 @@ public final class PlanetLink{
         if(tile.floor() != floor && tile.build == null) tile.setFloorNet(floor);
         if(nearCore(x, y)) return;
         Block wall = wallFor(kind);
-        if(tile.block() == wall) return;
-        if(isTeamKind(kind)) tile.setNet(wall, Vars.state.rules.defaultTeam, 0);
-        else tile.setNet(wall);
+        if(tile.block() != wall){
+            if(isTeamKind(kind)) tile.setNet(wall, Vars.state.rules.defaultTeam, 0);
+            else tile.setNet(wall);
+        }
+        if(tile.build instanceof RiftContent.PlanetDoor.PlanetDoorBuild door) door.setOpen(kind == DOOR_OPEN);
+    }
+
+    /** A door here should open or close (a unit of ours came up to it, or a player tapped it): SS14 decides. */
+    public void askDoor(Tile tile, boolean open){
+        if(!active || tile == null || tile.x >= width || tile.y >= height || !bridge.connected()) return;
+        bridge.send(Json.object("type", "planet-door", "x", (int)tile.x, "y", (int)tile.y, "open", open));
     }
 
     private void buildWorld(){
@@ -243,7 +254,10 @@ public final class PlanetLink{
             for(int y = 0; y < height; y++){
                 for(int x = 0; x < width; x++){
                     int kind = kinds[y * width + x];
-                    if(isTeamKind(kind) && !nearCore(x, y)) tiles.getn(x, y).setBlock(wallFor(kind), Team.sharded);
+                    if(isTeamKind(kind) && !nearCore(x, y)){
+                        tiles.getn(x, y).setBlock(wallFor(kind), Team.sharded);
+                        if(tiles.getn(x, y).build instanceof RiftContent.PlanetDoor.PlanetDoorBuild door) door.open = kind == DOOR_OPEN;
+                    }
                 }
             }
 

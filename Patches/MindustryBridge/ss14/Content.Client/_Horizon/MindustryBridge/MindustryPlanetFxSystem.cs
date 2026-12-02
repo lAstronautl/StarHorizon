@@ -5,6 +5,7 @@ using Robust.Client.Graphics;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Client._Horizon.MindustryBridge;
@@ -78,11 +79,13 @@ public sealed class MindustryPlanetFxOverlay : Overlay
     // As SS14's own explosions: under the field of view, and lit by themselves (flashes and shots glow in the dark).
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
 
+    private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
+
     public MindustryPlanetFxOverlay(MindustryPlanetFxSystem system)
     {
         IoCManager.InjectDependencies(this);
         _system = system;
-        _unshaded = _proto.Index<ShaderPrototype>("unshaded").Instance();
+        _unshaded = _proto.Index(UnshadedShader).Instance();
     }
 
     protected override void Draw(in OverlayDrawArgs args)

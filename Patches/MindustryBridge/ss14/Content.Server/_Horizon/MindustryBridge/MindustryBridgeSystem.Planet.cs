@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using Content.Server._Horizon.Planet;
 using Content.Server.Parallax;
 using Content.Shared._Horizon.MindustryBridge;
+using Content.Shared.Doors;
+using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Serialization.Markdown.Mapping;
@@ -20,9 +23,12 @@ namespace Content.Server._Horizon.MindustryBridge;
 /// (<c>planet</c>), then only what changes on it (<c>planet-diff</c>), every half second.
 /// <list type="bullet">
 /// <item>Each cell has its SS14 floor (texture and variant), and maybe a thing standing on it: <c>rock</c> (rock walls:
-/// nobody in Mindustry removes them and every unit goes around), <c>water</c>, <c>tree</c> (trees and SS14 buildings
-/// that stop a walking mob: the Mindustry player's drone may break them, enemy waves go around them) or <c>deco</c>
-/// (doors and whatever SS14 mobs walk through: units walk through it too, the drone may break it).</item>
+/// nobody in Mindustry removes them and every unit goes around), <c>water</c>, <c>tree</c> (trees and boulders: the
+/// Mindustry player's drone may break them, enemy waves go around them), <c>building</c> (SS14 buildings that stop a
+/// walking mob), <c>door</c> or <c>door-open</c> (an SS14 door as it stands now) or <c>deco</c> (whatever SS14 mobs walk
+/// through: units walk through it too, the drone may break it).</item>
+/// <item>Doors work as Mindustry doors: shut, they stop every unit and enemies have to break them; NanoTrasen's side asks
+/// them open (<c>planet-door</c>) and the real door here opens if it can.</item>
 /// <item>Each thing comes with the SS14 layers to draw it (<see cref="RiftVisualsSystem"/>), rock edges included.</item>
 /// <item>SS14 buildings stand on the players' team (Sharded): enemy waves shoot them, the hits come back
 /// (<c>planet-damage</c>) and damage the building here with its own armour; when it breaks here it goes there.</item>
@@ -35,9 +41,10 @@ public sealed partial class MindustryBridgeSystem
 {
     [Dependency] private readonly PlanetSystem _planets = default!;
     [Dependency] private readonly BiomeSystem _biome = default!;
+    [Dependency] private readonly SharedDoorSystem _doors = default!;
 
     private const float PlanetInterval = 0.5f;
-    private const string Rock = "rock", Tree = "tree", Water = "water", Deco = "deco", Building = "building", Door = "door";
+    private const string Rock = "rock", Tree = "tree", Water = "water", Deco = "deco", Building = "building", Door = "door", DoorOpen = "door-open";
 
     private bool _planetSynced;
     private float _planetAccumulator;
@@ -61,6 +68,14 @@ public sealed partial class MindustryBridgeSystem
     {
         SubscribeLocalEvent<AnchorStateChangedEvent>(OnPlanetAnchor);
         SubscribeLocalEvent<TileChangedEvent>(OnPlanetTileChanged);
+        SubscribeLocalEvent<DoorComponent, DoorStateChangedEvent>(OnPlanetDoorChanged);
+    }
+
+    private void OnPlanetDoorChanged(EntityUid uid, DoorComponent door, DoorStateChangedEvent args)
+    {
+        if (!_planetSynced || Transform(uid).GridUid is not { } grid)
+            return;
+        MarkDirty(grid, _transform.GetWorldPosition(uid));
     }
 
     /// <summary>
@@ -182,7 +197,7 @@ public sealed partial class MindustryBridgeSystem
         else if (protoId.StartsWith("Flora") || comps.ContainsKey("SpriteFade"))
             kind = BlocksMobs(comps) ? Tree : Deco; // the planet's own trees, bushes and boulders
         else if (comps.ContainsKey("Door"))
-            kind = Door;                            // a Sharded building enemies walk through
+            kind = Door;                            // a Sharded door: shut to enemies, opens for its own side
         else if (BlocksMobs(comps))
             kind = Building;                        // a Sharded building enemies shoot down
         else
@@ -292,7 +307,7 @@ public sealed partial class MindustryBridgeSystem
 
     private (int Floor, string Kind, int Look) Describe(Vector2i tile, Func<Vector2i, IReadOnlyList<string>> protosAt)
     {
-        var (floor, proto, _, all) = PlanetCell(tile);
+        var (floor, proto, cellReal, all) = PlanetCell(tile);
 
         var floorIndex = -1;
         if (floor is { } f && !f.IsEmpty && _tileDefs[f.TypeId] is ContentTileDefinition { Sprite: { } sprite })
@@ -311,6 +326,9 @@ public sealed partial class MindustryBridgeSystem
 
         if (proto == null || KindOf(proto) is not { } kind)
             return (floorIndex, "", -1);
+        // An open door: Mindustry units walk through it.
+        if (kind == Door && cellReal is { } doorUid && TryComp(doorUid, out DoorComponent? doorComp) && doorComp.State == DoorState.Open)
+            kind = DoorOpen;
 
         // Everything on the tile, lowest draw depth first, as SS14 draws it: a grille under its window.
         var layers = new List<RiftLayer>();
@@ -532,6 +550,27 @@ public sealed partial class MindustryBridgeSystem
         for (var dx = -1; dx <= 1; dx++)
             for (var dy = -1; dy <= 1; dy++)
                 _planetDirty.Add(tile + new Vector2i(dx, dy));
+    }
+
+    /// <summary>
+    /// Mindustry wants a door on the planet open or closed (a unit of NanoTrasen's side came up to it, or a player
+    /// tapped it): <c>planet-door {x, y, open}</c>. The real door opens or closes as it would for anyone without a hand
+    /// on it: a bolted, welded or unpowered one stays as it is. Its new state goes back as the cell's kind.
+    /// </summary>
+    private void HandlePlanetDoor(JsonObject message)
+    {
+        if (!_planetSynced || (int?) message["x"] is not { } x || (int?) message["y"] is not { } y || (bool?) message["open"] is not { } open
+            || x < 0 || y < 0 || x >= _planetSize || y >= _planetSize)
+            return;
+
+        var (_, proto, real, _) = PlanetCell(_planetOrigin + new Vector2i(x, y));
+        if (real is not { } uid || proto == null || KindOf(proto) != Door || !TryComp(uid, out DoorComponent? door))
+            return;
+
+        if (open)
+            _doors.TryOpen(uid, door);
+        else
+            _doors.TryClose(uid, door);
     }
 
     /// <summary>

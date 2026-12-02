@@ -16,6 +16,7 @@ using Content.Shared.Stacks;
 using Content.Shared.FixedPoint;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
@@ -1084,6 +1085,64 @@ public sealed class MindustryBridgeTest
         // Taken down in Mindustry: gone here.
         fake.Send(new JsonObject { ["type"] = "planet-builds", ["builds"] = new JsonArray() });
         Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.Count == 0));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// An SS14 door on the planet works as a Mindustry door: it goes over shut (<c>door</c>), Mindustry asks it open
+    /// for its own side (<c>planet-door</c>), the real door opens here and goes back as <c>door-open</c>, and shut again.
+    /// </summary>
+    [Test]
+    public async Task PlanetDoorsOpenForTheirSide()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = Enumerable.Range(0, 32 * 32).Select(i => (X: i % 32, Y: i / 32))
+            .First(p => p.X > 2 && p.Y > 2 && !cells.Any(c => Math.Abs((int) c[0]! - p.X) <= 1 && Math.Abs((int) c[1]! - p.Y) <= 1));
+
+        EntityUid door = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var at = link.Origin + new Vector2i(spot.X, spot.Y);
+            maps.SetTile(planet, grid, at, new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId));
+            door = entMan.SpawnEntity("WoodDoor", maps.GridTileToLocal(planet, grid, at));
+        });
+
+        async Task<bool> CellBecomes(string kind) => await RunUntil(pair, () =>
+            fake.Take("planet-diff") is { } d && ((JsonArray) d["cells"]!).OfType<JsonArray>()
+                .Any(c => (int) c[0]! == spot.X && (int) c[1]! == spot.Y && (string) c[2]! == kind), 20f);
+
+        Assert.That(await CellBecomes("door"), "a shut SS14 door goes over shut");
+
+        fake.Send(new JsonObject { ["type"] = "planet-door", ["x"] = spot.X, ["y"] = spot.Y, ["open"] = true });
+        Assert.That(await CellBecomes("door-open"), "asked open by Mindustry, the door opens here and goes back open");
+        Assert.That(entMan.GetComponent<DoorComponent>(door).State, Is.EqualTo(DoorState.Open));
+
+        fake.Send(new JsonObject { ["type"] = "planet-door", ["x"] = spot.X, ["y"] = spot.Y, ["open"] = false });
+        Assert.That(await CellBecomes("door"), "and shut again");
+
+        // Opened by someone here: open there too.
+        await server.WaitPost(() => server.System<SharedDoorSystem>().TryOpen(door));
+        Assert.That(await CellBecomes("door-open"), "a door opened in SS14 is open in Mindustry");
 
         await Disable(pair);
         await pair.CleanReturnAsync();
