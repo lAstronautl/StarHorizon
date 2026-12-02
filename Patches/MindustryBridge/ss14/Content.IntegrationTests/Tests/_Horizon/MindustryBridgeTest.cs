@@ -1703,6 +1703,68 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// Mindustry's waves are announced on the planet: a minute and ten seconds before, when one comes and when it is
+    /// beaten; the countdown shows when the bridge's machines are examined.
+    /// </summary>
+    [Test]
+    public async Task PlanetHearsOfWaves()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        Assert.That(await RunUntilReceived(pair, fake, "planet", 30f), Is.Not.Null);
+        var before = bridge.WaveAnnouncements.Count;
+
+        void Wave(int wave, float countdown, int enemies, int? started = null)
+        {
+            var m = new JsonObject { ["type"] = "planet-wave", ["wave"] = wave, ["countdown"] = countdown, ["enemies"] = enemies };
+            if (started != null)
+                m["started"] = started;
+            fake.Send(m);
+        }
+
+        async Task<string?> Next()
+        {
+            var count = bridge.WaveAnnouncements.Count;
+            return await RunUntil(pair, () => bridge.WaveAnnouncements.Count > count, 3f) ? bridge.WaveAnnouncements[^1] : null;
+        }
+
+        // Counting down to wave 3: nothing at 61 s, then a minute to go.
+        Wave(3, 61f, 0);
+        Assert.That(await RunUntil(pair, () => bridge.NextWave?.Countdown == 61f));
+        Assert.That(bridge.WaveAnnouncements.Count, Is.EqualTo(before), "no warning before the minute");
+        Assert.That(bridge.NextWave!.Value.Wave, Is.EqualTo(3));
+        Wave(3, 59.5f, 0);
+        Assert.That(await Next(), Does.Contain("3").And.Contain("60"));
+
+        // Ten seconds.
+        Wave(3, 30f, 0);
+        Wave(3, 9.8f, 0);
+        Assert.That(await Next(), Does.Contain("3").And.Contain("10"));
+
+        // It comes: 12 enemies.
+        Wave(4, 120f, 12, started: 3);
+        Assert.That(await Next(), Does.Contain("3").And.Contain("12"));
+
+        // All down: beaten.
+        Wave(4, 118f, 5);
+        Wave(4, 117f, 0);
+        Assert.That(await Next(), Does.Contain("3"));
+        Assert.That(bridge.WaveAnnouncements.Count, Is.EqualTo(before + 4));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

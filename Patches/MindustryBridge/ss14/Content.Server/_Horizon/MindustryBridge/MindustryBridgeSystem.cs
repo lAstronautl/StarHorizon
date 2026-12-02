@@ -195,6 +195,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         InitializeHands();
         InitializePlanet();
         InitializeDamage();
+        InitializeWaves();
     }
 
     public override void Shutdown()
@@ -461,6 +462,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "planet-liquid-back":
                 HandlePlanetLiquidBack(message);
+                break;
+            case "planet-wave":
+                HandlePlanetWave(message);
                 break;
             case "planet-ore-spent":
                 HandlePlanetOreSpent(message);
@@ -1371,6 +1375,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             : Connected
                 ? "mindustry-bridge-connected"
                 : "mindustry-bridge-disconnected"));
+        PushWaveLine(args);
     }
 
     #endregion

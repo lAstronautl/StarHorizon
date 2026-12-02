@@ -25,3 +25,9 @@ ent-MindustryPowerLink = силовой мост в Mindustry
 mindustry-rift-no-link = Нет связи с Mindustry.
 mindustry-rift-take-nothing = Брать нечего.
 mindustry-rift-put-refused = Сюда не помещается.
+
+mindustry-bridge-wave = Следующая волна Mindustry, {$wave}-я, через {$seconds} с. Врагов на карте: {$enemies}.
+mindustry-wave-sender = Радар аванпоста
+mindustry-wave-soon = Волна {$wave} агрессоров через {$seconds} с! Занять оборону.
+mindustry-wave-started = Волна {$wave} агрессоров на подходе: {$enemies} целей.
+mindustry-wave-beaten = Волна {$wave} отбита.

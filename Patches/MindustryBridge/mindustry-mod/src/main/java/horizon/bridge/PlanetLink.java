@@ -271,6 +271,22 @@ public final class PlanetLink{
         if(!backs.isEmpty()) bridge.send(Json.object("type", "planet-power-back", "backs", backs));
     }
 
+    // ---- waves ----
+
+    private int waveTicks;
+
+    /**
+     * The enemy waves for SS14 to announce: planet-wave {wave, countdown, enemies[, started]}, each second and when a
+     * wave comes (started: the wave that came; wave: the next one, as Mindustry's HUD numbers them).
+     */
+    public void sendWave(int started){
+        if(!active || !bridge.connected() || !Vars.state.rules.waves || Vars.world.width() != width || Vars.world.height() != height) return;
+        Object[] fields = started > 0
+            ? new Object[]{"type", "planet-wave", "wave", Vars.state.wave, "countdown", Math.round(Vars.state.wavetime / 60f * 10f) / 10f, "enemies", Vars.state.enemies, "started", started}
+            : new Object[]{"type", "planet-wave", "wave", Vars.state.wave, "countdown", Math.round(Vars.state.wavetime / 60f * 10f) / 10f, "enemies", Vars.state.enemies};
+        bridge.send(Json.object(fields));
+    }
+
     // ---- liquid links ----
 
     /** The Mindustry liquids SS14 has a reagent for (sent with the planet); only these go into a liquid link. */
@@ -641,6 +657,10 @@ public final class PlanetLink{
             powerTicks = 0;
             sendPower();
             sendLiquids();
+        }
+        if(++waveTicks >= 10){
+            waveTicks = 0;
+            sendWave(-1);
         }
 
         List<Object> hurt = new ArrayList<>();

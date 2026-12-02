@@ -14,3 +14,9 @@ ent-MindustryPowerLink = Mindustry power link
 mindustry-rift-no-link = No link with Mindustry.
 mindustry-rift-take-nothing = There is nothing to take.
 mindustry-rift-put-refused = It doesn't fit.
+
+mindustry-bridge-wave = Next Mindustry wave, number {$wave}, in {$seconds} s. Enemies on the map: {$enemies}.
+mindustry-wave-sender = Outpost radar
+mindustry-wave-soon = Aggressor wave {$wave} in {$seconds} s! Man the defences.
+mindustry-wave-started = Aggressor wave {$wave} incoming: {$enemies} contacts.
+mindustry-wave-beaten = Wave {$wave} beaten off.
