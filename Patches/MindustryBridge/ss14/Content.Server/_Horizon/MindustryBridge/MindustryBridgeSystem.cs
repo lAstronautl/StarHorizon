@@ -222,6 +222,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             _toStack[item] = stack;
             _toMindustry[stack] = item;
         }
+
+        foreach (var (stack, item) in table.FromSs14)
+            _toMindustry.TryAdd(stack, item);
     }
 
     public override void Update(float frameTime)

@@ -1278,6 +1278,14 @@ public sealed class MindustryBridgeTest
         fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = -1 });
         Assert.That(await RunUntil(pair, () => entMan.Deleted(copper) || entMan.IsQueuedForDeletion(copper)), "the copper went into Mindustry");
 
+        // An SS14 glass sheet goes in as Mindustry's metaglass.
+        EntityUid glass = default;
+        await server.WaitPost(() => glass = entMan.SpawnEntity("SheetGlass1", entMan.GetComponent<TransformComponent>(belt).Coordinates));
+        put = await RunUntilReceived(pair, fake, "put", 20f);
+        Assert.That(((string) put!["item"]!, (int) put["amount"]!), Is.EqualTo(("metaglass", 1)));
+        fake.Send(new JsonObject { ["type"] = "put-result", ["id"] = put["id"]!.DeepClone(), ["accepted"] = 1, ["slot"] = -1 });
+        Assert.That(await RunUntil(pair, () => entMan.Deleted(glass) || entMan.IsQueuedForDeletion(glass)));
+
         // A crowbar the building won't take: it stays on the belt.
         EntityUid crowbar = default;
         await server.WaitPost(() => crowbar = entMan.SpawnEntity("Crowbar", entMan.GetComponent<TransformComponent>(belt).Coordinates));
@@ -1363,6 +1371,32 @@ public sealed class MindustryBridgeTest
             "the locker should hold six copper and five lead, counted up to that put");
 
         await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Mindustry's items are raw materials SS14's lathes take: copper goes into an autolathe as steel.
+    /// </summary>
+    [Test]
+    public async Task MindustryItemsFeedSs14Lathes()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (grid, _) = await MakeFloor(pair);
+
+        await server.WaitAssertion(() =>
+        {
+            var lathe = entMan.SpawnEntity("Autolathe", At(grid, 0, 0));
+            entMan.RemoveComponent<Content.Server.Power.Components.ApcPowerReceiverComponent>(lathe);
+            var copper = entMan.SpawnEntity("MindustryCopper1", At(grid, 0, 0));
+            entMan.System<SharedStackSystem>().SetCount(copper, 8);
+            var materials = entMan.System<Content.Shared.Materials.SharedMaterialStorageSystem>();
+            var user = entMan.SpawnEntity("MobHuman", At(grid, 0, 0));
+            Assert.That(materials.TryInsertMaterialEntity(user, copper, lathe), "the autolathe should take Mindustry copper");
+            Assert.That(materials.GetMaterialAmount(lathe, "Steel"), Is.EqualTo(8 * 25));
+        });
+
         await pair.CleanReturnAsync();
     }
 

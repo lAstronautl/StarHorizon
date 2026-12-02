@@ -17,3 +17,11 @@
     phase-fabric: MindustryPhaseFabric
     surge-alloy: MindustrySurgeAlloy
     pyratite: MindustryPyratite
+  # SS14 stack type -> Mindustry item, one way: these SS14 materials become that item in Mindustry (and come back as the
+  # Mindustry item above). Stacks already in `items` need no entry. Steel stays out: Mindustry has no steel, and
+  # transmitters would take the station's sheets as scrap.
+  fromSs14:
+    Glass: metaglass
+    Plastic: plastanium
+    Titan: titanium
+    Torium: thorium

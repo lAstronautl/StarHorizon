@@ -20,4 +20,11 @@ public sealed partial class MindustryBridgeItemsPrototype : IPrototype
     /// </summary>
     [DataField(required: true)]
     public Dictionary<string, ProtoId<StackPrototype>> Items = new();
+
+    /// <summary>
+    /// SS14 stack type → Mindustry item, one way: SS14 materials that become that Mindustry item when they cross
+    /// (and come back as the item's own SS14 stack from <see cref="Items"/>).
+    /// </summary>
+    [DataField]
+    public Dictionary<ProtoId<StackPrototype>, string> FromSs14 = new();
 }
