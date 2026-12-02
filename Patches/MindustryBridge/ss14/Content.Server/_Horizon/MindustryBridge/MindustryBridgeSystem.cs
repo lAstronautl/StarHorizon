@@ -193,6 +193,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         _players.PlayerStatusChanged += OnPlayerStatusChanged;
         SubscribeNetworkEvent<MindustrySpriteRequestEvent>(OnClientSpriteRequest);
         InitializeHands();
+        InitializePlanet();
         InitializeDamage();
     }
 
@@ -228,6 +229,8 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         base.Update(frameTime);
 
         UpdateConnection();
+
+        UpdatePlanet(frameTime);
 
         _playersAccumulator += frameTime;
         if (_playersAccumulator >= PlayersInterval)
@@ -355,6 +358,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         _handshaken = false;
         CoreItems = null;
         _spritesSent.Clear();
+        _planetSynced = false;
         _requestedBundles.Clear();
         ClearProxies();
         _incomingBundles.Clear();
@@ -425,6 +429,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "scene":
                 HandleScene(message);
+                break;
+            case "planet-break":
+                HandlePlanetBreak(message);
                 break;
             case "taken":
                 HandleTaken(message);
@@ -834,8 +841,12 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         foreach (var layer in list)
         {
             var key = "ss14:rsi:" + layer.Rsi;
-            if (EnsureSpriteSent(key))
-                layers.Add(new JsonArray(key, layer.State, layer.Dir, layer.Color));
+            if (!EnsureSpriteSent(key))
+                continue;
+            var json = new JsonArray(key, layer.State, layer.Dir, layer.Color);
+            if (layer.OffsetX != 0 || layer.OffsetY != 0)
+                json.Add(new JsonArray(layer.OffsetX, layer.OffsetY)); // drawn on a neighbouring tile
+            layers.Add(json);
         }
 
         return layers;

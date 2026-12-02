@@ -1,0 +1,446 @@
+using System.Linq;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Content.Server._Horizon.Planet;
+using Content.Server.Parallax;
+using Content.Shared._Horizon.MindustryBridge;
+using Content.Shared.Maps;
+using Content.Shared.Parallax.Biomes;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+
+namespace Content.Server._Horizon.MindustryBridge;
+
+/// <summary>
+/// The SS14 planet as the Mindustry map. A square of the planet around its outpost goes to Mindustry once
+/// (<c>planet</c>), then only what changes on it (<c>planet-diff</c>), every half second.
+/// <list type="bullet">
+/// <item>Each cell has its SS14 floor (texture and variant), and maybe a thing standing on it: <c>rock</c> (rock walls:
+/// nobody in Mindustry removes them and every unit goes around), <c>water</c>, or <c>tree</c> (trees and every SS14
+/// building: the Mindustry player's drone may break them, enemy waves go around them).</item>
+/// <item>Each thing comes with the SS14 layers to draw it (<see cref="RiftVisualsSystem"/>), rock edges included.</item>
+/// <item>A drone breaking a tree or a building there (<c>planet-break</c>) destroys it here.</item>
+/// </list>
+/// The planet is infinite and is spawned only around players. Tiles not spawned yet are read from the biome generator,
+/// exactly as SS14 will spawn them; so the whole square is there from the start.
+/// </summary>
+public sealed partial class MindustryBridgeSystem
+{
+    [Dependency] private readonly PlanetSystem _planets = default!;
+    [Dependency] private readonly BiomeSystem _biome = default!;
+
+    private const float PlanetInterval = 0.5f;
+    private const string Rock = "rock", Tree = "tree", Water = "water";
+
+    private bool _planetSynced;
+    private float _planetAccumulator;
+    private EntityUid? _planetMap;
+    private Vector2i _planetOrigin;
+    private int _planetSize;
+    private readonly List<EntityUid> _planetGrids = new();
+
+    private readonly List<(string Key, int Variant)> _planetFloorKeys = new();
+    private readonly Dictionary<(string, int), int> _planetFloorIndex = new();
+    private readonly List<JsonArray> _planetLooks = new();
+    private readonly Dictionary<string, int> _planetLookIndex = new();
+    private int[] _planetFloors = Array.Empty<int>();
+    private string[] _planetKinds = Array.Empty<string>();
+    private int[] _planetLookOf = Array.Empty<int>();
+    private readonly HashSet<Vector2i> _planetDirty = new();
+
+    private readonly Dictionary<string, string?> _kindOfPrototype = new();
+
+    private void InitializePlanet()
+    {
+        SubscribeLocalEvent<AnchorStateChangedEvent>(OnPlanetAnchor);
+        SubscribeLocalEvent<TileChangedEvent>(OnPlanetTileChanged);
+    }
+
+    /// <summary>
+    /// The planet square as sent: size, and the planet tile of its south-west corner. Null before it is sent.
+    /// </summary>
+    public (EntityUid Map, Vector2i Origin, int Size)? PlanetLink => _planetSynced && _planetMap is { } map ? (map, _planetOrigin, _planetSize) : null;
+
+    #region Watching for changes
+
+    private void MarkDirty(EntityUid grid, Vector2 worldPos)
+    {
+        if (!_planetSynced || _planetMap is not { } map || Transform(grid).MapUid != map)
+            return;
+
+        var tile = new Vector2i((int) MathF.Floor(worldPos.X), (int) MathF.Floor(worldPos.Y));
+        // Neighbours too: their smoothing and rock edges depend on this tile.
+        for (var dx = -1; dx <= 1; dx++)
+            for (var dy = -1; dy <= 1; dy++)
+                _planetDirty.Add(tile + new Vector2i(dx, dy));
+    }
+
+    private void OnPlanetAnchor(ref AnchorStateChangedEvent ev)
+    {
+        if (!_planetSynced || ev.Transform.GridUid is not { } grid)
+            return;
+        MarkDirty(grid, _transform.GetWorldPosition(ev.Transform));
+    }
+
+    private void OnPlanetTileChanged(ref TileChangedEvent ev)
+    {
+        if (!_planetSynced)
+            return;
+        var grid = ev.Entity;
+        foreach (var change in ev.Changes)
+        {
+            var world = Vector2.Transform(_map.GridTileToLocal(grid, grid.Comp, change.GridIndices).Position,
+                _transform.GetWorldMatrix(grid));
+            MarkDirty(grid, world);
+        }
+    }
+
+    #endregion
+
+    private void UpdatePlanet(float frameTime)
+    {
+        _planetAccumulator += frameTime;
+        if (_planetAccumulator < PlanetInterval)
+            return;
+        _planetAccumulator = 0f;
+
+        if (!Connected || _conn == null)
+            return;
+
+        if (!_planetSynced)
+        {
+            SendPlanet();
+            return;
+        }
+
+        if (_planetMap is not { } map || TerminatingOrDeleted(map))
+        {
+            _planetSynced = false;
+            return;
+        }
+
+        FlushPlanetDiff();
+    }
+
+    private bool FindPlanet()
+    {
+        _planetMap = null;
+        _planetGrids.Clear();
+        if (!_cfg.GetCVar(MindustryBridgeCVars.PlanetLink)
+            || !_planets.LoadedPlanets.TryGetValue(_cfg.GetCVar(MindustryBridgeCVars.Planet), out var map)
+            || TerminatingOrDeleted(map) || !HasComp<BiomeComponent>(map) || !HasComp<MapGridComponent>(map))
+            return false;
+
+        _planetMap = map;
+        _planetSize = Math.Clamp(_cfg.GetCVar(MindustryBridgeCVars.PlanetSize), 32, 500);
+
+        // The outpost and anything else standing on the planet: grids of their own on its map.
+        Box2? outpost = null;
+        var grids = EntityQueryEnumerator<MapGridComponent, TransformComponent>();
+        while (grids.MoveNext(out var uid, out _, out var xform))
+        {
+            if (uid == map || xform.MapUid != map)
+                continue;
+            _planetGrids.Add(uid);
+            var aabb = _transform.GetWorldMatrix(uid) is var m ? Comp<MapGridComponent>(uid).LocalAABB : default;
+            var world = new Box2(Vector2.Transform(aabb.BottomLeft, m), Vector2.Transform(aabb.TopRight, m));
+            if (outpost == null || world.Width * world.Height > outpost.Value.Width * outpost.Value.Height)
+                outpost = world;
+        }
+
+        var center = outpost?.Center ?? Vector2.Zero;
+        _planetOrigin = new Vector2i((int) MathF.Floor(center.X) - _planetSize / 2, (int) MathF.Floor(center.Y) - _planetSize / 2);
+        return true;
+    }
+
+    #region Reading the planet
+
+    /// <summary>
+    /// What a thing is to Mindustry, by prototype: rock, water, tree (anything else standing there), or null if
+    /// it doesn't count (markers, things under the floor, nothing to draw).
+    /// </summary>
+    private string? KindOf(string protoId)
+    {
+        if (_kindOfPrototype.TryGetValue(protoId, out var cached))
+            return cached;
+
+        var comps = PrototypeYaml.Components(_proto, protoId);
+        string? kind;
+        if (protoId.StartsWith("FloorWater") || protoId.StartsWith("FloorLava") || protoId.StartsWith("FloorChasm"))
+            kind = Water;
+        else if (comps.ContainsKey("Marker") || comps.ContainsKey("SubFloorHide") || !comps.ContainsKey("Sprite"))
+            kind = null;
+        else if (comps.ContainsKey("Gatherable") && comps.ContainsKey("IconSmooth"))
+            kind = Rock;
+        else
+            kind = Tree;
+
+        _kindOfPrototype[protoId] = kind;
+        return kind;
+    }
+
+    private static int Rank(string? kind) => kind switch { Water => 3, Rock => 2, Tree => 1, _ => 0 };
+
+    private bool IsOurs(EntityUid uid) =>
+        HasComp<MindustryRiftProxyComponent>(uid) || HasComp<Components.MindustryRiftComponent>(uid);
+
+    /// <summary>
+    /// The floor of a planet tile and the thing that counts most on it: a real entity if one is spawned there,
+    /// else what the biome will spawn there.
+    /// </summary>
+    private (Tile? Floor, string? Proto, EntityUid? Real) PlanetCell(Vector2i tile)
+    {
+        var map = _planetMap!.Value;
+        var mapGrid = Comp<MapGridComponent>(map);
+        var center = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+
+        (string? Proto, EntityUid? Real, int Rank) best = (null, null, 0);
+        void Consider(EntityUid gridUid, MapGridComponent grid, Vector2i indices)
+        {
+            var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, indices);
+            while (anchored.MoveNext(out var ent))
+            {
+                if (IsOurs(ent.Value) || MetaData(ent.Value).EntityPrototype is not { } proto)
+                    continue;
+                var rank = Rank(KindOf(proto.ID));
+                if (rank > best.Rank)
+                    best = (proto.ID, ent.Value, rank);
+            }
+        }
+
+        // The outpost and other grids on the planet cover the planet's own tiles.
+        foreach (var gridUid in _planetGrids)
+        {
+            if (TerminatingOrDeleted(gridUid) || !TryComp(gridUid, out MapGridComponent? grid))
+                continue;
+            var local = Vector2.Transform(center, _transform.GetInvWorldMatrix(gridUid));
+            var indices = new Vector2i((int) MathF.Floor(local.X / grid.TileSize), (int) MathF.Floor(local.Y / grid.TileSize));
+            if (!_map.TryGetTileRef(gridUid, grid, indices, out var tileRef) || tileRef.Tile.IsEmpty)
+                continue;
+            Consider(gridUid, grid, indices);
+            return (tileRef.Tile, best.Proto, best.Real);
+        }
+
+        _biome.TryGetBiomeTile(map, mapGrid, tile, out var floor);
+        Consider(map, mapGrid, tile);
+        if (best.Real != null)
+            return (floor, best.Proto, best.Real);
+
+        // Not spawned yet: what the biome puts there, unless that tile was changed before.
+        var biome = Comp<BiomeComponent>(map);
+        var chunk = SharedMapSystem.GetChunkIndices(tile, 8) * 8;
+        // Read only: BiomeComponent's access rules don't let other systems call into its collections.
+        IReadOnlySet<Vector2i> loaded = biome.LoadedChunks;
+        IReadOnlyDictionary<Vector2i, HashSet<Vector2i>> modifiedTiles = biome.ModifiedTiles;
+        if (!loaded.Contains(chunk)
+            && !(modifiedTiles.TryGetValue(chunk, out var modified) && modified.Contains(tile))
+            && _biome.TryGetEntity(tile, biome, (map, mapGrid), out var spawned) && KindOf(spawned) != null)
+            return (floor, spawned, null);
+
+        return (floor, null, null);
+    }
+
+    private (int Floor, string Kind, int Look) Describe(Vector2i tile, Func<Vector2i, string?> protoAt)
+    {
+        var (floor, proto, real) = PlanetCell(tile);
+
+        var floorIndex = -1;
+        if (floor is { } f && !f.IsEmpty && _tileDefs[f.TypeId] is ContentTileDefinition { Sprite: { } sprite })
+        {
+            var key = "ss14:tex:" + sprite;
+            if (EnsureSpriteSent(key))
+            {
+                if (!_planetFloorIndex.TryGetValue((key, f.Variant), out floorIndex))
+                {
+                    floorIndex = _planetFloorKeys.Count;
+                    _planetFloorKeys.Add((key, f.Variant));
+                    _planetFloorIndex[(key, f.Variant)] = floorIndex;
+                }
+            }
+        }
+
+        if (proto == null || KindOf(proto) is not { } kind)
+            return (floorIndex, "", -1);
+
+        string? KeyAt(int dx, int dy) => protoAt(tile + new Vector2i(dx, dy)) is { } p ? _visuals.SmoothKey(p) : null;
+        var layers = real is { } uid
+            ? _visuals.Layers(uid, KeyAt)
+            : _visuals.PrototypeLayers(proto, KeyAt, HashCode.Combine(tile.X, tile.Y));
+
+        var look = -1;
+        if (layers != null)
+        {
+            var json = LayersJson(layers);
+            if (json.Count > 0)
+            {
+                var text = json.ToJsonString();
+                if (!_planetLookIndex.TryGetValue(text, out look))
+                {
+                    look = _planetLooks.Count;
+                    _planetLooks.Add(json);
+                    _planetLookIndex[text] = look;
+                }
+            }
+        }
+
+        return (floorIndex, kind, look);
+    }
+
+    #endregion
+
+    #region Sending
+
+    private void SendPlanet()
+    {
+        if (!FindPlanet() || _conn == null)
+            return;
+
+        var size = _planetSize;
+        _planetFloorKeys.Clear();
+        _planetFloorIndex.Clear();
+        _planetLooks.Clear();
+        _planetLookIndex.Clear();
+        _planetFloors = new int[size * size];
+        _planetKinds = new string[size * size];
+        _planetLookOf = new int[size * size];
+        _planetDirty.Clear();
+
+        // What stands on every tile, one tile beyond the square too, so smoothing at its edge sees its neighbours.
+        var protos = new string?[(size + 2) * (size + 2)];
+        for (var y = -1; y <= size; y++)
+            for (var x = -1; x <= size; x++)
+                protos[(y + 1) * (size + 2) + x + 1] = PlanetCell(_planetOrigin + new Vector2i(x, y)).Proto;
+        string? ProtoAt(Vector2i t)
+        {
+            var x = t.X - _planetOrigin.X + 1;
+            var y = t.Y - _planetOrigin.Y + 1;
+            return x < 0 || y < 0 || x >= size + 2 || y >= size + 2 ? null : protos[y * (size + 2) + x];
+        }
+
+        var floors = new JsonArray();
+        var cells = new JsonArray();
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var (floor, kind, look) = Describe(_planetOrigin + new Vector2i(x, y), ProtoAt);
+                var i = y * size + x;
+                _planetFloors[i] = floor;
+                _planetKinds[i] = kind;
+                _planetLookOf[i] = look;
+                floors.Add(floor);
+                if (kind != "" || look >= 0)
+                    cells.Add(new JsonArray(x, y, kind, look));
+            }
+        }
+
+        var floorKeys = new JsonArray();
+        foreach (var (key, variant) in _planetFloorKeys)
+            floorKeys.Add(new JsonArray(key, variant));
+        var looks = new JsonArray();
+        foreach (var look in _planetLooks)
+            looks.Add(look.DeepClone());
+
+        _conn.Send(new JsonObject
+        {
+            ["type"] = "planet", ["w"] = size, ["h"] = size,
+            ["floorKeys"] = floorKeys, ["looks"] = looks, ["floors"] = floors, ["cells"] = cells,
+        });
+        _planetSynced = true;
+        Log.Info($"Sent the planet to Mindustry: {size}x{size} from {_planetOrigin}, {cells.Count} things on it");
+    }
+
+    private void FlushPlanetDiff()
+    {
+        if (_planetDirty.Count == 0 || _conn == null)
+            return;
+
+        var size = _planetSize;
+        var dirty = _planetDirty.ToList();
+        _planetDirty.Clear();
+
+        var protoCache = new Dictionary<Vector2i, string?>();
+        string? ProtoAt(Vector2i t)
+        {
+            if (!protoCache.TryGetValue(t, out var p))
+                protoCache[t] = p = PlanetCell(t).Proto;
+            return p;
+        }
+
+        var floorKeysBefore = _planetFloorKeys.Count;
+        var looksBefore = _planetLooks.Count;
+        var floors = new JsonArray();
+        var cells = new JsonArray();
+        foreach (var tile in dirty)
+        {
+            var x = tile.X - _planetOrigin.X;
+            var y = tile.Y - _planetOrigin.Y;
+            if (x < 0 || y < 0 || x >= size || y >= size)
+                continue;
+
+            var (floor, kind, look) = Describe(tile, ProtoAt);
+            var i = y * size + x;
+            if (floor != _planetFloors[i])
+            {
+                _planetFloors[i] = floor;
+                floors.Add(new JsonArray(x, y, floor));
+            }
+
+            if (kind != _planetKinds[i] || look != _planetLookOf[i])
+            {
+                _planetKinds[i] = kind;
+                _planetLookOf[i] = look;
+                cells.Add(new JsonArray(x, y, kind, look));
+            }
+        }
+
+        if (floors.Count == 0 && cells.Count == 0)
+            return;
+
+        var message = new JsonObject { ["type"] = "planet-diff", ["floors"] = floors, ["cells"] = cells };
+        if (_planetFloorKeys.Count > floorKeysBefore)
+        {
+            var added = new JsonArray();
+            foreach (var (key, variant) in _planetFloorKeys.Skip(floorKeysBefore))
+                added.Add(new JsonArray(key, variant));
+            message["floorKeys"] = added;
+        }
+
+        if (_planetLooks.Count > looksBefore)
+        {
+            var added = new JsonArray();
+            foreach (var look in _planetLooks.Skip(looksBefore))
+                added.Add(look.DeepClone());
+            message["looks"] = added;
+        }
+
+        _conn.Send(message);
+    }
+
+    #endregion
+
+    /// <summary>
+    /// A Mindustry drone broke a tree or a building on the planet: it goes here too. One not spawned yet is
+    /// struck from the biome, so it never appears.
+    /// </summary>
+    private void HandlePlanetBreak(JsonObject message)
+    {
+        if (!_planetSynced || _planetMap is not { } map || (int?) message["x"] is not { } x || (int?) message["y"] is not { } y
+            || x < 0 || y < 0 || x >= _planetSize || y >= _planetSize)
+            return;
+
+        var tile = _planetOrigin + new Vector2i(x, y);
+        var (_, proto, real) = PlanetCell(tile);
+        if (proto == null || KindOf(proto) != Tree)
+            return;
+
+        if (real is { } uid)
+            _destructible.DestroyEntity(uid);
+        else
+            _biome.ReserveTiles(map, new Box2(tile, tile + Vector2i.One).Enlarged(-0.1f), new List<(Vector2i, Tile)>());
+
+        for (var dx = -1; dx <= 1; dx++)
+            for (var dy = -1; dy <= 1; dy++)
+                _planetDirty.Add(tile + new Vector2i(dx, dy));
+    }
+}

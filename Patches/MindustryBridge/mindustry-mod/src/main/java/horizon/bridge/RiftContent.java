@@ -10,6 +10,9 @@ import mindustry.type.Item;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.world.Block;
+import mindustry.world.blocks.environment.Floor;
+import mindustry.world.blocks.environment.Prop;
+import mindustry.world.blocks.environment.StaticWall;
 import mindustry.world.meta.BuildVisibility;
 
 import static mindustry.content.Items.*;
@@ -100,7 +103,36 @@ public final class RiftContent{
         return "pierce";
     }
 
+    /**
+     * The SS14 planet as a Mindustry map (PlanetLink): its ground and water, its rock (a static wall: nobody can
+     * remove it, every unit goes around it) and everything else that stands on it, trees and SS14 buildings alike
+     * (a prop: a player's drone breaks it, enemy units neither shoot it nor walk through it, they go around).
+     * Clients draw all of it with SS14's own sprites; these blocks' plain sprites only show until those arrive.
+     */
+    public static Floor planetGround, planetWater;
+    public static Block planetRock, planetTree;
+
     public static void load(){
+        planetGround = new Floor("ss14-ground", 0);
+        planetWater = new Floor("ss14-water", 0){{
+            isLiquid = true;
+            drownTime = 200f;
+            speedMultiplier = 0.2f;
+            liquidDrop = mindustry.content.Liquids.water;
+            status = StatusEffects.wet;
+            statusDuration = 120f;
+        }};
+        planetRock = new StaticWall("ss14-rock"){{
+            variants = 0;
+            fillsTile = false; // no Mindustry darkness inside SS14 rock
+        }};
+        planetTree = new Prop("ss14-tree"){{
+            solid = true;              // ground units path around it
+            unitMoveBreakable = false; // and don't crush it walking
+            breakable = true;          // the player's drone may clear it
+            alwaysReplace = true;
+        }};
+
         for(int i = 0; i < PARCEL_SLOTS; i++){
             parcels[i] = new Item("ss14-parcel-" + i, Color.valueOf("b496ff")){{
                 cost = 1f;

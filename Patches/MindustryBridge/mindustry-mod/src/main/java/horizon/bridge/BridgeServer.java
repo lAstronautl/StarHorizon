@@ -90,6 +90,9 @@ public class BridgeServer{
         }
     }
 
+    /** The SS14 planet as this server's map. */
+    public final PlanetLink planet = new PlanetLink(this);
+
     public BridgeServer(int port, String token){
         this.port = port;
         this.token = token;
@@ -223,6 +226,8 @@ public class BridgeServer{
             case "status": send(Json.object("type", "status", "core", coreItems())); break;
             case "scene": handleScene(msg); break;
             case "take": handleTake(msg); break;
+            case "planet": planet.handleFull(msg); break;
+            case "planet-diff": planet.handleDiff(msg); break;
             case "put": handlePut(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;
@@ -439,6 +444,7 @@ public class BridgeServer{
             Call.clientPacketReliable(player.con, "hb-avail", e.getKey() + "\n" + e.getValue()[0]);
         }
         relay(player, "hb-parcels", parcelsJson());
+        planet.announceTo(player);
     }
 
     // ---- parcels: what SS14 thing each parcel slot holds (its SS14 sprite layers), null if free ----
@@ -940,12 +946,12 @@ public class BridgeServer{
     static final int PACKET_CHARS = 12000;
     private int relaySeq;
 
-    private void relay(String type, String payload){
+    void relay(String type, String payload){
         relay(null, type, payload);
     }
 
     /** To one player, or to everyone if null. */
-    private void relay(Player to, String type, String payload){
+    void relay(Player to, String type, String payload){
         if(payload.length() <= PACKET_CHARS){
             if(to == null) Call.clientPacketReliable(type, payload);
             else Call.clientPacketReliable(to.con, type, payload);
@@ -961,7 +967,7 @@ public class BridgeServer{
         }
     }
 
-    private boolean send(String line){
+    boolean send(String line){
         Writer w = writer;
         if(w == null) return false;
         try{

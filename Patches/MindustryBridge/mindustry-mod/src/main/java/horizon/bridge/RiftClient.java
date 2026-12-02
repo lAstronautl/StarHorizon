@@ -17,6 +17,7 @@ import arc.util.Log;
 import mindustry.Vars;
 import mindustry.gen.Call;
 import mindustry.type.Item;
+import mindustry.world.Tile;
 
 import java.util.*;
 
@@ -51,8 +52,11 @@ public final class RiftClient{
         Vars.netClient.addPacketHandler("hb-scene", RiftClient::onScene);
         Vars.netClient.addPacketHandler("hb-people", RiftClient::onPeople);
         Vars.netClient.addPacketHandler("hb-parcels", RiftClient::onParcels);
+        Vars.netClient.addPacketHandler("hb-planet", RiftClient::onPlanet);
+        Vars.netClient.addPacketHandler("hb-planet-diff", RiftClient::onPlanetDiff);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
+            if(Vars.world.width() != planetW || Vars.world.height() != planetH) planetFloors = null;
             people = null;
             chunks.clear();
         });
@@ -85,6 +89,8 @@ public final class RiftClient{
         if(p[1].equals("hb-scene")) onScene(whole);
         else if(p[1].equals("hb-people")) onPeople(whole);
         else if(p[1].equals("hb-parcels")) onParcels(whole);
+        else if(p[1].equals("hb-planet")) onPlanet(whole);
+        else if(p[1].equals("hb-planet-diff")) onPlanetDiff(whole);
     }
 
     // ---- parcels: each slot item is drawn as the SS14 thing inside it ----
@@ -333,16 +339,130 @@ public final class RiftClient{
             String color = a.size > 3 && a.get(3).isString() ? a.get(3).asString() : null;
             TextureRegion r = frame(a.get(0).asString(), a.get(1).asString(), rot, dir, directional);
             if(r == null) continue;
+            float ox = 0f, oy = 0f;
+            if(a.size > 4 && a.get(4).isArray() && a.get(4).asArray().size >= 2){
+                ox = a.get(4).asArray().get(0).asFloat() * Vars.tilesize;
+                oy = a.get(4).asArray().get(1).asFloat() * Vars.tilesize;
+            }
             Draw.color(tint(color));
-            Draw.rect(r, x, y, r.width / 4f, r.height / 4f, directional[0] ? 0f : rot);
+            Draw.rect(r, x + ox, y + oy, r.width / 4f, r.height / 4f, directional[0] ? 0f : rot);
             drawn++;
         }
         Draw.color();
         return drawn;
     }
 
+    // ---- the SS14 planet as the map (PlanetLink) ----
+
+    private static int planetW, planetH;
+    private static int[] planetFloors, planetLooks;
+    private static final List<Jval> planetFloorKeys = new ArrayList<>(), planetLookList = new ArrayList<>();
+
+    private static void onPlanet(String c){
+        try{
+            Jval m = Jval.read(c);
+            int w = m.getInt("w", 0), h = m.getInt("h", 0);
+            if(w <= 0 || h <= 0 || w > 500 || h > 500) return;
+            planetFloorKeys.clear();
+            planetLookList.clear();
+            for(Jval k : m.get("floorKeys").asArray()) planetFloorKeys.add(k);
+            for(Jval l : m.get("looks").asArray()) planetLookList.add(l);
+            int[] floors = new int[w * h], looks = new int[w * h];
+            Arrays.fill(floors, -1);
+            Arrays.fill(looks, -1);
+            int i = 0;
+            for(Jval v : m.get("floors").asArray()){
+                if(i >= floors.length) break;
+                floors[i++] = v.asInt();
+            }
+            for(Jval cell : m.get("cells").asArray()){
+                var a = cell.asArray();
+                int x = a.get(0).asInt(), y = a.get(1).asInt();
+                if(x >= 0 && y >= 0 && x < w && y < h) looks[y * w + x] = a.get(3).asInt();
+            }
+            planetW = w;
+            planetH = h;
+            planetFloors = floors;
+            planetLooks = looks;
+        }catch(Exception e){
+            Log.err("[horizon-bridge] Bad planet data: @", e.getMessage());
+        }
+    }
+
+    private static void onPlanetDiff(String c){
+        if(planetFloors == null) return;
+        try{
+            Jval m = Jval.read(c);
+            Jval fk = m.get("floorKeys"), lk = m.get("looks"), fl = m.get("floors"), cells = m.get("cells");
+            if(fk != null && fk.isArray()) for(Jval k : fk.asArray()) planetFloorKeys.add(k);
+            if(lk != null && lk.isArray()) for(Jval l : lk.asArray()) planetLookList.add(l);
+            if(fl != null && fl.isArray()) for(Jval f : fl.asArray()){
+                var a = f.asArray();
+                int x = a.get(0).asInt(), y = a.get(1).asInt();
+                if(x >= 0 && y >= 0 && x < planetW && y < planetH) planetFloors[y * planetW + x] = a.get(2).asInt();
+            }
+            if(cells != null && cells.isArray()) for(Jval cell : cells.asArray()){
+                var a = cell.asArray();
+                int x = a.get(0).asInt(), y = a.get(1).asInt();
+                if(x >= 0 && y >= 0 && x < planetW && y < planetH) planetLooks[y * planetW + x] = a.get(3).asInt();
+            }
+        }catch(Exception e){
+            Log.err("[horizon-bridge] Bad planet change: @", e.getMessage());
+        }
+    }
+
+    /** One variant of an SS14 floor texture (variants side by side, one tile each). */
+    private static TextureRegion floorRegion(String key, int variant){
+        String id = key + "|floor|" + variant;
+        TextureRegion tile = frames.get(id);
+        if(tile != null) return tile;
+        TextureRegion tex = region(key, "texture.png");
+        if(tex == null) return null;
+        int size = Math.min(tex.width, tex.height);
+        int columns = Math.max(1, tex.width / size);
+        int v = Math.max(0, Math.min(variant, columns - 1));
+        tile = new TextureRegion(tex.texture, v * size, 0, size, size);
+        frames.put(id, tile);
+        return tile;
+    }
+
+    /** The planet as SS14 shows it, only the part on screen: floors under everything, then rock, trees, buildings. */
+    private static void drawPlanet(){
+        if(planetFloors == null || Vars.world.width() != planetW || Vars.world.height() != planetH) return;
+        float ts = Vars.tilesize;
+        var cam = Core.camera;
+        int x0 = Math.max(0, (int)((cam.position.x - cam.width / 2f) / ts) - 2), x1 = Math.min(planetW - 1, (int)((cam.position.x + cam.width / 2f) / ts) + 2);
+        int y0 = Math.max(0, (int)((cam.position.y - cam.height / 2f) / ts) - 2), y1 = Math.min(planetH - 1, (int)((cam.position.y + cam.height / 2f) / ts) + 3);
+        boolean[] directional = {false};
+
+        Draw.z(Layer.floor + 0.5f);
+        for(int y = y0; y <= y1; y++){
+            for(int x = x0; x <= x1; x++){
+                int f = planetFloors[y * planetW + x];
+                if(f < 0 || f >= planetFloorKeys.size()) continue;
+                var k = planetFloorKeys.get(f).asArray();
+                TextureRegion r = floorRegion(k.get(0).asString(), k.size > 1 ? k.get(1).asInt() : 0);
+                if(r != null) Draw.rect(r, x * ts, y * ts, ts, ts);
+            }
+        }
+
+        // Top rows first, so a tall tree further south overlaps the one behind it, as in SS14.
+        Draw.z(Layer.block + 0.4f);
+        for(int y = y1; y >= y0; y--){
+            for(int x = x0; x <= x1; x++){
+                int l = planetLooks[y * planetW + x];
+                if(l < 0 || l >= planetLookList.size()) continue;
+                Tile tile = Vars.world.tile(x, y);
+                if(tile != null && tile.build != null) continue; // a Mindustry building stands there now
+                drawLayers(planetLookList.get(l), x * ts, y * ts, 0f, directional);
+            }
+        }
+        Draw.reset();
+    }
+
     private static void draw(){
         updateParcels();
+        drawPlanet();
         if(scene == null) return;
         float ts = Vars.tilesize;
         int hw = scene.getInt("w", 0), hh = scene.getInt("h", 0);

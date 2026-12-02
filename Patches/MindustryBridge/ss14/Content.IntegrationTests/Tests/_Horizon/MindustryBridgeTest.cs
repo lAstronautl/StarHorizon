@@ -970,6 +970,81 @@ public sealed class MindustryBridgeTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// The SS14 planet becomes the Mindustry map: a square of it with floors, rock (with its edges) and trees, read
+    /// from the biome where nothing is spawned yet; a tree the drone breaks goes from the planet, and what SS14
+    /// players build there comes over as a change.
+    /// </summary>
+    [Test]
+    public async Task PlanetBecomesTheMindustryMap()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 48));
+        EntityUid planet = default;
+        await server.WaitPost(() => planet = server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        Assert.That(full, Is.Not.Null, "SS14 should send its planet");
+        Assert.That(((int) full!["w"]!, (int) full["h"]!), Is.EqualTo((48, 48)));
+        var floors = (JsonArray) full["floors"]!;
+        Assert.That(floors.Count, Is.EqualTo(48 * 48));
+        Assert.That(floors.All(f => (int) f! >= 0), "every tile has an SS14 floor");
+        var floorKeys = ((JsonArray) full["floorKeys"]!).OfType<JsonArray>().Select(k => (string) k[0]!).ToList();
+        Assert.That(floorKeys.Any(k => k.Contains("grass", StringComparison.OrdinalIgnoreCase)), "grassland floors");
+
+        var looks = ((JsonArray) full["looks"]!).OfType<JsonArray>().ToList();
+        var cells = ((JsonArray) full["cells"]!).OfType<JsonArray>().ToList();
+        var rocks = cells.Where(c => (string) c[2]! == "rock").ToList();
+        var trees = cells.Where(c => (string) c[2]! == "tree").ToList();
+        Assert.That(rocks, Is.Not.Empty, "the biome's rock comes over, not spawned yet");
+        Assert.That(trees, Is.Not.Empty, "and its trees");
+        Assert.That(cells.All(c => (int) c[3]! >= 0 && (int) c[3]! < looks.Count), "everything has its SS14 look");
+        // A rock next to open ground shows an edge layer drawn on the neighbouring tile.
+        Assert.That(rocks.Any(r => looks[(int) r[3]!].OfType<JsonArray>().Any(l => l.Count > 4)), "rock edges come with their offset");
+
+        // The drone breaks a tree: it is gone from the planet.
+        var tree = trees[0];
+        int tx = (int) tree[0]!, ty = (int) tree[1]!;
+        fake.Send(new JsonObject { ["type"] = "planet-break", ["x"] = tx, ["y"] = ty });
+        JsonObject? diff = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            if (fake.Take("planet-diff") is { } d && ((JsonArray) d["cells"]!).OfType<JsonArray>()
+                    .Any(c => (int) c[0]! == tx && (int) c[1]! == ty && (string) c[2]! == ""))
+                diff = d;
+            return diff != null;
+        }), "the broken tree should be gone from the planet");
+
+        // An SS14 player builds a wall on open ground: it comes over as a "tree" (breakable, walked around).
+        var link = bridge.PlanetLink!.Value;
+        var open = Enumerable.Range(0, 48 * 48).Select(i => (X: i % 48, Y: i / 48))
+            .First(p => p.X > 2 && p.Y > 2 && !cells.Any(c => (int) c[0]! == p.X && (int) c[1]! == p.Y)
+                        && Math.Abs(p.X - tx) + Math.Abs(p.Y - ty) > 3);
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(planet);
+            var at = link.Origin + new Vector2i(open.X, open.Y);
+            maps.SetTile(planet, grid, at, new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId));
+            entMan.SpawnEntity("WallSolid", maps.GridTileToLocal(planet, grid, at));
+        });
+        Assert.That(await RunUntil(pair, () =>
+            fake.Take("planet-diff") is { } d && ((JsonArray) d["cells"]!).OfType<JsonArray>()
+                .Any(c => (int) c[0]! == open.X && (int) c[1]! == open.Y && (string) c[2]! == "tree")), "a new SS14 wall goes over");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task MindustryStructuresBecomeProxiesDrawnWithMindustrySprites()
     {

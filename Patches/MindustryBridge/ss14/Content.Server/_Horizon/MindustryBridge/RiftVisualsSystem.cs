@@ -9,6 +9,7 @@ using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory;
 using Content.Shared.Light;
+using Content.Shared.Sprite;
 using Content.Shared.Power;
 using Content.Shared.Tools.Components;
 using Content.Shared.Wires;
@@ -29,7 +30,7 @@ namespace Content.Server._Horizon.MindustryBridge;
 /// <paramref name="Dir"/> is a fixed RSI direction (0 S, 1 N, 2 E, 3 W) or -1 to follow the entity's rotation;
 /// <paramref name="Color"/> is a tint as <c>#rrggbbaa</c>, or null.
 /// </summary>
-public readonly record struct RiftLayer(string Rsi, string State, int Dir = -1, string? Color = null);
+public readonly record struct RiftLayer(string Rsi, string State, int Dir = -1, string? Color = null, int OffsetX = 0, int OffsetY = 0);
 
 /// <summary>
 /// Works out on the server what the SS14 client would draw for an entity, so Mindustry shows the same thing:
@@ -60,6 +61,7 @@ public sealed class RiftVisualsSystem : EntitySystem
         public string? State;
         public bool Visible = true;
         public string? Color;
+        public int OffsetX, OffsetY;
         public readonly List<string> Map = new();
     }
 
@@ -81,6 +83,16 @@ public sealed class RiftVisualsSystem : EntitySystem
         public string SmoothMode = "Corners";
         public readonly List<string> SmoothAdditional = new();
         public bool HasSmooth;
+
+        /// <summary>
+        /// SmoothEdge: edge layers drawn on the neighbouring tile wherever the neighbour doesn't smooth with this.
+        /// </summary>
+        public bool HasEdges;
+
+        /// <summary>
+        /// RandomSprite: layer key → the states (and colours) one is picked from.
+        /// </summary>
+        public readonly List<(string Key, List<(string State, string? Color)> Options)> Random = new();
     }
 
     private readonly Dictionary<string, ProtoVisuals?> _visuals = new();
@@ -102,12 +114,90 @@ public sealed class RiftVisualsSystem : EntitySystem
     /// <summary>
     /// The layers to draw for an anchored entity, or null if its prototype has no sprite.
     /// </summary>
-    public List<RiftLayer>? Layers(EntityUid uid)
+    public List<RiftLayer>? Layers(EntityUid uid) => Layers(uid, null);
+
+    /// <summary>
+    /// As <see cref="Layers(EntityUid)"/>, with the neighbours' smoothing keys given by the caller (a planet whose
+    /// neighbouring tiles may not be spawned yet).
+    /// </summary>
+    public List<RiftLayer>? Layers(EntityUid uid, Func<int, int, string?>? neighbours)
     {
         if (MetaData(uid).EntityPrototype is not { } proto || Visuals(proto.ID) is not { } v)
             return null;
 
         var xform = Transform(uid);
+        var keyAt = neighbours;
+        if (keyAt == null && xform.Anchored && xform.GridUid is { } gridUid && TryComp(gridUid, out MapGridComponent? grid))
+        {
+            var pos = _map.TileIndicesFor(gridUid, grid, xform.Coordinates);
+            keyAt = (dx, dy) => SmoothKeyOn(gridUid, grid, pos + new Vector2i(dx, dy), v);
+        }
+
+        TryComp(uid, out AppearanceComponent? appearance);
+        TryComp(uid, out RandomSpriteComponent? random);
+        return Compute(v, xform.LocalRotation, keyAt, layers =>
+        {
+            ApplyGeneric(uid, appearance, v, layers);
+            ApplyDoor(uid, appearance, layers);
+            ApplyLight(uid, appearance, layers);
+            if (random != null)
+            {
+                foreach (var (key, (state, color)) in random.Selected)
+                {
+                    foreach (var layer in Mapped(layers, key))
+                    {
+                        layer.State = state;
+                        if (color is { } c)
+                            layer.Color = c.ToHex();
+                    }
+                }
+            }
+        });
+    }
+
+    /// <summary>
+    /// The layers of a prototype that isn't spawned (a planet tile not loaded yet): as it would look at rotation 0,
+    /// with neighbours given by their smoothing keys and the random sprite picked by <paramref name="seed"/>.
+    /// </summary>
+    public List<RiftLayer>? PrototypeLayers(string protoId, Func<int, int, string?> keyAt, int seed)
+    {
+        if (Visuals(protoId) is not { } v)
+            return null;
+
+        return Compute(v, Angle.Zero, keyAt, layers =>
+        {
+            foreach (var (key, options) in v.Random)
+            {
+                var (state, color) = options[(int) ((uint) seed % (uint) options.Count)];
+                seed = seed * 31 + 7;
+                foreach (var layer in Mapped(layers, key))
+                {
+                    layer.State = state;
+                    if (color != null)
+                        layer.Color = color;
+                }
+            }
+        });
+    }
+
+    /// <summary>
+    /// The smoothing key of a prototype (null if it doesn't smooth), so callers can describe neighbours that aren't spawned.
+    /// </summary>
+    public string? SmoothKey(string protoId)
+    {
+        return Visuals(protoId) is { HasSmooth: true, SmoothKey: { } key } ? key : null;
+    }
+
+    /// <summary>
+    /// Whether a smoothing key joins with this prototype (same key or one of its additional keys).
+    /// </summary>
+    private static bool Joins(ProtoVisuals v, string? key)
+    {
+        return key != null && (key == v.SmoothKey || v.SmoothAdditional.Contains(key));
+    }
+
+    private List<RiftLayer>? Compute(ProtoVisuals v, Angle rotation, Func<int, int, string?>? keyAt, Action<List<ProtoLayer>> apply)
+    {
         var layers = v.Layers.Select(l => new ProtoLayer
         {
             Rsi = l.Rsi ?? v.Rsi, State = l.State, Visible = l.Visible, Color = l.Color,
@@ -115,26 +205,42 @@ public sealed class RiftVisualsSystem : EntitySystem
         for (var i = 0; i < layers.Count; i++)
             layers[i].Map.AddRange(v.Layers[i].Map);
 
-        TryComp(uid, out AppearanceComponent? appearance);
-        ApplyGeneric(uid, appearance, v, layers);
-        ApplyDoor(uid, appearance, layers);
-        ApplyLight(uid, appearance, layers);
+        apply(layers);
+
+        if (v.HasEdges)
+            ApplyEdges(v, keyAt, layers);
 
         var result = new List<RiftLayer>();
         foreach (var l in layers)
         {
             if (l.Visible && l.Rsi != null && l.State != null && result.Count < MaxLayers)
-                result.Add(new RiftLayer(l.Rsi, l.State, -1, l.Color));
+                result.Add(new RiftLayer(l.Rsi, l.State, -1, l.Color, l.OffsetX, l.OffsetY));
         }
 
         if (v.HasSmooth && v.Rsi != null)
-            Smooth(uid, xform, v, result);
+            Smooth(v, rotation, keyAt == null ? null : (dx, dy) => Joins(v, keyAt(dx, dy)), result);
 
         // Nothing in YAML says which state to show (visualizer-driven sprites): the Icon's, else a sensible one.
         if (result.Count == 0 && (v.IconRsi ?? v.Rsi) is { } fallbackRsi && (v.IconState ?? DefaultState(fallbackRsi)) is { } state)
             result.Add(new RiftLayer(fallbackRsi, state));
 
         return result.Count > 0 ? result : null;
+    }
+
+    /// <summary>
+    /// SmoothEdge (rock): each edge layer sits on the neighbouring tile and shows only where that neighbour doesn't join.
+    /// </summary>
+    private static void ApplyEdges(ProtoVisuals v, Func<int, int, string?>? keyAt, List<ProtoLayer> layers)
+    {
+        foreach (var (name, dx, dy) in new[] { ("South", 0, -1), ("East", 1, 0), ("North", 0, 1), ("West", -1, 0) })
+        {
+            foreach (var layer in Mapped(layers, "enum.EdgeLayer." + name))
+            {
+                layer.OffsetX = dx;
+                layer.OffsetY = dy;
+                layer.Visible = keyAt != null && !Joins(v, keyAt(dx, dy));
+            }
+        }
     }
 
     #region Appearance
@@ -283,24 +389,29 @@ public sealed class RiftVisualsSystem : EntitySystem
     /// Whether an anchored neighbour at <paramref name="tile"/> smooths with this entity, as IconSmoothSystem's
     /// MatchingEntity decides it (same key or one of the additional keys).
     /// </summary>
-    private bool Matches(ProtoVisuals v, EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    /// <summary>
+    /// The smoothing key on an anchored tile that joins with <paramref name="v"/>, else any smoothing key there, else null.
+    /// </summary>
+    private string? SmoothKeyOn(EntityUid gridUid, MapGridComponent grid, Vector2i tile, ProtoVisuals v)
     {
+        string? any = null;
         var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
         while (anchored.MoveNext(out var ent))
         {
             if (MetaData(ent.Value).EntityPrototype is not { } other || Visuals(other.ID) is not { HasSmooth: true, SmoothKey: { } key })
                 continue;
-            if (key == v.SmoothKey || v.SmoothAdditional.Contains(key))
-                return true;
+            if (Joins(v, key))
+                return key;
+            any ??= key;
         }
 
-        return false;
+        return any;
     }
 
-    private void Smooth(EntityUid uid, TransformComponent xform, ProtoVisuals v, List<RiftLayer> result)
+    private void Smooth(ProtoVisuals v, Angle rotation, Func<int, int, bool>? at, List<RiftLayer> result)
     {
         var rsi = v.Rsi!;
-        if (xform.GridUid is not { } gridUid || !TryComp(gridUid, out MapGridComponent? grid) || !xform.Anchored)
+        if (at == null)
         {
             if (v.SmoothMode is "Corners")
                 AddCorners(result, rsi, v.SmoothBase, 0, 0, 0, 0);
@@ -309,8 +420,7 @@ public sealed class RiftVisualsSystem : EntitySystem
             return;
         }
 
-        var pos = _map.TileIndicesFor(gridUid, grid, xform.Coordinates);
-        bool At(int dx, int dy) => Matches(v, gridUid, grid, pos + new Vector2i(dx, dy));
+        bool At(int dx, int dy) => at(dx, dy);
 
         switch (v.SmoothMode)
         {
@@ -327,7 +437,7 @@ public sealed class RiftVisualsSystem : EntitySystem
                 if (At(-1, 1)) nw |= Diagonal;
 
                 // IconSmoothSystem hands the corners round with the entity's rotation.
-                (ne, nw, sw, se) = xform.LocalRotation.GetCardinalDir() switch
+                (ne, nw, sw, se) = rotation.GetCardinalDir() switch
                 {
                     Direction.North => (sw, se, ne, nw),
                     Direction.West => (se, ne, nw, sw),
@@ -351,7 +461,6 @@ public sealed class RiftVisualsSystem : EntitySystem
             case "DiagonalNF":
             {
                 // The three tiles a diagonal piece leans on, turned with it.
-                var rotation = xform.LocalRotation;
                 var matching = true;
                 foreach (var n in new[] { new Vector2(1, 0), new Vector2(1, -1), new Vector2(0, -1) })
                 {
@@ -589,6 +698,12 @@ public sealed class RiftVisualsSystem : EntitySystem
                     case "GenericVisualizer":
                         ReadGeneric(comp, found);
                         break;
+                    case "SmoothEdge":
+                        found.HasEdges = true;
+                        break;
+                    case "RandomSprite":
+                        ReadRandom(comp, found);
+                        break;
                     case "IconSmooth":
                         found.HasSmooth = Value(comp, "enabled") != "false";
                         found.SmoothKey = Value(comp, "key");
@@ -633,6 +748,30 @@ public sealed class RiftVisualsSystem : EntitySystem
         else if (Value(comp, "state") is { } state)
         {
             v.Layers.Add(new ProtoLayer { State = state, Color = ColorValue(Value(comp, "color")) });
+        }
+    }
+
+    private static void ReadRandom(MappingDataNode comp, ProtoVisuals v)
+    {
+        if (!comp.TryGet("available", out SequenceDataNode? groups))
+            return;
+
+        // Only the first group is used unless getAllGroups; for a planet's trees there is one group anyway.
+        foreach (var group in groups)
+        {
+            if (group is not MappingDataNode byKey)
+                continue;
+            foreach (var (key, statesNode) in byKey)
+            {
+                if (statesNode is not MappingDataNode states)
+                    continue;
+                var options = new List<(string, string?)>();
+                foreach (var (state, colorNode) in states)
+                    options.Add((state, colorNode is ValueDataNode c ? ColorValue(c.Value) : null));
+                if (options.Count > 0)
+                    v.Random.Add((key, options));
+            }
+            break;
         }
     }
 
