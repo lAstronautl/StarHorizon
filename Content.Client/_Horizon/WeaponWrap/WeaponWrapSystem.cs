@@ -109,6 +109,8 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         // accentOnly: корпус не трогаем, перекрашиваются только диоды (слои магазина и свечения).
         shader.SetParameter("strength", accentOnly ? 0f : wrap.Strength);
         shader.SetParameter("brightness", wrap.Brightness);
+        shader.SetParameter("trim", ToVec3(wrap.Trim ?? Color.White));
+        shader.SetParameter("trimMode", wrap.Trim != null && !accentOnly ? 1f : 0f);
         shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));
         shader.SetParameter("accentMode", wrap.Accent != null ? 1f : 0f);
         return shader;

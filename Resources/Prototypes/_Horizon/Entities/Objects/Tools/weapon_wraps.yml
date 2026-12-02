@@ -491,6 +491,127 @@
   - type: StaticPrice
     price: 900
 
+# Стиль АнКо для обычного оружия
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleClassic
+  name: "рулон плёнки «Стиль АнКо: Классика»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleClassic
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleWhite
+  name: "рулон плёнки «Стиль АнКо: Белый отдел»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleWhite
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleCrimson
+  name: "рулон плёнки «Стиль АнКо: Багровый корпус»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleCrimson
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleDigital
+  name: "рулон плёнки «Стиль АнКо: Цифра»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleDigital
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleCamo
+  name: "рулон плёнки «Стиль АнКо: Тёмный камуфляж»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleCamo
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleCarbon
+  name: "рулон плёнки «Стиль АнКо: Карбон»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleCarbon
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleHazard
+  name: "рулон плёнки «Стиль АнКо: Тревога»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleHazard
+  - type: StaticPrice
+    price: 450
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleMarble
+  name: "рулон плёнки «Стиль АнКо: Кровавый мрамор»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleMarble
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleClaws
+  name: "рулон плёнки «Стиль АнКо: Когти»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleClaws
+  - type: StaticPrice
+    price: 450
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleCircuit
+  name: "рулон плёнки «Стиль АнКо: Сеть»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleCircuit
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleLava
+  name: "рулон плёнки «Стиль АнКо: Расплав»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleLava
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleVoid
+  name: "рулон плёнки «Стиль АнКо: Пустота»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleVoid
+  - type: StaticPrice
+    price: 900
+
 # Ящик линейки АнКо — для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -569,6 +690,18 @@
       - id: WeaponWrapRollCyberpunk
       - id: WeaponWrapRollChecker
       - id: WeaponWrapRollLava
+      - id: WeaponWrapRollAnCoStyleClassic
+      - id: WeaponWrapRollAnCoStyleWhite
+      - id: WeaponWrapRollAnCoStyleCrimson
+      - id: WeaponWrapRollAnCoStyleDigital
+      - id: WeaponWrapRollAnCoStyleCamo
+      - id: WeaponWrapRollAnCoStyleCarbon
+      - id: WeaponWrapRollAnCoStyleHazard
+      - id: WeaponWrapRollAnCoStyleMarble
+      - id: WeaponWrapRollAnCoStyleClaws
+      - id: WeaponWrapRollAnCoStyleCircuit
+      - id: WeaponWrapRollAnCoStyleLava
+      - id: WeaponWrapRollAnCoStyleVoid
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

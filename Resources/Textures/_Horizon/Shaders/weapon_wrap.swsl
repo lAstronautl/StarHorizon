@@ -18,6 +18,9 @@ uniform highp float brightness;
 // Цвет диодов/стекла (ярко-насыщенные пиксели). accentMode = 0 — диоды красятся как корпус.
 uniform highp vec3 accent;
 uniform highp float accentMode;
+// Светящийся кант по светлым граням корпуса + редкие точки-диоды (стиль АнКо). trimMode = 0 — нет канта.
+uniform highp vec3 trim;
+uniform highp float trimMode;
 
 highp float wrapHash(highp vec2 p)
 {
@@ -186,6 +189,23 @@ void fragment()
     }
 
     res = mix(res, c * (0.75 + 0.45 * l), glow);
+
+    if (trimMode > 0.5)
+    {
+        // Кант: пиксели заметно ярче соседей (грани и блики), а не весь светлый корпус.
+        highp vec2 ps = TEXTURE_PIXEL_SIZE;
+        highp vec4 n0 = zTexture(UV + vec2(ps.x, 0.0));
+        highp vec4 n1 = zTexture(UV - vec2(ps.x, 0.0));
+        highp vec4 n2 = zTexture(UV + vec2(0.0, ps.y));
+        highp vec4 n3 = zTexture(UV - vec2(0.0, ps.y));
+        highp vec3 w = vec3(0.299, 0.587, 0.114);
+        highp float nsum = dot(n0.rgb, w) * n0.a + dot(n1.rgb, w) * n1.a + dot(n2.rgb, w) * n2.a + dot(n3.rgb, w) * n3.a;
+        highp float ncnt = n0.a + n1.a + n2.a + n3.a;
+        highp float edge = smoothstep(0.1, 0.2, lum - nsum / max(ncnt, 1.0)) * smoothstep(0.45, 0.65, l);
+        highp float led = (wrapHash(pix + vec2(5.3, 9.1)) > 0.965 && l > 0.25) ? 1.0 : 0.0;
+        highp vec3 glowTrim = clamp(trim * (0.85 + 0.4 * l) + vec3(max(l - 0.85, 0.0)), 0.0, 1.0);
+        res = mix(res, glowTrim, max(edge * 0.9, led));
+    }
 
     // Очень тёмные пиксели (контур) не трогаем.
     highp float k = smoothstep(0.05, 0.13, lum) * strength;

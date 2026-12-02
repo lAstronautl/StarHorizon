@@ -207,6 +207,19 @@ def wrap_shader(rgba, wrap, time=0.0):
 
     res = mix(res, c * (0.75 + 0.45 * l[..., None]), glow[..., None])
 
+    if wrap.get("trim") is not None and wrap["strength"] > 0:
+        # кант: пиксели заметно ярче непрозрачных соседей
+        a = rgba[..., 3]
+        lw = lum * a
+        pad_l = np.pad(lw, 1)
+        pad_a = np.pad(a, 1)
+        nsum = pad_l[1:-1, 2:] + pad_l[1:-1, :-2] + pad_l[2:, 1:-1] + pad_l[:-2, 1:-1]
+        ncnt = pad_a[1:-1, 2:] + pad_a[1:-1, :-2] + pad_a[2:, 1:-1] + pad_a[:-2, 1:-1]
+        edge = smoothstep(0.1, 0.2, lum - nsum / np.maximum(ncnt, 1.0)) * smoothstep(0.45, 0.65, l)
+        led = ((hash2(px + 5.3, py + 9.1) > 0.965) & (l > 0.25)) * 1.0
+        glow_trim = np.clip(wrap["trim"] * (0.85 + 0.4 * l[..., None]) + np.maximum(l - 0.85, 0.0)[..., None], 0.0, 1.0)
+        res = mix(res, glow_trim, np.maximum(edge * 0.9, led)[..., None])
+
     # контур (очень тёмные пиксели) не трогаем
     k = smoothstep(0.05, 0.13, lum) * wrap["strength"]
     out = mix(rgb, np.clip(res, 0.0, 1.0), k[..., None])
@@ -254,7 +267,8 @@ def load_wraps():
             "inhand": hex_color(p.get("inhandColor", prim)),
             "brightness": float(p.get("brightness", 1.0)),
             "accent": hex_color(p["accent"]) if "accent" in p else None,
-            "anco": p["id"].startswith("AnCo"),
+            "anco": "accent" in p,
+            "trim": hex_color(p["trim"]) if "trim" in p else None,
         })
     return wraps
 
@@ -383,7 +397,10 @@ def main():
     wraps = load_wraps()
     # Сетка разбита на части, чтобы картинки оставались читаемыми.
     anco = [w for w in wraps if w["anco"]]
-    rest = [w for w in wraps if not w["anco"]]
+    style = [w for w in wraps if w.get("trim") is not None]
+    rest = [w for w in wraps if not w["anco"] and w.get("trim") is None]
+    if style:
+        build_grid(style).save(out.with_name(out.stem + "_anco_style.png"))
     classic = [w for w in rest if w["pattern"] <= 5]
     patterned = [w for w in rest if w["pattern"] > 5]
     build_grid(classic).save(out)

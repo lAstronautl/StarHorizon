@@ -57,6 +57,12 @@ public sealed partial class WeaponWrapPrototype : IPrototype
     public float Brightness = 1f;
 
     /// <summary>
+    /// Светящийся кант по светлым граням корпуса и редкие точки-диоды — стиль АнКо для обычного оружия.
+    /// </summary>
+    [DataField]
+    public Color? Trim;
+
+    /// <summary>
     /// Цвет диодов и стекла (ярких насыщенных пикселей, например красных огней оружия АнКо).
     /// Если не задан — они перекрашиваются вместе с корпусом.
     /// </summary>

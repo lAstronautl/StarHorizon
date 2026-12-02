@@ -95,6 +95,8 @@ def hexcol(arr):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+STYLE_DESC = ("Чёрно-красная гамма АнКо для обычного оружия: тёмный корпус, по граням светящийся красный кант "
+              "и редкие точки-диоды (квадратик со свечением в описании обёртки).")
 ANCO_DESC = ("Линейка для оружия АнКо: корпус получает узор, а диоды и стекло светятся своим цветом "
              "(квадратик со свечением в описании обёртки).")
 
@@ -203,15 +205,19 @@ def main():
     names = {v: k for k, v in wp.PATTERNS.items()}
 
     # (ключ фильтра, заголовок, описание, узоры, набор оружия, только АнКо)
-    plan = [(k, t, d, pats, wp.GUNS, False) for k, t, d, pats in GROUPS]
-    plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, True) for _, t, _, pats in GROUPS]
+    plan = [(k, t, d, pats, wp.GUNS, "base") for k, t, d, pats in GROUPS]
+    plan += [("anco-style", f"Стиль АнКо · {t}", STYLE_DESC, pats, wp.GUNS, "style") for _, t, _, pats in GROUPS]
+    plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, "anco") for _, t, _, pats in GROUPS]
+
+    def line(w):
+        return "anco" if w["anco"] else ("style" if w.get("trim") is not None else "base")
 
     sections = []
     for key, title, desc, pats, guns, anco in plan:
         head = "".join(f"<div>{html.escape(g[0])}</div>" for g in guns)
         ref = "".join(f'<div><img class="gun" src="{data_uri(wp.render_gun(g, None))}" alt="{html.escape(g[0])} без обёртки"></div>' for g in guns)
         rows = []
-        for w in (w for w in wraps if w["pattern"] in pats and w["anco"] == anco):
+        for w in (w for w in wraps if w["pattern"] in pats and line(w) == anco):
             animated = w["pattern"] in wp.ANIMATED
             pat = names[w["pattern"]]
             cols = [w["primary"], w["secondary"], w["tertiary"]]
@@ -221,6 +227,9 @@ def main():
                 if h not in uniq:
                     uniq.append(h)
             sw = "".join(f'<i style="background:{h}" title="{h}"></i>' for h in uniq)
+            if w.get("trim") is not None:
+                a = hexcol(w["trim"])
+                sw += f'<i class="led" style="background:{a};color:{a}" title="кант {a}"></i>'
             if w.get("accent") is not None:
                 a = hexcol(w["accent"])
                 sw += f'<i class="led" style="background:{a};color:{a}" title="диоды {a}"></i>'
@@ -250,7 +259,8 @@ def main():
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
         f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
-        '<button class="chip" type="button" data-group="anco" aria-pressed="false">АнКо</button>'
+        '<button class="chip" type="button" data-group="anco-style" aria-pressed="false">Стиль АнКо</button>' + \
+        '<button class="chip" type="button" data-group="anco" aria-pressed="false">Оружие АнКо</button>'
     n_anim = sum(1 for w in wraps if w["pattern"] in wp.ANIMATED)
     page = f"""<title>Обёртки оружия StarHorizon</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -260,7 +270,7 @@ def main():
 <div class="wrap">
 <header><h1>Обёртки оружия</h1>
 <p>Каждая обёртка показана на настоящих спрайтах оружия. Перекраска считается тем же алгоритмом, что и шейдер <code>WeaponWrap</code> в игре: объём, блики и контур сохраняются, магазины и индикаторы не перекрашиваются. Рулон плёнки наносится кликом по огнестрельному оружию.</p>
-<div class="stats"><span><b>{len(wraps)}</b> обёрток</span><span><b>{sum(1 for w in wraps if w["anco"])}</b> в линейке АнКо</span><span><b>{len(set(w["pattern"] for w in wraps))}</b> узоров</span><span><b>{n_anim}</b> анимированных</span></div></header>
+<div class="stats"><span><b>{len(wraps)}</b> обёрток</span><span><b>{sum(1 for w in wraps if w["anco"] or w.get("trim") is not None)}</b> в стиле АнКо</span><span><b>{len(set(w["pattern"] for w in wraps))}</b> узоров</span><span><b>{n_anim}</b> анимированных</span></div></header>
 <div class="controls"><input id="q" type="search" placeholder="Поиск по названию или узору" aria-label="Поиск обёрток"><div class="chips">{chips}</div></div>
 {"".join(sections)}
 <p class="empty" id="empty" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>
