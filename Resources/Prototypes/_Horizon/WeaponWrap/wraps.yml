@@ -489,18 +489,23 @@
   accent: "#3FE8FF"
   inhandColor: "#B8E8FF"
 
-# Стиль АнКо для обычного оружия. Классика: серый → чёрный, белый и зелёный → красный.
-# Остальные стили кладут узор на корпус поверх классики: белые детали, диоды и красные части остаются красными.
+# Стиль АнКо для обычного оружия: палитра из 8 цветов (4 тёмных тона корпуса + 4 красных для диодов и узора).
+# Классика — как ручная перекраска; для части оружия есть рисованные спрайты (sprites), остальное — шейдер.
+# Узорные стили кладут рисунок красными тонами той же палитры поверх классики.
 
 - type: weaponWrap
   id: AnCoStyleClassic
   name: weapon-wrap-anco-style-classic
-  # Классика АнКо: корпус как есть, только серый → чёрный, белый и зелёный → красный.
-  strength: 0
-  remap:
-    Gray: "#1C1D21"
-    White: "#E8161E"
-    Green: "#E8161E"
+  # Рисованные спрайты (точно по референсу); оружие без своего скина красится палитровым шейдером.
+  sprites:
+    NFWeaponRifleAssaultSm: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/solandmoss.rsi
+    NFWeaponPistolMk58: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/mk58.rsi
+    NFWeaponSubMachineGunC20r: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/c20r.rsi
+    NFWeaponShotgunKammerer: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/pump.rsi
+    NFWeaponRifleSniperHristov: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/heavy_sniper.rsi
+    NFWeaponEnergyRifleCarbine: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/laser_gun.rsi
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A2A2C"
 
 - type: weaponWrap
@@ -522,12 +527,9 @@
   primary: "#2A2D33"
   secondary: "#9A1018"
   tertiary: "#FF5A5A"
-  metallic: true
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#5A2228"
 
 - type: weaponWrap
@@ -536,12 +538,9 @@
   pattern: Ribs
   primary: "#2A2D33"
   secondary: "#E8161E"
-  metallic: true
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -551,10 +550,8 @@
   primary: "#24262C"
   secondary: "#D0141C"
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E2A2E"
 
 - type: weaponWrap
@@ -565,10 +562,8 @@
   secondary: "#FF2A1E"
   tertiary: "#3A3D46"
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A2224"
 
 - type: weaponWrap
@@ -578,12 +573,9 @@
   primary: "#2A2C32"
   secondary: "#C8141C"
   tertiary: "#46484F"
-  metallic: true
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E3034"
 
 - type: weaponWrap
@@ -594,10 +586,8 @@
   secondary: "#5A0C12"
   tertiary: "#C8161E"
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A1A1E"
 
 - type: weaponWrap
@@ -607,10 +597,8 @@
   primary: "#1C1D21"
   secondary: "#A8141C"
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#5A1E22"
 
 - type: weaponWrap
@@ -621,10 +609,8 @@
   secondary: "#8A1018"
   tertiary: "#FF3A3A"
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A1E22"
 
 - type: weaponWrap
@@ -633,12 +619,9 @@
   pattern: Scanner
   primary: "#2A2D33"
   secondary: "#FF2A2A"
-  metallic: true
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -647,12 +630,9 @@
   pattern: Pulse
   primary: "#26282E"
   secondary: "#E8161E"
-  metallic: true
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -661,10 +641,8 @@
   pattern: Glitch
   primary: "#26282E"
   secondary: "#E8161E"
-  tertiary: "#F2F2F2"
+  tertiary: "#FF5A5A"
   trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E2A2E"

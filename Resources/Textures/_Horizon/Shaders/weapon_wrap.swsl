@@ -29,6 +29,17 @@ uniform highp vec4 remapRed;
 uniform highp vec4 remapYellow;
 uniform highp vec4 remapGreen;
 uniform highp vec4 remapBlue;
+// Палитровый режим (стиль АнКо): результат — ровно один из 8 цветов палитры, как в ручной перекраске.
+// paletteBody0..3 — тоны корпуса от тёмного к светлому, paletteAccent0..3 — тоны диодов, стекла и узора.
+uniform highp float paletteMode;
+uniform highp vec3 paletteBody0;
+uniform highp vec3 paletteBody1;
+uniform highp vec3 paletteBody2;
+uniform highp vec3 paletteBody3;
+uniform highp vec3 paletteAccent0;
+uniform highp vec3 paletteAccent1;
+uniform highp vec3 paletteAccent2;
+uniform highp vec3 paletteAccent3;
 
 highp float wrapHash(highp vec2 p)
 {
@@ -80,6 +91,21 @@ highp float wrapHueWeight(highp float h, highp float center, highp float width)
 highp vec3 wrapRemapShade(highp vec3 t, highp float v)
 {
     return clamp(t * (0.35 + 1.1 * v) + vec3(0.3 * v * v), 0.0, 1.0);
+}
+
+highp float wrapStep3(highp float v, highp float a, highp float b, highp float c)
+{
+    return (v >= a ? 1.0 : 0.0) + (v >= b ? 1.0 : 0.0) + (v >= c ? 1.0 : 0.0);
+}
+
+highp vec3 wrapPaletteBody(highp float i)
+{
+    return i < 0.5 ? paletteBody0 : (i < 1.5 ? paletteBody1 : (i < 2.5 ? paletteBody2 : paletteBody3));
+}
+
+highp vec3 wrapPaletteAccent(highp float i)
+{
+    return i < 0.5 ? paletteAccent0 : (i < 1.5 ? paletteAccent1 : (i < 2.5 ? paletteAccent2 : paletteAccent3));
 }
 
 void fragment()
@@ -332,6 +358,7 @@ void fragment()
 
     res = mix(res, c * (0.75 + 0.45 * l), glow);
 
+    highp float edge = 0.0;
     if (trimMode > 0.5)
     {
         // Кант: пиксели заметно ярче соседей (грани и блики), а не весь светлый корпус.
@@ -343,7 +370,7 @@ void fragment()
         highp vec3 w = vec3(0.299, 0.587, 0.114);
         highp float nsum = dot(n0.rgb, w) * n0.a + dot(n1.rgb, w) * n1.a + dot(n2.rgb, w) * n2.a + dot(n3.rgb, w) * n3.a;
         highp float ncnt = n0.a + n1.a + n2.a + n3.a;
-        highp float edge = smoothstep(0.1, 0.2, lum - nsum / max(ncnt, 1.0)) * smoothstep(0.45, 0.65, l);
+        edge = smoothstep(0.1, 0.2, lum - nsum / max(ncnt, 1.0)) * smoothstep(0.45, 0.65, l);
         highp vec3 glowTrim = clamp(trim * (0.85 + 0.4 * l) + vec3(max(l - 0.85, 0.0)), 0.0, 1.0);
         res = mix(res, glowTrim, edge * 0.9);
     }
@@ -387,6 +414,43 @@ void fragment()
         highp float dmask = smoothstep(0.5, 0.65, sat) * smoothstep(0.25, 0.35, mx);
         highp vec3 diode = clamp(accent * mx * 1.35 + vec3(mn) * 0.9, 0.0, 1.0);
         body = mix(body, diode, dmask);
+    }
+
+    if (paletteMode > 0.5)
+    {
+        highp float pmx = max(base.r, max(base.g, base.b));
+        highp float pmn = min(base.r, min(base.g, base.b));
+        highp float psat = (pmx - pmn) / max(pmx, 0.001);
+        highp float phue = wrapHue(base.rgb, pmx, pmx - pmn);
+        bool lens = psat < 0.2 && lum > 0.8 && base.b > base.r;
+        bool greenHue = psat > 0.35 && phue > 0.18 && phue < 0.5;
+        bool redHue = psat > 0.35 && (phue < 0.06 || phue > 0.94);
+        // Контур (самые тёмные пиксели) остаётся как есть.
+        if (pmx >= 0.075)
+        {
+            if (greenHue || lens)
+            {
+                body = wrapPaletteAccent(wrapStep3(lum, 0.42, 0.53, 0.75));
+            }
+            else if (redHue && pmx >= 0.66)
+            {
+                body = wrapPaletteAccent(pmx < 0.8 ? 2.0 : 3.0);
+            }
+            else if (strength > 0.0)
+            {
+                // Корпус и красные части корпуса — тёмная шкала; узор и кант — красная шкала того же тона.
+                highp float idx = redHue ? wrapStep3(pmx, 0.3, 0.47, 0.62) : wrapStep3(lum, 0.135, 0.24, 0.375);
+                bool red = c.r - max(c.g, c.b) > 0.2;
+                if (red && glow > 0.5)
+                    idx = min(idx + 1.0, 3.0);
+                if (edge > 0.5)
+                {
+                    red = true;
+                    idx = max(idx, 2.0);
+                }
+                body = red ? wrapPaletteAccent(idx) : wrapPaletteBody(idx);
+            }
+        }
     }
 
     COLOR = vec4(body, base.a);

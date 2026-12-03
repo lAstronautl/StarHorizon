@@ -1,4 +1,5 @@
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Shared._Horizon.WeaponWrap;
 
@@ -78,11 +79,33 @@ public sealed partial class WeaponWrapPrototype : IPrototype
     public Dictionary<WeaponWrapColorSource, Color> Remap = new();
 
     /// <summary>
+    /// Палитровый режим: 4 тона корпуса от тёмного к светлому. Вместе с <see cref="PaletteAccent"/>
+    /// каждый пиксель оружия становится ровно одним из 8 цветов, как в ручной перекраске (стиль АнКо).
+    /// </summary>
+    [DataField]
+    public List<Color>? PaletteBody;
+
+    /// <summary>
+    /// Палитровый режим: 4 тона диодов, стекла, узора и канта от тёмного к светлому.
+    /// </summary>
+    [DataField]
+    public List<Color>? PaletteAccent;
+
+    /// <summary>
+    /// Рисованные спрайты обёртки: прототип оружия → RSI скина (путь от /Textures).
+    /// В RSI скина те же имена состояний, что у оружия (base, icon, mag-0, inhand-left…), но может быть только часть.
+    /// Состояние, которое есть в скине, рисуется из него; остальные — шейдером. Наследники прототипа берут скин родителя.
+    /// </summary>
+    [DataField]
+    public Dictionary<EntProtoId, ResPath> Sprites = new();
+
+    /// <summary>
     /// Цвет, которым тонируются спрайты в руках и на теле (туда параметризованный шейдер не передать).
     /// </summary>
     [DataField]
     public Color? InhandColor;
 
+    public bool HasPalette => PaletteBody is { Count: >= 4 } && PaletteAccent is { Count: >= 4 };
     public Color SecondaryColor => Secondary ?? Primary;
     public Color TertiaryColor => Tertiary ?? SecondaryColor;
 }

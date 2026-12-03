@@ -100,8 +100,9 @@ def hexcol(arr):
 RECOLOR_DESC = ("Перекраска в цвета АнКо: серый корпус становится чёрным, белые детали и зелёные диоды — красными. "
                 "Остальные цвета не меняются, объём и блики сохраняются.")
 REMAP_RU = {"Gray": "серый", "White": "белый", "Red": "красный", "Yellow": "жёлтый", "Green": "зелёный", "Blue": "синий"}
-STYLE_DESC = ("Чёрно-красная гамма АнКо для обычного оружия: у каждой обёртки свой рисунок — раскол, рёбра, соты, "
-              "разлом, ромбы, дым, сканер, глитч. Квадратик со свечением — светящийся кант по граням.")
+STYLE_DESC = ("Стиль АнКо для обычного оружия: палитра из 8 цветов — 4 тёмных тона корпуса и 4 красных для диодов, "
+              "узора и канта. «Классика» для части оружия нарисована вручную, остальное красит шейдер той же палитрой; "
+              "узорные стили кладут рисунок красными тонами поверх классики.")
 ANCO_DESC = ("Линейка для оружия АнКо: корпус получает узор, а диоды и стекло светятся своим цветом "
              "(квадратик со свечением в описании обёртки).")
 
@@ -229,7 +230,8 @@ def main():
         for w in (w for w in wraps if w["pattern"] in pats and line(w) == anco):
             animated = w["pattern"] in wp.ANIMATED
             pat = names[w["pattern"]]
-            cols = [w["primary"], w["secondary"], w["tertiary"]]
+            cols = (w["palette_body"] + w["palette_accent"]) if w.get("palette_body") is not None \
+                else [w["primary"], w["secondary"], w["tertiary"]]
             uniq = []
             for c in cols:
                 h = hexcol(c)
@@ -249,6 +251,10 @@ def main():
             tags = []
             if w.get("remap"):
                 tags.append('<span class="tag">' + ", ".join(REMAP_RU[k] + " → " + hexcol(v) for k, v in w["remap"].items()) + '</span>')
+            if w.get("palette_body") is not None:
+                tags.append('<span class="tag">палитра 8 цветов</span>')
+            if w.get("sprites"):
+                tags.append(f'<span class="tag">рисованные спрайты: {len(w["sprites"])}</span>')
             if w["metallic"]:
                 tags.append('<span class="tag">металлик</span>')
             if animated:

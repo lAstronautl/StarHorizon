@@ -51,6 +51,15 @@
     remapYellow: 1, 1, 1, 0
     remapGreen: 1, 1, 1, 0
     remapBlue: 1, 1, 1, 0
+    paletteMode: 0
+    paletteBody0: 0, 0, 0
+    paletteBody1: 0, 0, 0
+    paletteBody2: 0, 0, 0
+    paletteBody3: 0, 0, 0
+    paletteAccent0: 0, 0, 0
+    paletteAccent1: 0, 0, 0
+    paletteAccent2: 0, 0, 0
+    paletteAccent3: 0, 0, 0
 
 # То же, но для неосвещаемых слоёв (свечение диодов на слое MagUnshaded).
 - type: shader
@@ -75,3 +84,12 @@
     remapYellow: 1, 1, 1, 0
     remapGreen: 1, 1, 1, 0
     remapBlue: 1, 1, 1, 0
+    paletteMode: 0
+    paletteBody0: 0, 0, 0
+    paletteBody1: 0, 0, 0
+    paletteBody2: 0, 0, 0
+    paletteBody3: 0, 0, 0
+    paletteAccent0: 0, 0, 0
+    paletteAccent1: 0, 0, 0
+    paletteAccent2: 0, 0, 0
+    paletteAccent3: 0, 0, 0

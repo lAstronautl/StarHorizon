@@ -36,13 +36,14 @@ ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
-    ("Soland-Moss", "_NF/Objects/Weapons/Guns/Rifles/solandmoss.rsi", "base", "mag-0"),
-    ("Mk58", "Objects/Weapons/Guns/Pistols/mk58.rsi", "base", "mag-0"),
-    ("C-20r", "Objects/Weapons/Guns/SMGs/c20r.rsi", "base", "mag-0"),
-    ("Лектер", "Objects/Weapons/Guns/Rifles/lecter.rsi", "base", "mag-0"),
-    ("Дробовик", "Objects/Weapons/Guns/Shotguns/pump.rsi", "icon", None),
-    ("Снайперка", "Objects/Weapons/Guns/Snipers/heavy_sniper.rsi", "base", None),
-    ("Лазер", "Objects/Weapons/Guns/Battery/laser_gun.rsi", "base", "mag-unshaded-4"),
+    # (подпись, RSI, состояние корпуса, состояние магазина/свечения, прототип для рисованных скинов)
+    ("Soland-Moss", "_NF/Objects/Weapons/Guns/Rifles/solandmoss.rsi", "base", "mag-0", "NFWeaponRifleAssaultSm"),
+    ("Mk58", "Objects/Weapons/Guns/Pistols/mk58.rsi", "base", "mag-0", "NFWeaponPistolMk58"),
+    ("C-20r", "Objects/Weapons/Guns/SMGs/c20r.rsi", "base", "mag-0", "NFWeaponSubMachineGunC20r"),
+    ("Лектер", "Objects/Weapons/Guns/Rifles/lecter.rsi", "base", "mag-0", "WeaponRifleLecter"),
+    ("Дробовик", "_NF/Objects/Weapons/Guns/Shotguns/pump.rsi", "icon", None, "NFWeaponShotgunKammerer"),
+    ("Снайперка", "Objects/Weapons/Guns/Snipers/heavy_sniper.rsi", "base", None, "NFWeaponRifleSniperHristov"),
+    ("Лазер", "Objects/Weapons/Guns/Battery/laser_gun.rsi", "base", "mag-unshaded-4", "NFWeaponEnergyRifleCarbine"),
 ]
 
 # Оружие фракции АнКо: тёмный корпус + красные диоды/стекло (для обёрток с accent)
@@ -279,6 +280,7 @@ def wrap_shader(rgba, wrap, time=0.0):
 
     res = mix(res, c * (0.75 + 0.45 * l[..., None]), glow[..., None])
 
+    edge = np.zeros_like(lum)
     if wrap.get("trim") is not None and wrap["strength"] > 0:
         # кант: пиксели заметно ярче непрозрачных соседей
         a = rgba[..., 3]
@@ -332,7 +334,49 @@ def wrap_shader(rgba, wrap, time=0.0):
         dmask = smoothstep(0.5, 0.65, sat) * smoothstep(0.25, 0.35, mx)
         diode = np.clip(wrap["accent"] * mx[..., None] * 1.35 + mn[..., None] * 0.9, 0.0, 1.0)
         out = mix(out, diode, dmask[..., None])
+    if wrap.get("palette_body") is not None:
+        out = palette_quantize(rgb, lum, c, glow, edge, wrap, out)
     return np.concatenate([out, rgba[..., 3:]], -1)
+
+
+def step3(v, a, b, c):
+    return (v >= a).astype(int) + (v >= b) + (v >= c)
+
+
+def palette_quantize(rgb, lum, c, glow, edge, wrap, out):
+    """Палитровый режим (стиль АнКо): каждый пиксель — ровно один из 8 цветов палитры."""
+    body_pal, acc_pal = np.array(wrap["palette_body"]), np.array(wrap["palette_accent"])
+    pmx, pmn = rgb.max(-1), rgb.min(-1)
+    d = pmx - pmn
+    psat = d / np.maximum(pmx, 0.001)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    dd = np.maximum(d, 1e-9)
+    hue = np.where(d < 0.0001, 0.0,
+                   np.where(pmx == r, fract((g - b) / dd / 6.0),
+                            np.where(pmx == g, ((b - r) / dd + 2.0) / 6.0, ((r - g) / dd + 4.0) / 6.0)))
+    lens = (psat < 0.2) & (lum > 0.8) & (b > r)
+    green = (psat > 0.35) & (hue > 0.18) & (hue < 0.5)
+    red_hue = (psat > 0.35) & ((hue < 0.06) | (hue > 0.94))
+    visible = pmx >= 0.075
+    c = np.broadcast_to(c, rgb.shape)
+    res = out.copy()
+
+    diode = visible & (green | lens)
+    res[diode] = acc_pal[step3(lum, 0.42, 0.53, 0.75)][diode]
+    rdiode = visible & ~diode & red_hue & (pmx >= 0.66)
+    res[rdiode] = acc_pal[np.where(pmx < 0.8, 2, 3)][rdiode]
+    if wrap["strength"] > 0:
+        bodym = visible & ~diode & ~rdiode
+        idx = np.where(red_hue, step3(pmx, 0.3, 0.47, 0.62), step3(lum, 0.135, 0.24, 0.375))
+        red = (c[..., 0] - np.maximum(c[..., 1], c[..., 2])) > 0.2
+        glow = np.broadcast_to(glow, lum.shape)
+        idx = np.where(red & (glow > 0.5), np.minimum(idx + 1, 3), idx)
+        e = edge > 0.5
+        red = red | e
+        idx = np.where(e, np.maximum(idx, 2), idx)
+        col = np.where(red[..., None], acc_pal[idx], body_pal[idx])
+        res[bodym] = col[bodym]
+    return res
 
 
 # ---------- загрузка ----------
@@ -372,6 +416,9 @@ def load_wraps():
             "trim": hex_color(p["trim"]) if "trim" in p else None,
             "remap": {k: hex_color(v) for k, v in (p.get("remap") or {}).items()},
             "recolor": bool(p.get("remap")) and not p["id"].startswith("AnCoStyle"),
+            "palette_body": [hex_color(x) for x in p["paletteBody"]] if "paletteBody" in p else None,
+            "palette_accent": [hex_color(x) for x in p["paletteAccent"]] if "paletteAccent" in p else None,
+            "sprites": dict(p.get("sprites") or {}),
         })
     return wraps
 
@@ -389,15 +436,38 @@ def to_img(arr):
     return Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
-def render_gun(gun, wrap, time=0.0):
-    _, rsi, base, mag = gun
-    arr = load_state(rsi, base)
-    if wrap is not None:
-        arr = wrap_shader(arr, wrap, time)
+def skin_state(gun, wrap, state):
+    """Рисованный скин обёртки для этого оружия и состояния (как на клиенте), иначе None."""
+    if wrap is None or len(gun) < 5 or not wrap.get("sprites"):
+        return None
+    path = wrap["sprites"].get(gun[4])
+    if not path:
+        return None
+    rsi = TEX / path.lstrip("/").removeprefix("Textures/")
+    if not (rsi / f"{state}.png").exists():
+        return None
+    return load_state(str(rsi.relative_to(TEX)), state)
+
+
+def render_gun(gun, wrap, time=0.0, skins=True):
+    rsi, base, mag = gun[1], gun[2], gun[3]
+    custom = skin_state(gun, wrap, base) if skins else None
+    if custom is not None:
+        arr = custom
+    else:
+        arr = load_state(rsi, base)
+        if wrap is not None:
+            arr = wrap_shader(arr, wrap, time)
     img = to_img(arr)
     if mag:
+        custom = skin_state(gun, wrap, mag) if skins else None
         m = load_state(rsi, mag)
-        if wrap is not None and (wrap.get("accent") is not None or wrap.get("remap")):
+        if custom is not None:
+            m = custom
+        elif wrap is not None and wrap.get("palette_body") is not None:
+            # палитровый режим: магазин и свечение красятся целиком
+            m = wrap_shader(m, wrap, time)
+        elif wrap is not None and (wrap.get("accent") is not None or wrap.get("remap")):
             # слой магазина/свечения: только диоды и заменяемые цвета (strength = 0, без канта)
             m = wrap_shader(m, dict(wrap, strength=0.0, trim=None), time)
         img.alpha_composite(to_img(m))
@@ -495,7 +565,44 @@ def build_rolls(wraps, out, per_row=12):
     sheet.save(out)
 
 
+def compare_ref(wraps, ref_path, wrap_id, out):
+    """Сравнение обёртки с ручным референсом (клетки 32x32 по GUNS, 4 в ряд): процент совпадения и картинка."""
+    ref = np.asarray(Image.open(ref_path).convert("RGBA"), dtype=np.int64)
+    wrap = next(w for w in wraps if w["id"] == wrap_id)
+    rows = []
+    for label, skins in (("со скинами", True), ("только шейдер", False)):
+        total = same = 0
+        cells = []
+        for i, gun in enumerate(GUNS):
+            cell = ref[(i // 4) * 32:(i // 4) * 32 + 32, (i % 4) * 32:(i % 4) * 32 + 32]
+            img = np.asarray(render_gun(gun, wrap, skins=skins), dtype=np.int64)
+            m = img[..., 3] > 0
+            ok = (np.abs(img[..., :3] - cell[..., :3]).max(-1) <= 2) & m & (cell[..., 3] > 0)
+            total += m.sum()
+            same += ok.sum()
+            cells.append(f"{gun[0]} {ok.sum() / max(m.sum(), 1):.0%}")
+        print(f"{wrap_id} {label}: {same / max(total, 1):.1%} совпадения с референсом | " + ", ".join(cells))
+        rows.append(skins)
+    s = 4
+    sheet = Image.new("RGBA", (32 * s * len(GUNS), 32 * s * 3 + 3 * 28), BG)
+    d = ImageDraw.Draw(sheet)
+    for r, (title, skins) in enumerate((("Референс", None), ("Обёртка (со скинами)", True), ("Только шейдер", False))):
+        y = r * (32 * s + 28)
+        d.text((8, y + 4), title, fill=FG, font=font(16, True))
+        for i, gun in enumerate(GUNS):
+            if skins is None:
+                img = Image.fromarray(ref[(i // 4) * 32:(i // 4) * 32 + 32, (i % 4) * 32:(i % 4) * 32 + 32].astype(np.uint8), "RGBA")
+            else:
+                img = render_gun(gun, wrap, skins=skins)
+            sheet.alpha_composite(img.resize((32 * s, 32 * s), Image.NEAREST), (i * 32 * s, y + 28))
+    sheet.save(out)
+
+
 def main():
+    if "--compare-ref" in sys.argv:
+        i = sys.argv.index("--compare-ref")
+        compare_ref(load_wraps(), sys.argv[i + 1], sys.argv[i + 2], Path(sys.argv[i + 3]))
+        return
     out = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else Path("weapon_wraps_preview.png")
     wraps = load_wraps()
     # Сетка разбита на части, чтобы картинки оставались читаемыми.

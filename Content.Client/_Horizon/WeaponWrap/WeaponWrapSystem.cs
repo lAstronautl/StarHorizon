@@ -3,19 +3,31 @@ using System.Numerics;
 using Content.Client.Clothing;
 using Content.Client.Items.Systems;
 using Content.Client.Weapons.Ranged.Components;
+using Content.Client.Weapons.Ranged.Systems;
 using Content.Shared._Horizon.WeaponWrap;
 using Content.Shared.Clothing;
 using Content.Shared.Hands;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
+using Robust.Shared.Serialization.TypeSerializers.Implementations;
+using Robust.Shared.Utility;
+using static Robust.Client.GameObjects.SpriteComponent;
 
 namespace Content.Client._Horizon.WeaponWrap;
 
 /// <summary>
-/// Накладывает шейдер обёртки на основной слой оружия (<see cref="GunVisualLayers.Base"/>),
-/// а спрайты в руках и на теле тонирует цветом <see cref="WeaponWrapPrototype.InhandColor"/>.
+/// Показывает обёртку на оружии.
+/// <list type="bullet">
+/// <item>Если у обёртки есть рисованный скин для этого оружия (<see cref="WeaponWrapPrototype.Sprites"/>)
+/// и в нём есть текущее состояние слоя — слой рисуется из скина.</item>
+/// <item>Иначе на слой накладывается шейдер обёртки: корпус (<see cref="GunVisualLayers.Base"/>) целиком,
+/// магазин и свечение — только диоды или, в палитровом режиме, целиком.</item>
+/// </list>
+/// Спрайты в руках и на теле берутся из скина, если в нём есть такое состояние, иначе тонируются
+/// цветом <see cref="WeaponWrapPrototype.InhandColor"/>.
 /// </summary>
 public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 {
@@ -23,6 +35,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     private static readonly ProtoId<ShaderPrototype> WrapShaderUnshaded = "WeaponWrapUnshaded";
 
     [Dependency] private readonly IPrototypeManager _proto = default!;
+    [Dependency] private readonly IResourceCache _resourceCache = default!;
     [Dependency] private readonly ISerializationManager _serialization = default!;
     [Dependency] private readonly SpriteSystem _sprite = default!;
 
@@ -33,6 +46,10 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         SubscribeLocalEvent<WeaponWrapComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<WeaponWrapComponent, AfterAutoHandleStateEvent>(OnHandleState);
         SubscribeLocalEvent<WeaponWrapComponent, ComponentShutdown>(OnShutdown);
+        // Оружие меняет состояния слоёв (mag-N, bolt-open) при смене внешнего вида — после этого
+        // заново решаем, что рисуется из скина, а что шейдером. Откат до смены — WeaponWrapSpriteRestoreSystem.
+        SubscribeLocalEvent<WeaponWrapComponent, AppearanceChangeEvent>(OnAppearanceChange,
+            after: [typeof(GunSystem)]);
 
         SubscribeLocalEvent<WeaponWrapItemComponent, ComponentStartup>(OnItemStartup);
 
@@ -65,13 +82,18 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         UpdateSprite(ent);
     }
 
+    private void OnAppearanceChange(Entity<WeaponWrapComponent> ent, ref AppearanceChangeEvent args)
+    {
+        UpdateSprite(ent);
+    }
+
     private void OnShutdown(Entity<WeaponWrapComponent> ent, ref ComponentShutdown args)
     {
-        if (TerminatingOrDeleted(ent))
+        if (TerminatingOrDeleted(ent) || !TryComp<SpriteComponent>(ent, out var sprite))
             return;
 
-        if (!TryComp<SpriteComponent>(ent, out var sprite))
-            return;
+        RestoreSkinLayers((ent, sprite));
+        RemCompDeferred<WeaponWrapSkinComponent>(ent);
 
         if (TryGetWrapLayer((ent, sprite), out var layer))
             sprite.LayerSetShader(layer, (ShaderInstance?) null);
@@ -93,6 +115,52 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 
         layer = 0;
         return ent.Comp.AllLayers.Any();
+    }
+
+    /// <summary>
+    /// RSI рисованного скина обёртки для этого оружия (по прототипу или его родителям), если он есть.
+    /// </summary>
+    public bool TryGetSkin(EntityUid uid, WeaponWrapPrototype wrap, out RSI rsi, out ResPath path)
+    {
+        rsi = default!;
+        path = default;
+        if (wrap.Sprites.Count == 0 || MetaData(uid).EntityPrototype is not { } proto)
+            return false;
+
+        foreach (var p in _proto.EnumerateParents(proto, includeSelf: true))
+        {
+            if (!wrap.Sprites.TryGetValue(p.ID, out path))
+                continue;
+
+            if (!_resourceCache.TryGetResource<RSIResource>(SpriteSpecifierSerializer.TextureRoot / path, out var res))
+            {
+                Log.Error($"Weapon wrap {wrap.ID}: unable to load skin RSI '{path}' for {ToPrettyString(uid)}");
+                return false;
+            }
+
+            rsi = res.RSI;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Возвращает слоям, переключённым на скин, их исходный RSI.
+    /// Вызывается перед тем, как оружие поменяет состояния слоёв: в скине нужного состояния может не быть.
+    /// </summary>
+    public void RestoreSkinLayers(Entity<SpriteComponent> ent)
+    {
+        if (!TryComp<WeaponWrapSkinComponent>(ent, out var skin))
+            return;
+
+        foreach (var (index, original) in skin.Swapped)
+        {
+            if (_sprite.TryGetLayer(ent.AsNullable(), index, out var layer, false))
+                _sprite.LayerSetRsi(layer, original);
+        }
+
+        skin.Swapped.Clear();
     }
 
     /// <summary>
@@ -118,56 +186,154 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
             var on = wrap.Remap.TryGetValue(source, out var color);
             shader.SetParameter($"remap{source}", new Vector4(color.R, color.G, color.B, on ? 1f : 0f));
         }
+
+        shader.SetParameter("paletteMode", wrap.HasPalette ? 1f : 0f);
+        for (var i = 0; i < 4; i++)
+        {
+            shader.SetParameter($"paletteBody{i}", ToVec3(wrap.HasPalette ? wrap.PaletteBody![i] : Color.Black));
+            shader.SetParameter($"paletteAccent{i}", ToVec3(wrap.HasPalette ? wrap.PaletteAccent![i] : Color.Black));
+        }
+
         return shader;
     }
 
     private void UpdateSprite(Entity<WeaponWrapComponent> ent)
     {
-        if (!TryComp<SpriteComponent>(ent, out var sprite) || !TryGetWrapLayer((ent, sprite), out var layer))
+        if (!TryComp<SpriteComponent>(ent, out var sprite))
             return;
 
+        Entity<SpriteComponent> spriteEnt = (ent, sprite);
+        RestoreSkinLayers(spriteEnt);
         _proto.Resolve(ent.Comp.Wrap, out var wrap);
-        sprite.LayerSetShader(layer, wrap == null ? (ShaderInstance?) null : CreateShader(wrap));
 
-        // Слои магазина и свечения: при accent или замене цветов меняются только диоды и заменяемые цвета.
-        var extra = wrap != null && (wrap.Accent != null || wrap.Remap.Count > 0) ? wrap : null;
-        if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.Mag, out var mag, false))
-            sprite.LayerSetShader(mag, extra == null ? (ShaderInstance?) null : CreateShader(extra, accentOnly: true));
-
-        if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.MagUnshaded, out var magUnshaded, false))
+        var hasSkin = false;
+        RSI? skin = null;
+        if (wrap != null && TryGetSkin(ent, wrap, out var skinRsi, out _))
         {
-            if (extra == null)
-                sprite.LayerSetShader(magUnshaded, SpriteSystem.UnshadedId.Id);
-            else
-                sprite.LayerSetShader(magUnshaded, CreateShader(extra, accentOnly: true, unshaded: true));
+            hasSkin = true;
+            skin = skinRsi;
         }
+
+        var baseIndex = TryGetWrapLayer(spriteEnt, out var b) ? b : -1;
+        var magIndex = _sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.Mag, out var m, false) ? m : -1;
+        var magUnshadedIndex = _sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.MagUnshaded, out var mu, false) ? mu : -1;
+
+        // Слои магазина и свечения: в палитровом режиме красятся целиком,
+        // при accent или замене цветов — только диоды и заменяемые цвета, иначе не трогаются.
+        var extra = wrap != null && (wrap.HasPalette || wrap.Accent != null || wrap.Remap.Count > 0) ? wrap : null;
+        var extraAccentOnly = extra is { HasPalette: false };
+
+        var baseRsi = sprite.BaseRSI;
+        var count = sprite.AllLayers.Count();
+        for (var i = 0; i < count; i++)
+        {
+            if (!_sprite.TryGetLayer(spriteEnt.AsNullable(), i, out var layer, false))
+                continue;
+
+            var skinned = hasSkin && UsesGunRsi(layer, baseRsi) && SwapToSkin(ent, i, layer, skin!);
+
+            if (i == baseIndex)
+                sprite.LayerSetShader(i, wrap == null || skinned ? (ShaderInstance?) null : CreateShader(wrap));
+            else if (i == magIndex)
+                sprite.LayerSetShader(i, extra == null || skinned ? (ShaderInstance?) null : CreateShader(extra, extraAccentOnly));
+            else if (i == magUnshadedIndex)
+            {
+                if (extra == null || skinned)
+                    sprite.LayerSetShader(i, SpriteSystem.UnshadedId.Id);
+                else
+                    sprite.LayerSetShader(i, CreateShader(extra, extraAccentOnly, unshaded: true));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Слой рисуется из RSI самого оружия (а не, например, из RSI насадки).
+    /// </summary>
+    private static bool UsesGunRsi(Layer layer, RSI? baseRsi)
+    {
+        return baseRsi != null && layer.ActualRsi == baseRsi;
+    }
+
+    /// <summary>
+    /// Переключает слой на RSI скина, если в скине есть его текущее состояние.
+    /// </summary>
+    private bool SwapToSkin(EntityUid uid, int index, Layer layer, RSI skin)
+    {
+        if (!layer.State.IsValid || !skin.TryGetState(layer.State, out _))
+            return false;
+
+        EnsureComp<WeaponWrapSkinComponent>(uid).Swapped.TryAdd(index, layer.RSI);
+        _sprite.LayerSetRsi(layer, skin);
+        return true;
     }
 
     private void OnGetInhandVisuals(Entity<WeaponWrapComponent> ent, ref GetInhandVisualsEvent args)
     {
-        TintLayers(ent, args.Layers);
+        ApplyToWornLayers(ent, args.Layers);
     }
 
     private void OnGetEquipmentVisuals(Entity<WeaponWrapComponent> ent, ref GetEquipmentVisualsEvent args)
     {
-        TintLayers(ent, args.Layers);
+        ApplyToWornLayers(ent, args.Layers);
     }
 
-    private void TintLayers(Entity<WeaponWrapComponent> ent, List<(string, PrototypeLayerData)> layers)
+    /// <summary>
+    /// Спрайты в руках и на теле: состояние из скина, если оно там есть, иначе тонировка цветом обёртки.
+    /// </summary>
+    private void ApplyToWornLayers(Entity<WeaponWrapComponent> ent, List<(string, PrototypeLayerData)> layers)
     {
         if (!_proto.Resolve(ent.Comp.Wrap, out var wrap))
             return;
 
+        var hasSkin = TryGetSkin(ent, wrap, out var skin, out var skinPath);
         var color = wrap.InhandColor ?? wrap.Primary;
         for (var i = 0; i < layers.Count; i++)
         {
             var (key, data) = layers[i];
             // Данные слоёв могут быть общими для всех экземпляров прототипа — не меняем оригинал.
             var copy = _serialization.CreateCopy(data, notNullableOverride: true);
-            copy.Color = (copy.Color ?? Color.White) * color;
+            if (hasSkin && copy.State != null && skin.TryGetState(copy.State, out _))
+                copy.RsiPath = skinPath.ToString();
+            else
+                copy.Color = (copy.Color ?? Color.White) * color;
             layers[i] = (key, copy);
         }
     }
 
     private static Vector3 ToVec3(Color c) => new(c.R, c.G, c.B);
+}
+
+/// <summary>
+/// Перед тем как оружие поменяет состояния слоёв, возвращает им исходный RSI:
+/// в рисованном скине обёртки нового состояния может не быть.
+/// </summary>
+public sealed class WeaponWrapSpriteRestoreSystem : EntitySystem
+{
+    [Dependency] private readonly WeaponWrapSystem _wrap = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WeaponWrapSkinComponent, AppearanceChangeEvent>(OnAppearanceChange,
+            before: [typeof(GunSystem)]);
+    }
+
+    private void OnAppearanceChange(Entity<WeaponWrapSkinComponent> ent, ref AppearanceChangeEvent args)
+    {
+        if (args.Sprite != null)
+            _wrap.RestoreSkinLayers((ent, args.Sprite));
+    }
+}
+
+/// <summary>
+/// Клиентская метка: у оружия часть слоёв переключена на рисованный скин обёртки.
+/// </summary>
+[RegisterComponent]
+public sealed partial class WeaponWrapSkinComponent : Component
+{
+    /// <summary>
+    /// Индекс слоя → его собственный RSI до подмены (null — RSI спрайта).
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<int, RSI?> Swapped = new();
 }
