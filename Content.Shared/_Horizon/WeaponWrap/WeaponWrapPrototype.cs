@@ -233,7 +233,7 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public bool RandomPick = true;
 
     /// <summary>
-    /// Цвет, которым тонируются спрайты в руках и на теле (туда параметризованный шейдер не передать).
+    /// Цвет обёртки «в руках» для каталога и превью. В игре спрайты в руках и на теле рисуются тем же шейдером, что оружие.
     /// </summary>
     [DataField]
     public Color? InhandColor;

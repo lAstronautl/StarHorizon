@@ -33,6 +33,7 @@ public sealed class WeaponWrapTest
     sortedHands:
     - hand_right
   - type: ComplexInteraction
+  - type: Sprite
 
 - type: entity
   id: WeaponWrapTestVictim
@@ -189,6 +190,57 @@ public sealed class WeaponWrapTest
             sWrap.SetWrap(gun, "CosmicRays");
             Assert.That(comp.Kills, Is.EqualTo(0));
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// В руках оружие рисуется тем же шейдером обёртки, а после снятия обёртки — без него.
+    /// </summary>
+    [Test]
+    public async Task WrapShaderInHands()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var map = await pair.CreateTestMap();
+        var sWrap = server.System<WeaponWrapSystem>();
+        var hands = server.System<SharedHandsSystem>();
+
+        EntityUid sHolder = default;
+        EntityUid sGun = default;
+        await server.WaitPost(() =>
+        {
+            sHolder = server.EntMan.SpawnEntity("WeaponWrapTestKiller", map.GridCoords);
+            sGun = server.EntMan.SpawnEntity("NFWeaponPistolMk58", map.GridCoords);
+            sWrap.SetWrap(sGun, "Trophy");
+            Assert.That(hands.TryPickupAnyHand(sHolder, sGun));
+        });
+        await pair.RunTicksSync(10);
+
+        bool? InhandShaded()
+        {
+            var cHolder = pair.ToClientUid(sHolder);
+            var sprite = client.EntMan.GetComponent<SpriteComponent>(cHolder);
+            foreach (var layer in sprite.AllLayers.OfType<SpriteComponent.Layer>())
+            {
+                if (layer.RSI?.Path.ToString().Contains("mk58.rsi") == true && layer.State.Name?.StartsWith("inhand") == true)
+                    return layer.Shader != null;
+            }
+
+            return null;
+        }
+
+        await client.WaitAssertion(() =>
+        {
+            var sp = client.EntMan.GetComponent<SpriteComponent>(pair.ToClientUid(sHolder));
+            var dump = string.Join("; ", sp.AllLayers.OfType<SpriteComponent.Layer>().Select(l => $"{l.RSI?.Path} {l.State.Name} {l.Shader != null}"));
+            Assert.That(InhandShaded(), Is.True, "слой в руке без шейдера обёртки: " + dump);
+        });
+
+        await server.WaitPost(() => sWrap.SetWrap(sGun, null));
+        await pair.RunTicksSync(10);
+        await client.WaitAssertion(() => Assert.That(InhandShaded(), Is.False, "шейдер остался после снятия обёртки"));
 
         await pair.CleanReturnAsync();
     }

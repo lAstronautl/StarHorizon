@@ -26,8 +26,8 @@ namespace Content.Client._Horizon.WeaponWrap;
 /// <item>Иначе на слой накладывается шейдер обёртки: корпус (<see cref="GunVisualLayers.Base"/>) целиком,
 /// магазин и свечение — только диоды или, в палитровом режиме, целиком.</item>
 /// </list>
-/// Спрайты в руках и на теле берутся из скина, если в нём есть такое состояние, иначе тонируются
-/// цветом <see cref="WeaponWrapPrototype.InhandColor"/>.
+/// Спрайты в руках и на теле берутся из скина, если в нём есть такое состояние, иначе на них ставится
+/// тот же шейдер обёртки — после того, как система рук или одежды создала слои на владельце.
 /// </summary>
 public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 {
@@ -38,6 +38,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     [Dependency] private readonly IResourceCache _resourceCache = default!;
     [Dependency] private readonly ISerializationManager _serialization = default!;
     [Dependency] private readonly SpriteSystem _sprite = default!;
+    [Dependency] private readonly ItemSystem _itemVisuals = default!;
 
     public override void Initialize()
     {
@@ -57,11 +58,56 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
             after: [typeof(ItemSystem)]);
         SubscribeLocalEvent<WeaponWrapComponent, GetEquipmentVisualsEvent>(OnGetEquipmentVisuals,
             after: [typeof(ClientClothingSystem)]);
+        SubscribeLocalEvent<WeaponWrapComponent, HeldVisualsUpdatedEvent>(OnHeldVisualsUpdated);
+        SubscribeLocalEvent<WeaponWrapComponent, EquipmentVisualsUpdatedEvent>(OnEquipmentVisualsUpdated);
+        SubscribeLocalEvent<WeaponWrapComponent, EntityTerminatingEvent>(OnTerminating);
+    }
+
+    /// <summary>
+    /// Слои в руках и на теле, которым после обновления нужен шейдер обёртки: предмет → ключ слоя → неосвещаемый ли слой.
+    /// Шейдер с параметрами нельзя передать через данные слоя, поэтому он ставится после того,
+    /// как система рук или одежды создала слои на спрайте владельца.
+    /// </summary>
+    private readonly Dictionary<EntityUid, Dictionary<string, bool>> _shadedWorn = new();
+
+    private void OnTerminating(Entity<WeaponWrapComponent> ent, ref EntityTerminatingEvent args)
+    {
+        _shadedWorn.Remove(ent);
+    }
+
+    private void OnHeldVisualsUpdated(EntityUid uid, WeaponWrapComponent comp, HeldVisualsUpdatedEvent args)
+    {
+        ApplyWornShaders((uid, comp), args.User, args.RevealedLayers);
+    }
+
+    private void OnEquipmentVisualsUpdated(EntityUid uid, WeaponWrapComponent comp, EquipmentVisualsUpdatedEvent args)
+    {
+        ApplyWornShaders((uid, comp), args.Equipee, args.RevealedLayers);
+    }
+
+    private void ApplyWornShaders(Entity<WeaponWrapComponent> ent, EntityUid owner, HashSet<string> revealed)
+    {
+        if (revealed.Count == 0 || !_shadedWorn.TryGetValue(ent, out var keys) ||
+            !_proto.Resolve(ent.Comp.Wrap, out var wrap) || !TryComp<SpriteComponent>(owner, out var sprite))
+            return;
+
+        foreach (var (key, unshaded) in keys)
+        {
+            // Только свои слои: слои смещения (displacement) тоже в списке, у них свой шейдер.
+            if (!revealed.Contains(key) || !_sprite.LayerMapTryGet((owner, sprite), key, out var index, false))
+                continue;
+
+            sprite.LayerSetShader(index, unshaded
+                ? CreateShader(wrap, accentOnly: !wrap.HasPalette, unshaded: true)
+                : CreateShader(wrap));
+        }
     }
 
     private void OnStartup(Entity<WeaponWrapComponent> ent, ref ComponentStartup args)
     {
         UpdateSprite(ent);
+        // Обёртка могла прийти, когда оружие уже в руках или на теле — перерисовываем и там.
+        _itemVisuals.VisualsChanged(ent);
     }
 
     /// <summary>
@@ -80,6 +126,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     private void OnHandleState(Entity<WeaponWrapComponent> ent, ref AfterAutoHandleStateEvent args)
     {
         UpdateSprite(ent);
+        _itemVisuals.VisualsChanged(ent);
     }
 
     private void OnAppearanceChange(Entity<WeaponWrapComponent> ent, ref AppearanceChangeEvent args)
@@ -334,27 +381,37 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     }
 
     /// <summary>
-    /// Спрайты в руках и на теле: состояние из скина, если оно там есть, иначе тонировка цветом обёртки.
+    /// Спрайты в руках и на теле: состояние из скина, если оно там есть, иначе тот же шейдер, что на оружии
+    /// (ставится в <see cref="ApplyWornShaders"/>, когда слои уже созданы на владельце).
     /// </summary>
     private void ApplyToWornLayers(Entity<WeaponWrapComponent> ent, List<(string, PrototypeLayerData)> layers)
     {
+        _shadedWorn.Remove(ent);
         if (!_proto.Resolve(ent.Comp.Wrap, out var wrap))
             return;
 
         var hasSkin = TryGetSkin(ent, wrap, out var skin, out var skinPath);
-        var color = wrap.InhandColor ?? wrap.Primary;
-        color = color.WithAlpha(color.A * wrap.Alpha);
+        Dictionary<string, bool>? keys = null;
         for (var i = 0; i < layers.Count; i++)
         {
             var (key, data) = layers[i];
             // Данные слоёв могут быть общими для всех экземпляров прототипа — не меняем оригинал.
             var copy = _serialization.CreateCopy(data, notNullableOverride: true);
             if (hasSkin && copy.State != null && skin.TryGetState(copy.State, out _))
+            {
                 copy.RsiPath = skinPath.ToString();
+            }
             else
-                copy.Color = (copy.Color ?? Color.White) * color;
+            {
+                keys ??= new Dictionary<string, bool>();
+                keys[key] = copy.Shader == SpriteSystem.UnshadedId.Id;
+            }
+
             layers[i] = (key, copy);
         }
+
+        if (keys != null)
+            _shadedWorn[ent] = keys;
     }
 
     private static Vector3 ToVec3(Color c) => new(c.R, c.G, c.B);
