@@ -892,6 +892,97 @@
   - type: StaticPrice
     price: 600
 
+# Новогодние скины и особый «Звездопад»
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollStarfall
+  name: "рулон плёнки «Звездопад»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Starfall
+  - type: StaticPrice
+    price: 1500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleStarfall
+  name: "рулон плёнки «Стиль АнКо: Звездопад»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleStarfall
+  - type: StaticPrice
+    price: 1500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelStarfall
+  name: "рулон плёнки «Звёздная ночь»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelStarfall
+  - type: StaticPrice
+    price: 1000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNewYearCandyCane
+  name: "рулон плёнки «Новый год: Леденец»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NewYearCandyCane
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNewYearGarland
+  name: "рулон плёнки «Новый год: Гирлянда»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NewYearGarland
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNewYearGift
+  name: "рулон плёнки «Новый год: Подарок»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NewYearGift
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNewYearSnowfall
+  name: "рулон плёнки «Новый год: Снегопад»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NewYearSnowfall
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNewYearSpruce
+  name: "рулон плёнки «Новый год: Ёлка»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NewYearSpruce
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNewYearFrost
+  name: "рулон плёнки «Новый год: Мороз»"
+  components:
+  - type: WeaponWrapItem
+    wrap: NewYearFrost
+  - type: StaticPrice
+    price: 900
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -977,6 +1068,15 @@
       - id: WeaponWrapRollPixelHighland
       - id: WeaponWrapRollPixelBone
       - id: WeaponWrapRollPixelCopper
+      - id: WeaponWrapRollStarfall
+      - id: WeaponWrapRollAnCoStyleStarfall
+      - id: WeaponWrapRollPixelStarfall
+      - id: WeaponWrapRollNewYearCandyCane
+      - id: WeaponWrapRollNewYearGarland
+      - id: WeaponWrapRollNewYearGift
+      - id: WeaponWrapRollNewYearSnowfall
+      - id: WeaponWrapRollNewYearSpruce
+      - id: WeaponWrapRollNewYearFrost
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

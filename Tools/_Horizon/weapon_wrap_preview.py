@@ -31,10 +31,11 @@ PATTERNS = {
     "Scanner": 24, "Pulse": 25, "Glitch": 26,
     "Scales": 27, "Chevron": 28, "Rain": 29,
     "Zigzag": 30, "Ripple": 31, "Tartan": 32, "Sparkle": 33,
+    "Starfall": 34, "Garland": 35,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -314,6 +315,32 @@ def wrap_shader(rgba, wrap, time=0.0):
         arm = (sh > 0.45) & (np.abs(ox - 1.0) + np.abs(oy - 1.0) == 1.0) & (tw > 0.85)
         c = sel(core | arm, tertiary, c)
         glow = np.where(core, 0.9, np.where(arm, 0.6, 0.0))
+    elif pattern == 34:  # звездопад
+        sa = px + py
+        lane = np.floor(sa / 6.0)
+        lh = hash2(lane, 19.0)
+        on = (np.mod(sa, 6.0) == 0.0) & (lh > 0.35)
+        sp = fract((px - py) / 40.0 + time * (0.25 + lh * 0.3) + lh * 7.0)
+        head = on & (sp < 0.04)
+        tail = on & ~head & (sp < 0.3)
+        c = sel(head, tertiary, sel(tail, secondary, primary))
+        glow = np.where(head, 0.95, np.where(tail, 0.85 * (1.0 - sp / 0.3), 0.0))
+        bh = hash2(px + 2.7, py + 8.1)
+        btw = 0.5 + 0.5 * np.sin(time * 3.0 + bh * 50.0)
+        bg = (bh > 0.965) & (glow < 0.1) & (btw > 0.5)
+        c = sel(bg, tertiary, c)
+        glow = np.where(bg, 0.55, glow)
+    elif pattern == 35:  # гирлянда
+        gy = np.mod(py, 10.0)
+        sag = np.floor(3.0 + 2.0 * np.abs(np.sin(px * 0.3927)))
+        wire = gy == sag
+        bulb = (gy == sag + 1.0) & (np.mod(px, 4.0) == 2.0)
+        gh = hash2(np.floor(px / 4.0), np.floor(py / 10.0))
+        st = np.floor(time * 2.0 + gh * 4.0)
+        hue = fract(gh + st * 0.25)
+        bc = hsv2rgb(hue, 0.85, 1.0)
+        c = sel(bulb, bc, sel(wire, secondary, primary))
+        glow = bulb * 0.95
     else:
         c = np.broadcast_to(primary, rgb.shape)
 

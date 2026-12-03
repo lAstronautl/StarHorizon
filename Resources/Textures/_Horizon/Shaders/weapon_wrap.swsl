@@ -432,7 +432,7 @@ void fragment()
         else if (th || tv)
             c = secondary;
     }
-    else if (pattern > 32.5)
+    else if (pattern < 33.5 && pattern > 32.5)
     {
         // Искры: мягкие разводы и редкие мерцающие звёзды.
         c = mix(primary, secondary, smoothstep(0.4, 0.7, wrapNoise(pix / 5.0)));
@@ -452,6 +452,52 @@ void fragment()
                 c = tertiary;
                 glow = 0.6;
             }
+        }
+    }
+    else if (pattern < 34.5 && pattern > 33.5)
+    {
+        // Звездопад: по диагоналям падают звёзды с хвостами, на фоне мерцают неподвижные звёзды.
+        highp float sa = pix.x + pix.y;
+        highp float lane = floor(sa / 6.0);
+        highp float lh = wrapHash(vec2(lane, 19.0));
+        if (mod(sa, 6.0) == 0.0 && lh > 0.35)
+        {
+            highp float sp = fract((pix.x - pix.y) / 40.0 + TIME * (0.25 + lh * 0.3) + lh * 7.0);
+            if (sp < 0.04)
+            {
+                c = tertiary;
+                glow = 0.95;
+            }
+            else if (sp < 0.3)
+            {
+                c = secondary;
+                glow = 0.85 * (1.0 - sp / 0.3);
+            }
+        }
+        highp float bh = wrapHash(pix + vec2(2.7, 8.1));
+        if (bh > 0.965 && glow < 0.1)
+        {
+            highp float btw = 0.5 + 0.5 * sin(TIME * 3.0 + bh * 50.0);
+            if (btw > 0.5)
+            {
+                c = tertiary;
+                glow = 0.55;
+            }
+        }
+    }
+    else if (pattern > 34.5)
+    {
+        // Гирлянда: провисающий провод и мигающие разноцветные лампочки.
+        highp float gy = mod(pix.y, 10.0);
+        highp float sag = floor(3.0 + 2.0 * abs(sin(pix.x * 0.3927)));
+        if (gy == sag)
+            c = secondary;
+        if (gy == sag + 1.0 && mod(pix.x, 4.0) == 2.0)
+        {
+            highp float gh = wrapHash(vec2(floor(pix.x / 4.0), floor(pix.y / 10.0)));
+            highp float step4 = floor(TIME * 2.0 + gh * 4.0);
+            c = wrapHsv2Rgb(fract(gh + step4 * 0.25), 0.85, 1.0);
+            glow = 0.95;
         }
     }
 

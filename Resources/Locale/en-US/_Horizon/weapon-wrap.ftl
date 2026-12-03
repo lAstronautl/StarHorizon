@@ -99,3 +99,12 @@ weapon-wrap-verb-remove = Remove wrap
 weapon-wrap-examine = Wrapped in: [color=yellow]{ $name }[/color].
 weapon-wrap-examine-factory = Factory finish: [color=yellow]{ $name }[/color].
 weapon-wrap-item-examine = Wrap pattern: [color=yellow]{ $name }[/color].
+weapon-wrap-starfall = Starfall
+weapon-wrap-anco-style-starfall = AnCo style: Starfall
+weapon-wrap-pixel-starfall = Starry night
+weapon-wrap-newyear-candycane = New Year: Candy cane
+weapon-wrap-newyear-garland = New Year: Garland
+weapon-wrap-newyear-gift = New Year: Gift
+weapon-wrap-newyear-snowfall = New Year: Snowfall
+weapon-wrap-newyear-spruce = New Year: Spruce
+weapon-wrap-newyear-frost = New Year: Frost

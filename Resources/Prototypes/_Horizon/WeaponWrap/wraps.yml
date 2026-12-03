@@ -858,3 +858,89 @@
   paletteBody: ["#3A1E0E", "#6A3A1C", "#9A5A2E", "#C8844A"]
   paletteAccent: ["#1E6A5A", "#2E8A74", "#3AA890", "#7AD8C0"]
   inhandColor: "#9A5A2E"
+
+# Новогодние скины и особый «Звездопад» (анимированные звёзды с хвостами).
+
+- type: weaponWrap
+  id: Starfall
+  name: weapon-wrap-starfall
+  pattern: Starfall
+  primary: "#141A3E"
+  secondary: "#E8B84A"
+  tertiary: "#FFF8D8"
+  trim: "#FFD870"
+  metallic: true
+  inhandColor: "#2A2A5A"
+
+- type: weaponWrap
+  id: AnCoStyleStarfall
+  parent: AnCoStyleClassic
+  name: weapon-wrap-anco-style-starfall
+  pattern: Starfall
+  secondary: "#C8141C"
+  tertiary: "#FF4A4A"
+  inhandColor: "#3A2226"
+
+- type: weaponWrap
+  id: PixelStarfall
+  name: weapon-wrap-pixel-starfall
+  pattern: Starfall
+  primary: "#141A3E"
+  secondary: "#E8B84A"
+  tertiary: "#FFF8D8"
+  paletteBody: ["#080A1E", "#141A3E", "#222A5A", "#343E7A"]
+  paletteAccent: ["#A87A2A", "#E8B84A", "#FFE08A", "#FFFFFF"]
+  inhandColor: "#222A5A"
+
+- type: weaponWrap
+  id: NewYearCandyCane
+  name: weapon-wrap-newyear-candycane
+  pattern: Hazard
+  primary: "#F2F2F2"
+  secondary: "#D41A24"
+  inhandColor: "#E8A0A4"
+
+- type: weaponWrap
+  id: NewYearGarland
+  name: weapon-wrap-newyear-garland
+  pattern: Garland
+  primary: "#1E4A2A"
+  secondary: "#0C1A10"
+  inhandColor: "#2A5A34"
+
+- type: weaponWrap
+  id: NewYearGift
+  name: weapon-wrap-newyear-gift
+  pattern: Tartan
+  primary: "#B0141C"
+  secondary: "#E8C048"
+  tertiary: "#FFF0B0"
+  inhandColor: "#B0302A"
+
+- type: weaponWrap
+  id: NewYearSnowfall
+  name: weapon-wrap-newyear-snowfall
+  pattern: Starfall
+  primary: "#2A4A7A"
+  secondary: "#B8D8F0"
+  tertiary: "#FFFFFF"
+  inhandColor: "#4A6A9A"
+
+- type: weaponWrap
+  id: NewYearSpruce
+  name: weapon-wrap-newyear-spruce
+  pattern: Sparkle
+  primary: "#1E4A2A"
+  secondary: "#2A5A30"
+  tertiary: "#FFD040"
+  inhandColor: "#28562E"
+
+- type: weaponWrap
+  id: NewYearFrost
+  name: weapon-wrap-newyear-frost
+  pattern: Sparkle
+  primary: "#CFE4F4"
+  secondary: "#8AB8E0"
+  tertiary: "#FFFFFF"
+  metallic: true
+  inhandColor: "#B8D4EC"

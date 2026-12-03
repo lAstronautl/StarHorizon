@@ -157,6 +157,8 @@ public enum WeaponWrapPattern : byte
     Ripple = 31,
     Tartan = 32,
     Sparkle = 33,
+    Starfall = 34,
+    Garland = 35,
 }
 
 /// <summary>

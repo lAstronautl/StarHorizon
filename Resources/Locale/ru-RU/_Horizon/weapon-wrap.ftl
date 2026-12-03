@@ -99,3 +99,12 @@ weapon-wrap-verb-remove = Снять обёртку
 weapon-wrap-examine = Обёрнуто плёнкой: [color=yellow]{ $name }[/color].
 weapon-wrap-examine-factory = Заводское покрытие: [color=yellow]{ $name }[/color].
 weapon-wrap-item-examine = Узор плёнки: [color=yellow]{ $name }[/color].
+weapon-wrap-starfall = Звездопад
+weapon-wrap-anco-style-starfall = Стиль АнКо: Звездопад
+weapon-wrap-pixel-starfall = Звёздная ночь
+weapon-wrap-newyear-candycane = Новый год: Леденец
+weapon-wrap-newyear-garland = Новый год: Гирлянда
+weapon-wrap-newyear-gift = Новый год: Подарок
+weapon-wrap-newyear-snowfall = Новый год: Снегопад
+weapon-wrap-newyear-spruce = Новый год: Ёлка
+weapon-wrap-newyear-frost = Новый год: Мороз
