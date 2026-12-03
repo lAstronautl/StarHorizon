@@ -33,10 +33,11 @@ PATTERNS = {
     "Zigzag": 30, "Ripple": 31, "Tartan": 32, "Sparkle": 33,
     "Starfall": 34, "Garland": 35, "Cosmos": 36, "BlackHole": 37, "Confetti": 38,
     "Frost": 39, "NeonGrid": 40, "Scanlines": 41,
+    "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -400,6 +401,52 @@ def wrap_shader(rgba, wrap, time=0.0):
         noisy = hash2(np.floor(py / 2.0), np.floor(time * 8.0)) > 0.97
         c = sel(band | noisy, tertiary, c)
         glow = np.where(band, 0.9, np.where(noisy, 0.7, glow))
+    elif pattern == 42:  # кубки
+        crow = np.floor(py / 7.0)
+        cx = np.mod(px + np.mod(crow, 2.0) * 3.0, 7.0) - 1.0
+        cy = np.mod(py, 7.0) - 1.0
+        inside = (cx >= 0) & (cx <= 4) & (cy >= 0) & (cy <= 4)
+        shape = (cy < 1.5) | np.where((cy > 2.5) & (cy < 3.5), (cx > 1.5) & (cx < 2.5), (cx > 0.5) & (cx < 3.5))
+        c = sel(inside & shape, secondary, primary)
+    elif pattern == 43:  # крапинки
+        c = mix(primary, primary * 0.82, vnoise(px / 3.0, py / 3.0)[..., None])
+        sh = hash2(px + 2.9, py + 7.7)
+        c = sel(sh > 0.95, tertiary, sel(sh > 0.8, secondary, c))
+        glow = np.where(sh > 0.95, 0.6, np.where(sh > 0.8, 0.3, 0.0))
+    elif pattern == 44:  # плитка
+        tx, ty = np.mod(px, 4.0), np.mod(py, 4.0)
+        cross = (tx < 1) & (ty < 1)
+        seam = ((tx < 1) | (ty < 1)) & ~cross
+        sc = mix(secondary, tertiary, (0.5 + 0.5 * np.sin(px * 0.18 + py * 0.09))[..., None])
+        c = sel(cross, tertiary, sel(seam, sc, primary))
+        glow = np.where(cross, 0.6, np.where(seam, 0.45, 0.0))
+    elif pattern == 45:  # эквалайзер
+        col = np.floor(px / 2.0)
+        level = 0.25 + 0.75 * np.abs(np.sin(time * (1.5 + hash2(col, 1.3) * 2.0) + hash2(col, 8.1) * 6.28))
+        lit = (np.mod(px, 2.0) < 1) & (np.mod(py, 2.0) < 1) & (1.0 - uvy < level)
+        c = sel(lit, mix(tertiary, secondary, uvy[..., None]), primary)
+        glow = lit * 0.85
+    elif pattern == 46:  # настроечная таблица
+        bars = np.array([[0.86, 0.86, 0.86], [0.9, 0.86, 0.1], [0.1, 0.84, 0.86], [0.1, 0.8, 0.2],
+                         [0.86, 0.1, 0.84], [0.86, 0.1, 0.1], [0.1, 0.12, 0.86]])
+        c = bars[np.mod(np.floor(px / 3.0), 7.0).astype(int)] * (0.9 + 0.1 * hash2(px, py))[..., None]
+        glow = np.full_like(lum, 0.6)
+    elif pattern == 47:  # опал
+        on = fbm(px / 4.0 + 3.1, py / 4.0 + 9.4)
+        c = mix(secondary, tertiary, smoothstep(0.3, 0.7, fbm(px / 3.0 + 7.0, py / 3.0 + 1.0))[..., None])
+        glow = 0.5 * smoothstep(0.5, 0.75, on)
+        dark = on < 0.35
+        c = sel(dark, primary, c)
+        glow = np.where(dark, 0.0, glow)
+    elif pattern == 48:  # пузыри
+        brow = np.floor(py / 6.0)
+        sx = px + np.mod(brow, 2.0) * 3.0
+        bx, by = np.mod(sx, 6.0) - 2.5, np.mod(py, 6.0) - 2.5
+        br = 2.0 + 0.6 * hash2(np.floor(sx / 6.0), brow)
+        hl = np.hypot(bx + 0.9, by + 0.9) < 0.8
+        rim = ~hl & (np.abs(np.hypot(bx, by) - br) < 0.7)
+        c = sel(hl, tertiary, sel(rim, secondary, primary))
+        glow = np.where(hl, 0.8, np.where(rim, 0.5, 0.0))
     else:
         c = np.broadcast_to(primary, rgb.shape)
 

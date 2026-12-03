@@ -1094,6 +1094,193 @@
   - type: StaticPrice
     price: 5000
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollChampion
+  name: "рулон плёнки «Чемпион»"
+  description: "Золотая плёнка с россыпью кубков."
+  components:
+  - type: WeaponWrapItem
+    wrap: Champion
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTealNebula
+  name: "рулон плёнки «Бирюзовая туманность»"
+  description: "Тёмный космос с бирюзовыми облаками."
+  components:
+  - type: WeaponWrapItem
+    wrap: TealNebula
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSkyGold
+  name: "рулон плёнки «Небесное золото»"
+  description: "Голубое небо в звёздочках с золотым кантом."
+  components:
+  - type: WeaponWrapItem
+    wrap: SkyGold
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSnowdrift
+  name: "рулон плёнки «Позёмка»"
+  description: "Серо-голубой корпус, засыпанный снежной крупой."
+  components:
+  - type: WeaponWrapItem
+    wrap: Snowdrift
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollVioletHaze
+  name: "рулон плёнки «Фиолетовая мгла»"
+  description: "Клубы фиолетовой мглы на тёмном корпусе."
+  components:
+  - type: WeaponWrapItem
+    wrap: VioletHaze
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPearlTiles
+  name: "рулон плёнки «Перламутровая плитка»"
+  description: "Тёмная плитка, швы переливаются жёлтым и фиолетовым."
+  components:
+  - type: WeaponWrapItem
+    wrap: PearlTiles
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollEqualizer
+  name: "рулон плёнки «Эквалайзер»"
+  description: "Неоновые столбики эквалайзера прыгают по корпусу."
+  components:
+  - type: WeaponWrapItem
+    wrap: Equalizer
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPolarNight
+  name: "рулон плёнки «Полярная ночь»"
+  description: "Синее ночное небо с лавандовыми переливами и звёздами."
+  components:
+  - type: WeaponWrapItem
+    wrap: PolarNight
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTestPattern
+  name: "рулон плёнки «Настроечная таблица»"
+  description: "Цветные полосы настроечной таблицы, как на сломанном телевизоре."
+  components:
+  - type: WeaponWrapItem
+    wrap: TestPattern
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAquamarine
+  name: "рулон плёнки «Аквамарин»"
+  description: "Кристаллические грани от мятного до бирюзового."
+  components:
+  - type: WeaponWrapItem
+    wrap: Aquamarine
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollWhiteTile
+  name: "рулон плёнки «Белый кафель»"
+  description: "Светло-серая плитка с крестиками на стыках."
+  components:
+  - type: WeaponWrapItem
+    wrap: WhiteTile
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBluedDamascus
+  name: "рулон плёнки «Воронёный дамаск»"
+  description: "Чёрная дамасская сталь с тёмным узором."
+  components:
+  - type: WeaponWrapItem
+    wrap: BluedDamascus
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollOpal
+  name: "рулон плёнки «Опал»"
+  description: "Чёрный камень с зелёными и синими переливами."
+  components:
+  - type: WeaponWrapItem
+    wrap: Opal
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollWildfire
+  name: "рулон плёнки «Пожар»"
+  description: "Оранжево-красное пламя по всему корпусу."
+  components:
+  - type: WeaponWrapItem
+    wrap: Wildfire
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMagma
+  name: "рулон плёнки «Магма»"
+  description: "Раскалённые оранжевые плиты с тёмными трещинами."
+  components:
+  - type: WeaponWrapItem
+    wrap: Magma
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollFoam
+  name: "рулон плёнки «Мыльная пена»"
+  description: "Полупрозрачный корпус в переливающихся пузырях."
+  components:
+  - type: WeaponWrapItem
+    wrap: Foam
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollWax
+  name: "рулон плёнки «Восковая свеча»"
+  description: "Тёплый белый воск с золотым кантом."
+  components:
+  - type: WeaponWrapItem
+    wrap: Wax
+  - type: StaticPrice
+    price: 600
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1145,6 +1332,23 @@
       - id: WeaponWrapRollTartan
       - id: WeaponWrapRollStarfield
       - id: WeaponWrapRollZigzag
+      - id: WeaponWrapRollChampion
+      - id: WeaponWrapRollTealNebula
+      - id: WeaponWrapRollSkyGold
+      - id: WeaponWrapRollSnowdrift
+      - id: WeaponWrapRollVioletHaze
+      - id: WeaponWrapRollPearlTiles
+      - id: WeaponWrapRollEqualizer
+      - id: WeaponWrapRollPolarNight
+      - id: WeaponWrapRollTestPattern
+      - id: WeaponWrapRollAquamarine
+      - id: WeaponWrapRollWhiteTile
+      - id: WeaponWrapRollBluedDamascus
+      - id: WeaponWrapRollOpal
+      - id: WeaponWrapRollWildfire
+      - id: WeaponWrapRollMagma
+      - id: WeaponWrapRollFoam
+      - id: WeaponWrapRollWax
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit

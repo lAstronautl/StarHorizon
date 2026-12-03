@@ -300,6 +300,13 @@ public enum WeaponWrapPattern : byte
     Frost = 39,
     NeonGrid = 40,
     Scanlines = 41,
+    Cups = 42,
+    Speckle = 43,
+    Tiles = 44,
+    Equalizer = 45,
+    ColorBars = 46,
+    Opal = 47,
+    Bubbles = 48,
 }
 
 /// <summary>

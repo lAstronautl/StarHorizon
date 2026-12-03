@@ -356,6 +356,176 @@
   tertiary: "#FFF1A0"
   inhandColor: "#6A5A18"
 
+# По мотивам присланных скинов: свои узоры и названия.
+- type: weaponWrap
+  id: Champion
+  name: weapon-wrap-champion
+  pattern: Cups
+  primary: "#E8B820"
+  secondary: "#5A3A04"
+  strength: 0.95
+  brightness: 1.2
+  metallic: true
+  inhandColor: "#D4A420"
+
+- type: weaponWrap
+  id: TealNebula
+  name: weapon-wrap-teal-nebula
+  pattern: Galaxy
+  primary: "#06161A"
+  secondary: "#14A8A0"
+  tertiary: "#B0FFF0"
+  inhandColor: "#0E5A58"
+
+- type: weaponWrap
+  id: SkyGold
+  name: weapon-wrap-sky-gold
+  pattern: Sparkle
+  primary: "#7AB8E8"
+  secondary: "#C8E4FF"
+  tertiary: "#FFF4C8"
+  trim: "#F0B020"
+  metallic: true
+  inhandColor: "#9AC4E8"
+
+- type: weaponWrap
+  id: Snowdrift
+  name: weapon-wrap-snowdrift
+  pattern: Speckle
+  primary: "#A8B4C4"
+  secondary: "#D8E2EE"
+  tertiary: "#FFFFFF"
+  inhandColor: "#B8C4D0"
+
+- type: weaponWrap
+  id: VioletHaze
+  name: weapon-wrap-violet-haze
+  pattern: Smoke
+  primary: "#160828"
+  secondary: "#6A20E0"
+  tertiary: "#A070FF"
+  strength: 0.95
+  brightness: 1.2
+  inhandColor: "#4A1A90"
+
+- type: weaponWrap
+  id: PearlTiles
+  name: weapon-wrap-pearl-tiles
+  pattern: Tiles
+  primary: "#141428"
+  secondary: "#F0E060"
+  tertiary: "#B070FF"
+  strength: 0.95
+  inhandColor: "#3A3060"
+
+- type: weaponWrap
+  id: Equalizer
+  name: weapon-wrap-equalizer
+  pattern: Equalizer
+  primary: "#0A0A2A"
+  secondary: "#5A1AE0"
+  tertiary: "#C070FF"
+  strength: 0.95
+  brightness: 1.2
+  inhandColor: "#2A1A70"
+
+- type: weaponWrap
+  id: PolarNight
+  name: weapon-wrap-polar-night
+  pattern: Galaxy
+  primary: "#2A3CA8"
+  secondary: "#9AC0FF"
+  tertiary: "#E8E0FF"
+  inhandColor: "#3A50A8"
+
+- type: weaponWrap
+  id: TestPattern
+  name: weapon-wrap-test-pattern
+  pattern: ColorBars
+  primary: "#202020"
+  strength: 0.95
+  inhandColor: "#A0A0A0"
+
+- type: weaponWrap
+  id: Aquamarine
+  name: weapon-wrap-aquamarine
+  pattern: Voronoi
+  primary: "#30D8B0"
+  secondary: "#20A8D8"
+  tertiary: "#B0FFF0"
+  inhandColor: "#30C0C0"
+
+- type: weaponWrap
+  id: WhiteTile
+  name: weapon-wrap-white-tile
+  pattern: Tiles
+  primary: "#C8CACE"
+  secondary: "#9A9CA4"
+  tertiary: "#3A3C44"
+  inhandColor: "#B8BAC0"
+
+- type: weaponWrap
+  id: BluedDamascus
+  name: weapon-wrap-blued-damascus
+  pattern: Damascus
+  primary: "#2A2C30"
+  secondary: "#0A0A0C"
+  metallic: true
+  inhandColor: "#2A2C30"
+
+- type: weaponWrap
+  id: Opal
+  name: weapon-wrap-opal
+  pattern: Opal
+  primary: "#0A0C14"
+  secondary: "#30F070"
+  tertiary: "#3060FF"
+  strength: 0.95
+  brightness: 1.2
+  inhandColor: "#2A8070"
+
+- type: weaponWrap
+  id: Wildfire
+  name: weapon-wrap-wildfire
+  pattern: Flames
+  primary: "#FF7A10"
+  secondary: "#C02A08"
+  tertiary: "#FFE060"
+  strength: 0.95
+  brightness: 1.2
+  inhandColor: "#F06010"
+
+- type: weaponWrap
+  id: Magma
+  name: weapon-wrap-magma
+  pattern: Lava
+  primary: "#FF8A18"
+  secondary: "#5A1A08"
+  tertiary: "#1A0804"
+  strength: 0.95
+  brightness: 1.6
+  inhandColor: "#E06010"
+
+- type: weaponWrap
+  id: Foam
+  name: weapon-wrap-foam
+  pattern: Bubbles
+  primary: "#C8D8FF"
+  secondary: "#FF70E0"
+  tertiary: "#FFFFFF"
+  alpha: 0.6
+  inhandColor: "#B0A0E0"
+
+- type: weaponWrap
+  id: Wax
+  name: weapon-wrap-wax
+  pattern: Solid
+  primary: "#FFF4DC"
+  trim: "#F0A030"
+  metallic: true
+  brightness: 1.35
+  inhandColor: "#FFF0D0"
+
 # Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
 
 - type: weaponWrap
