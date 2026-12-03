@@ -36,7 +36,7 @@ PATTERNS = {
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
     "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
     "Halftone": 53, "Ink": 54, "Crystal": 55, "Synthwave": 56, "Carpet": 57, "Knots": 58,
-    "FlameIcons": 59, "Studs": 60, "Stars": 61,
+    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
@@ -557,6 +557,13 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         spark = ~star & (hash2(qx + 4.4, qy + 0.7) > 0.97)
         c = sel(star, sel(dx + dy < 0.5, tertiary, secondary), sel(spark, tertiary, primary))
         glow = np.where(star, 0.4, np.where(spark, 0.5, 0.0))
+    elif pattern == 62:  # руда
+        on = fbm(px / 3.0 + 2.7, py / 3.0 + 5.3) * 0.7 + vnoise(px / 1.5 + 9.1, py / 1.5 + 1.4) * 0.3
+        c = mix(primary, secondary, smoothstep(0.32, 0.6, on)[..., None])
+        glow = 0.25 * smoothstep(0.45, 0.7, on)
+        hi = on > 0.66
+        c = sel(hi, tertiary, c)
+        glow = np.where(hi, 0.45, glow)
     else:
         c = np.broadcast_to(primary, rgb.shape)
 

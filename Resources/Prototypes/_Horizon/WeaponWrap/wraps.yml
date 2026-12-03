@@ -969,6 +969,223 @@
   metallic: true
   inhandColor: "#1A1A14"
 
+- type: weaponWrap
+  id: PinkSparkleDust
+  name: weapon-wrap-pink-sparkle-dust
+  pattern: Speckle
+  primary: "#E8B4E0"
+  secondary: "#A85898"
+  tertiary: "#FFE0F8"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 3
+  flatten: 0.7
+  brightness: 1.2
+  inhandColor: "#E0A8D8"
+
+- type: weaponWrap
+  id: MagentaPortal
+  name: weapon-wrap-magenta-portal
+  pattern: Gradient
+  primary: "#F060FF"
+  secondary: "#C020E0"
+  strength: 0.95
+  flatten: 0.8
+  brightness: 1.3
+  trim: "#FFB0FF"
+  inhandColor: "#D040F0"
+
+- type: weaponWrap
+  id: OrangeKnit
+  name: weapon-wrap-orange-knit
+  pattern: Mesh
+  primary: "#F08A20"
+  secondary: "#B85A10"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.7
+  inhandColor: "#E07A18"
+
+- type: weaponWrap
+  id: TealSlash
+  name: weapon-wrap-teal-slash
+  pattern: Stripes
+  primary: "#080A0A"
+  secondary: "#30F0D8"
+  strength: 0.95
+  patternScale: 0.8
+  detail: 2
+  flatten: 0.4
+  inhandColor: "#105850"
+
+- type: weaponWrap
+  id: WhiteTribal
+  name: weapon-wrap-white-tribal
+  pattern: Swirl
+  primary: "#E8E8EC"
+  secondary: "#101012"
+  tertiary: "#101012"
+  strength: 0.95
+  patternScale: 1.4
+  detail: 2
+  flatten: 0.7
+  brightness: 1.2
+  inhandColor: "#D0D0D8"
+
+- type: weaponWrap
+  id: BlackTribal
+  name: weapon-wrap-black-tribal
+  pattern: Swirl
+  primary: "#101012"
+  secondary: "#E8E8EC"
+  tertiary: "#B8B8C0"
+  strength: 0.95
+  patternScale: 1.4
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#202024"
+
+- type: weaponWrap
+  id: LavenderQuartz
+  name: weapon-wrap-lavender-quartz
+  pattern: Camo
+  primary: "#9C80E0"
+  secondary: "#E0D8F0"
+  tertiary: "#7458C8"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.7
+  metallic: true
+  inhandColor: "#A090E0"
+
+- type: weaponWrap
+  id: NoirFade
+  name: weapon-wrap-noir-fade
+  pattern: Gradient
+  primary: "#F0F0F0"
+  secondary: "#080808"
+  strength: 0.95
+  flatten: 0.7
+  inhandColor: "#808080"
+
+- type: weaponWrap
+  id: NeonPop
+  name: weapon-wrap-neon-pop
+  pattern: Gradient
+  primary: "#F010F0"
+  secondary: "#A0C8FF"
+  strength: 0.95
+  flatten: 0.8
+  brightness: 1.2
+  trim: "#20E070"
+  inhandColor: "#D040F0"
+
+- type: weaponWrap
+  id: VioletSpiral
+  name: weapon-wrap-violet-spiral
+  pattern: Marble
+  primary: "#6A20D0"
+  secondary: "#C090FF"
+  tertiary: "#3A0890"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#6A20D0"
+
+- type: weaponWrap
+  id: GraniteOre
+  name: weapon-wrap-granite-ore
+  pattern: Ore
+  primary: "#0E0E10"
+  secondary: "#8A8A90"
+  tertiary: "#D8D8DC"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#606064"
+
+- type: weaponWrap
+  id: MalachiteOre
+  name: weapon-wrap-malachite-ore
+  pattern: Ore
+  primary: "#040C04"
+  secondary: "#18B020"
+  tertiary: "#60F060"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#18A020"
+
+- type: weaponWrap
+  id: CobaltOre
+  name: weapon-wrap-cobalt-ore
+  pattern: Ore
+  primary: "#04060C"
+  secondary: "#1A4AA0"
+  tertiary: "#70A8F0"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#1A3A80"
+
+- type: weaponWrap
+  id: AmethystOre
+  name: weapon-wrap-amethyst-ore
+  pattern: Ore
+  primary: "#08040E"
+  secondary: "#5A28B0"
+  tertiary: "#A070F0"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#4A2090"
+
+- type: weaponWrap
+  id: RubyOre
+  name: weapon-wrap-ruby-ore
+  pattern: Ore
+  primary: "#0C0404"
+  secondary: "#A01818"
+  tertiary: "#F04040"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#801010"
+
+- type: weaponWrap
+  id: AmberOre
+  name: weapon-wrap-amber-ore
+  pattern: Ore
+  primary: "#0C0804"
+  secondary: "#C07A10"
+  tertiary: "#F0B840"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#A06010"
+
+- type: weaponWrap
+  id: Brimstone
+  name: weapon-wrap-brimstone
+  pattern: Smoke
+  primary: "#F01828"
+  secondary: "#3A0004"
+  tertiary: "#100000"
+  strength: 0.95
+  patternScale: 1.2
+  detail: 2
+  flatten: 0.7
+  inhandColor: "#D01020"
+
 # Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
 
 - type: weaponWrap

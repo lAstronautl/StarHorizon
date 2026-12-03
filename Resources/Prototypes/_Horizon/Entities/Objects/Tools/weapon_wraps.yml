@@ -1633,6 +1633,193 @@
   - type: StaticPrice
     price: 700
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPinkSparkleDust
+  name: "рулон плёнки «Розовая пыльца»"
+  description: "Нежно-розовая плёнка в россыпи блёсток."
+  components:
+  - type: WeaponWrapItem
+    wrap: PinkSparkleDust
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMagentaPortal
+  name: "рулон плёнки «Пурпурный портал»"
+  description: "Светящийся пурпур, словно из открытого портала."
+  components:
+  - type: WeaponWrapItem
+    wrap: MagentaPortal
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollOrangeKnit
+  name: "рулон плёнки «Рыжая вязка»"
+  description: "Плотное оранжевое плетение."
+  components:
+  - type: WeaponWrapItem
+    wrap: OrangeKnit
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTealSlash
+  name: "рулон плёнки «Бирюзовые росчерки»"
+  description: "Светящиеся бирюзовые косые полосы на чёрном."
+  components:
+  - type: WeaponWrapItem
+    wrap: TealSlash
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollWhiteTribal
+  name: "рулон плёнки «Белый трайбл»"
+  description: "Чёрные завитки трайбла на белом."
+  components:
+  - type: WeaponWrapItem
+    wrap: WhiteTribal
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBlackTribal
+  name: "рулон плёнки «Чёрный трайбл»"
+  description: "Белые завитки трайбла на чёрном."
+  components:
+  - type: WeaponWrapItem
+    wrap: BlackTribal
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollLavenderQuartz
+  name: "рулон плёнки «Лавандовый кварц»"
+  description: "Лавандовые и серебристые пятна, как скол кварца."
+  components:
+  - type: WeaponWrapItem
+    wrap: LavenderQuartz
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNoirFade
+  name: "рулон плёнки «Нуар»"
+  description: "Плавный переход от белого к чёрному."
+  components:
+  - type: WeaponWrapItem
+    wrap: NoirFade
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNeonPop
+  name: "рулон плёнки «Неон-поп»"
+  description: "Кислотная пурпурно-голубая плёнка с зелёным кантом."
+  components:
+  - type: WeaponWrapItem
+    wrap: NeonPop
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollVioletSpiral
+  name: "рулон плёнки «Фиолетовая спираль»"
+  description: "Фиолетовые завихрения со светлыми прожилками."
+  components:
+  - type: WeaponWrapItem
+    wrap: VioletSpiral
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGraniteOre
+  name: "рулон плёнки «Гранитная руда»"
+  description: "Серый камень с тёмными впадинами."
+  components:
+  - type: WeaponWrapItem
+    wrap: GraniteOre
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMalachiteOre
+  name: "рулон плёнки «Малахитовая руда»"
+  description: "Ярко-зелёный камень с чёрными прожилками."
+  components:
+  - type: WeaponWrapItem
+    wrap: MalachiteOre
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCobaltOre
+  name: "рулон плёнки «Кобальтовая руда»"
+  description: "Тёмно-синий камень с голубыми гребнями."
+  components:
+  - type: WeaponWrapItem
+    wrap: CobaltOre
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAmethystOre
+  name: "рулон плёнки «Аметистовая руда»"
+  description: "Фиолетовый камень с чёрными впадинами."
+  components:
+  - type: WeaponWrapItem
+    wrap: AmethystOre
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRubyOre
+  name: "рулон плёнки «Рубиновая руда»"
+  description: "Тёмно-красный камень с рубиновыми гребнями."
+  components:
+  - type: WeaponWrapItem
+    wrap: RubyOre
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAmberOre
+  name: "рулон плёнки «Янтарная руда»"
+  description: "Янтарный камень с чёрными впадинами."
+  components:
+  - type: WeaponWrapItem
+    wrap: AmberOre
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBrimstone
+  name: "рулон плёнки «Пекло»"
+  description: "Алая плёнка с чёрным дымом по корпусу."
+  components:
+  - type: WeaponWrapItem
+    wrap: Brimstone
+  - type: StaticPrice
+    price: 600
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1733,6 +1920,23 @@
       - id: WeaponWrapRollHoneyCells
       - id: WeaponWrapRollPerforated
       - id: WeaponWrapRollGiftWrap
+      - id: WeaponWrapRollPinkSparkleDust
+      - id: WeaponWrapRollMagentaPortal
+      - id: WeaponWrapRollOrangeKnit
+      - id: WeaponWrapRollTealSlash
+      - id: WeaponWrapRollWhiteTribal
+      - id: WeaponWrapRollBlackTribal
+      - id: WeaponWrapRollLavenderQuartz
+      - id: WeaponWrapRollNoirFade
+      - id: WeaponWrapRollNeonPop
+      - id: WeaponWrapRollVioletSpiral
+      - id: WeaponWrapRollGraniteOre
+      - id: WeaponWrapRollMalachiteOre
+      - id: WeaponWrapRollCobaltOre
+      - id: WeaponWrapRollAmethystOre
+      - id: WeaponWrapRollRubyOre
+      - id: WeaponWrapRollAmberOre
+      - id: WeaponWrapRollBrimstone
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit

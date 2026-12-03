@@ -341,6 +341,7 @@ public enum WeaponWrapPattern : byte
     FlameIcons = 59,
     Studs = 60,
     Stars = 61,
+    Ore = 62,
 }
 
 /// <summary>
