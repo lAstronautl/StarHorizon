@@ -488,7 +488,8 @@ void fragment()
                 highp float idx = redHue ? wrapStep3(pmx, 0.3, 0.47, 0.62) : wrapStep3(lum, 0.135, 0.24, 0.375);
                 // Узор уходит в акцентную шкалу, если его цвет ближе к второму цвету, чем к основному.
                 highp float spread = length(secondary - primary);
-                bool red = spread > 0.05 && length(c - primary) > 0.5 * spread;
+                // Узор не трогает самые тёмные тона: тени и объём основы (классики) остаются как есть.
+                bool red = spread > 0.05 && length(c - primary) > 0.5 * spread && idx > 0.5;
                 if (red && glow > 0.5)
                     idx = min(idx + 1.0, 3.0);
                 if (edge > 0.5)

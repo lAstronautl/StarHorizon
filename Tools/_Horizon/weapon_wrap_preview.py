@@ -393,6 +393,8 @@ def palette_quantize(rgb, lum, c, glow, edge, wrap, out):
         idx = np.where(red_hue, step3(pmx, 0.3, 0.47, 0.62), step3(lum, 0.135, 0.24, 0.375))
         spread = np.linalg.norm(wrap["secondary"] - wrap["primary"])
         red = (spread > 0.05) & (np.linalg.norm(c - wrap["primary"], axis=-1) > 0.5 * spread)
+        # Узор не трогает самые тёмные тона: тени и объём основы (классики) остаются как есть.
+        red = red & (idx >= 1)
         glow = np.broadcast_to(glow, lum.shape)
         idx = np.where(red & (glow > 0.5), np.minimum(idx + 1, 3), idx)
         e = edge > 0.5
@@ -418,10 +420,24 @@ def load_wraps():
             if " = " in line and not line.startswith("#"):
                 k, v = line.split(" = ", 1)
                 names[k.strip()] = v.strip()
+    raw = {p["id"]: p for p in data if p.get("type") == "weaponWrap"}
+
+    def resolve(p):
+        # Наследование как в движке: сначала поля родителя, потом свои поверх.
+        parents = p.get("parent")
+        if not parents:
+            return p
+        merged = {}
+        for par in ([parents] if isinstance(parents, str) else parents):
+            merged.update(resolve(raw[par]))
+        merged.update({k: v for k, v in p.items() if k != "parent"})
+        return merged
+
     wraps = []
     for p in data:
-        if p.get("type") != "weaponWrap":
+        if p.get("type") != "weaponWrap" or p.get("abstract"):
             continue
+        p = resolve(p)
         prim = p.get("primary", "#FFFFFF")
         wraps.append({
             "id": p["id"],

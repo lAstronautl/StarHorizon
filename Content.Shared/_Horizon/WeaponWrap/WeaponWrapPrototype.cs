@@ -1,16 +1,27 @@
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._Horizon.WeaponWrap;
 
 /// <summary>
 /// Обёртка (скин) для оружия. Перекрашивает основной слой спрайта оружия шейдером WeaponWrap.
+/// Может наследоваться от другой обёртки через parent: сначала берутся все поля родителя, потом свои поверх.
 /// </summary>
 [Prototype("weaponWrap")]
-public sealed partial class WeaponWrapPrototype : IPrototype
+public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototype
 {
     [IdDataField]
     public string ID { get; private set; } = default!;
+
+    /// <inheritdoc />
+    [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<WeaponWrapPrototype>))]
+    public string[]? Parents { get; private set; }
+
+    /// <inheritdoc />
+    [NeverPushInheritance]
+    [AbstractDataField]
+    public bool Abstract { get; private set; }
 
     /// <summary>
     /// Название обёртки (для осмотра и названий рулонов).

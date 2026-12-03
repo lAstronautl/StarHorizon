@@ -491,7 +491,7 @@
 
 # Стиль АнКо для обычного оружия: палитра из 8 цветов (4 тёмных тона корпуса + 4 красных для диодов и узора).
 # Классика — без узора, чёрный корпус и насыщенно-красные диоды.
-# Узорные стили кладут рисунок красными тонами той же палитры поверх классики.
+# Узорные стили наследуют «Классику» (parent: AnCoStyleClassic): сначала её палитра и вид, затем свой узор красными тонами поверх.
 
 - type: weaponWrap
   id: AnCoStyleClassic
@@ -517,129 +517,96 @@
 
 - type: weaponWrap
   id: AnCoStyleSplit
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-split
   pattern: Split
-  primary: "#2A2D33"
   secondary: "#9A1018"
   tertiary: "#FF5A5A"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#5A2228"
 
 - type: weaponWrap
   id: AnCoStyleRibs
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-ribs
   pattern: Ribs
-  primary: "#2A2D33"
   secondary: "#E8161E"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
   id: AnCoStyleHex
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-hex
   pattern: Hex
-  primary: "#24262C"
   secondary: "#D0141C"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E2A2E"
 
 - type: weaponWrap
   id: AnCoStyleRift
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-rift
   pattern: Voronoi
-  primary: "#1E1F24"
   secondary: "#FF2A1E"
   tertiary: "#3A3D46"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A2224"
 
 - type: weaponWrap
   id: AnCoStyleDiamond
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-diamond
   pattern: Diamond
-  primary: "#2A2C32"
   secondary: "#C8141C"
   tertiary: "#46484F"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E3034"
 
 - type: weaponWrap
   id: AnCoStyleSmoke
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-smoke
   pattern: Smoke
-  primary: "#1C1D21"
   secondary: "#5A0C12"
   tertiary: "#C8161E"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A1A1E"
 
 - type: weaponWrap
   id: AnCoStyleHazard
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-hazard
   pattern: Hazard
-  primary: "#1C1D21"
   secondary: "#A8141C"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#5A1E22"
 
 - type: weaponWrap
   id: AnCoStyleCircuit
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-circuit
   pattern: Circuit
-  primary: "#1A1C20"
   secondary: "#8A1018"
   tertiary: "#FF3A3A"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3A1E22"
 
 - type: weaponWrap
   id: AnCoStyleScanner
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-scanner
   pattern: Scanner
-  primary: "#2A2D33"
   secondary: "#FF2A2A"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
   id: AnCoStylePulse
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-pulse
   pattern: Pulse
-  primary: "#26282E"
   secondary: "#E8161E"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
   id: AnCoStyleGlitch
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-glitch
   pattern: Glitch
-  primary: "#26282E"
   secondary: "#E8161E"
   tertiary: "#FF5A5A"
-  trim: "#E8161E"
-  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E2A2E"
 
 # Пиксельные тематические скины: палитровый режим (4 тона корпуса + 4 тона акцента) и свой узор у каждого.
