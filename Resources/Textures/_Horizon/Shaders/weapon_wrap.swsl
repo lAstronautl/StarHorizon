@@ -36,6 +36,16 @@ uniform highp float accentMode;
 // Светящийся кант по светлым граням корпуса (стиль АнКо). trimMode = 0 — нет канта.
 uniform highp vec3 trim;
 uniform highp float trimMode;
+// Детали другого цвета: ствол, рукоять с магазином и тонкие полоски на корпусе. partsMode = 0 — выключено.
+uniform highp vec3 parts;
+// Второй и третий цвета деталей: детали переливаются parts → parts2 → parts3 по корпусу.
+uniform highp vec3 parts2;
+uniform highp vec3 parts3;
+uniform highp float partsMode;
+// Битовая маска зон: 1 — ствол, 2 — рукоять, 4 — полоски на корпусе (между прикладом и стволом), 8 — торец приклада,
+// 16 — тёмные детали самого спрайта (яркость ниже partsThreshold).
+uniform highp float partsAreas;
+uniform highp float partsThreshold;
 // Замена цветов исходного спрайта: rgb — новый цвет, a > 0.5 — правило включено.
 uniform highp vec4 remapGray;
 uniform highp vec4 remapWhite;
@@ -634,11 +644,13 @@ void fragment()
     }
     else if (pattern < 42.5 && pattern > 41.5)
     {
-        // Кубки: плитка 7×7 с пиктограммой кубка, ряды сдвинуты.
-        highp float crow = floor(pix.y / 7.0);
-        highp float cx = mod(pix.x + mod(crow, 2.0) * 3.0, 7.0) - 1.0;
-        highp float cy = mod(pix.y, 7.0) - 1.0;
-        bool cup = cx >= 0.0 && cx <= 4.0 && cy >= 0.0 && cy <= 4.0 &&
+        // Кубки вразброс: ячейка 8×8, часть пустая, каждый кубок сдвинут и повёрнут на случайный угол.
+        highp vec2 kc = floor(pix / 8.0);
+        highp vec2 kl = mod(pix, 8.0) - 4.0 - vec2(wrapHash(kc + vec2(4.4, 1.3)), wrapHash(kc + vec2(6.6, 8.8))) + 0.5;
+        highp float ka = wrapHash(kc + vec2(9.1, 3.4)) * 6.2832;
+        highp float cx = floor(cos(ka) * kl.x + sin(ka) * kl.y + 2.5);
+        highp float cy = floor(-sin(ka) * kl.x + cos(ka) * kl.y + 2.5);
+        bool cup = wrapHash(kc + vec2(2.1, 5.7)) > 0.15 && cx >= 0.0 && cx <= 4.0 && cy >= 0.0 && cy <= 4.0 &&
             (cy < 1.5 || (cy > 2.5 && cy < 3.5 ? (cx > 1.5 && cx < 2.5) : (cx > 0.5 && cx < 3.5)));
         if (cup)
             c = secondary;
@@ -661,18 +673,19 @@ void fragment()
     }
     else if (pattern < 44.5 && pattern > 43.5)
     {
-        // Плитка 4×4: швы переливаются от второго цвета к третьему, на стыках крестики.
+        // Плитка 4×4: тонкие полупрозрачные швы переливаются от второго цвета к третьему,
+        // на стыках чуть ярче.
         highp float tx = mod(pix.x, 4.0);
         highp float ty = mod(pix.y, 4.0);
         if (tx < 1.0 && ty < 1.0)
         {
-            c = tertiary;
-            glow = 0.6;
+            c = mix(primary, tertiary, 0.6);
+            glow = 0.2;
         }
         else if (tx < 1.0 || ty < 1.0)
         {
-            c = mix(secondary, tertiary, 0.5 + 0.5 * sin(pix.x * 0.18 + pix.y * 0.09));
-            glow = 0.45;
+            c = mix(primary, mix(secondary, tertiary, 0.5 + 0.5 * sin(pix.x * 0.18 + pix.y * 0.09)), 0.4);
+            glow = 0.1;
         }
     }
     else if (pattern < 45.5 && pattern > 44.5)
@@ -709,7 +722,7 @@ void fragment()
         highp float on = wrapFbm(pix / 4.0 + vec2(3.1, 9.4));
         c = mix(secondary, tertiary, smoothstep(0.3, 0.7, wrapFbm(pix / 3.0 + vec2(7.0, 1.0))));
         glow = 0.5 * smoothstep(0.5, 0.75, on);
-        if (on < 0.35)
+        if (on < 0.45)
         {
             c = primary;
             glow = 0.0;
@@ -921,6 +934,59 @@ void fragment()
             glow = 0.5;
         }
     }
+    else if (pattern > 64.5)
+    {
+        // Осколки: ячейки Вороного, каждая разбита на 4 грани разных оттенков, между ними светящиеся трещины.
+        highp vec2 q = pix / 4.0;
+        highp vec2 iq = floor(q);
+        highp vec2 fq = q - iq;
+        highp float d1 = 9.0;
+        highp float d2 = 9.0;
+        highp vec2 ncell = vec2(0.0);
+        highp vec2 ndir = vec2(0.0);
+        for (int oy = -1; oy <= 1; oy++)
+        {
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                highp vec2 o = vec2(float(ox), float(oy));
+                highp vec2 cc = iq + o;
+                highp vec2 pt = o + vec2(wrapHash(cc), wrapHash(cc + vec2(7.3, 1.7))) * 0.8 + 0.1;
+                highp float d = length(fq - pt);
+                if (d < d1)
+                {
+                    d2 = d1;
+                    d1 = d;
+                    ncell = cc;
+                    ndir = fq - pt;
+                }
+                else
+                {
+                    d2 = min(d2, d);
+                }
+            }
+        }
+        highp float side = (ndir.x > 0.0 ? 1.0 : 0.0) + (ndir.y > 0.0 ? 2.0 : 0.0);
+        c = mix(primary, tertiary, wrapHash(ncell + vec2(side * 1.3 + 3.7, side * 2.9 + 9.2)));
+        glow = 0.35;
+        if (d2 - d1 < 0.1)
+        {
+            c = secondary;
+            glow = 0.85;
+        }
+    }
+    else if (pattern > 63.5)
+    {
+        // Перелив: два цвета волной перетекают вдоль оружия, поверх зерно и мерцающие искры.
+        highp float wv = 0.5 + 0.5 * sin((local.x * 1.3 - local.y * 0.9) * 6.2832 - TIME * 1.2);
+        c = mix(primary, secondary, smoothstep(0.15, 0.85, wv)) * (0.9 + 0.2 * wrapHash(pix + vec2(4.1, 8.3)));
+        glow = 0.4;
+        highp float sh = wrapHash(pix + vec2(1.7, 6.6));
+        if (sh > 0.9 && 0.5 + 0.5 * sin(TIME * 3.0 + sh * 40.0) > 0.6)
+        {
+            c = tertiary;
+            glow = 0.85;
+        }
+    }
     else if (pattern > 62.5)
     {
         // Панели: низ и приклад залиты вторым цветом с блеском, верх тёмный с полосками третьего цвета.
@@ -947,6 +1013,28 @@ void fragment()
         {
             c = tertiary;
             glow = 0.45;
+        }
+    }
+
+    bool darkPart = false;
+    if (partsMode > 0.5)
+    {
+        // Зоны по месту в кадре: ствол (справа), рукоять (низ), полоски, торец приклада (слева).
+        highp float texelY = floor(UV.y / TEXTURE_PIXEL_SIZE.y);
+        bool inPart = (mod(partsAreas, 2.0) > 0.5 && local.x > 0.72) ||
+            (mod(floor(partsAreas / 2.0), 2.0) > 0.5 && local.y > 0.6) ||
+            (mod(floor(partsAreas / 4.0), 2.0) > 0.5 && mod(texelY, 6.0) < 1.0 && local.x > 0.25 && local.x <= 0.72) ||
+            (mod(floor(partsAreas / 8.0), 2.0) > 0.5 && local.x < 0.07);
+        // Тёмные детали спрайта (прорези, углубления, тёмные части), кроме чёрного контура силуэта.
+        darkPart = mod(floor(partsAreas / 16.0), 2.0) > 0.5 && lum < partsThreshold && lum > 0.015;
+        inPart = inPart || darkPart;
+        if (inPart)
+        {
+            // Лёгкая зернистость, чтобы деталь не была плоской.
+            highp float pt = fract(local.x * 1.2 + local.y * 0.8) * 3.0;
+            highp vec3 pc = pt < 1.0 ? mix(parts, parts2, pt) : (pt < 2.0 ? mix(parts2, parts3, pt - 1.0) : mix(parts3, parts, pt - 2.0));
+            c = pc * (0.75 + 0.5 * wrapHash(floor(pix / 2.0) + vec2(5.3, 2.9)));
+            glow = 0.3;
         }
     }
 
@@ -983,6 +1071,12 @@ void fragment()
 
     // Очень тёмные пиксели (контур) не трогаем.
     highp float k = smoothstep(0.05, 0.13, lum) * strength;
+    if (darkPart)
+    {
+        // Тёмные детали красятся целиком, ровным цветом, даже почти чёрные пиксели.
+        k = strength;
+        res = c * (0.7 + 0.6 * l);
+    }
     highp vec3 body = mix(base.rgb, clamp(res, 0.0, 1.0), k);
 
     if (remapGray.a + remapWhite.a + remapRed.a + remapYellow.a + remapGreen.a + remapBlue.a > 0.5)

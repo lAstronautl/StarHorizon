@@ -49,6 +49,12 @@
     flatten: 0
     trim: 1, 1, 1
     trimMode: 0
+    parts: 1, 1, 1
+    parts2: 1, 1, 1
+    parts3: 1, 1, 1
+    partsMode: 0
+    partsAreas: 7
+    partsThreshold: 0.22
     remapGray: 1, 1, 1, 0
     remapWhite: 1, 1, 1, 0
     remapRed: 1, 1, 1, 0
@@ -86,6 +92,12 @@
     flatten: 0
     trim: 1, 1, 1
     trimMode: 0
+    parts: 1, 1, 1
+    parts2: 1, 1, 1
+    parts3: 1, 1, 1
+    partsMode: 0
+    partsAreas: 7
+    partsThreshold: 0.22
     remapGray: 1, 1, 1, 0
     remapWhite: 1, 1, 1, 0
     remapRed: 1, 1, 1, 0

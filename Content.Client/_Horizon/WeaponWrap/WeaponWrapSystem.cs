@@ -250,6 +250,17 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         shader.SetParameter("flatten", accentOnly ? 0f : wrap.Flatten);
         shader.SetParameter("trim", ToVec3(wrap.Trim ?? Color.White));
         shader.SetParameter("trimMode", wrap.Trim != null && !accentOnly ? 1f : 0f);
+        var parts = wrap.Parts ?? Color.White;
+        var parts2 = wrap.Parts2 ?? parts;
+        shader.SetParameter("parts", ToVec3(parts));
+        shader.SetParameter("parts2", ToVec3(parts2));
+        shader.SetParameter("parts3", ToVec3(wrap.Parts3 ?? parts2));
+        shader.SetParameter("partsMode", wrap.Parts != null && !accentOnly ? 1f : 0f);
+        var partsMask = 0;
+        foreach (var part in wrap.PartsAreas)
+            partsMask |= (int) part;
+        shader.SetParameter("partsAreas", (float) partsMask);
+        shader.SetParameter("partsThreshold", wrap.PartsThreshold);
         shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));
         shader.SetParameter("accentMode", wrap.Accent != null ? 1f : 0f);
         foreach (var source in Enum.GetValues<WeaponWrapColorSource>())

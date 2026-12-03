@@ -36,11 +36,11 @@ PATTERNS = {
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
     "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
     "Halftone": 53, "Ink": 54, "Crystal": 55, "Synthwave": 56, "Carpet": 57, "Knots": 58,
-    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62, "Panels": 63,
+    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62, "Panels": 63, "Shimmer": 64, "Shards": 65,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45, 50}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45, 46, 50, 64}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -420,11 +420,16 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         c = sel(band | noisy, tertiary, c)
         glow = np.where(band, 0.9, np.where(noisy, 0.7, glow))
     elif pattern == 42:  # кубки
-        crow = np.floor(py / 7.0)
-        cx = np.mod(px + np.mod(crow, 2.0) * 3.0, 7.0) - 1.0
-        cy = np.mod(py, 7.0) - 1.0
-        inside = (cx >= 0) & (cx <= 4) & (cy >= 0) & (cy <= 4)
-        shape = (cy < 1.5) | np.where((cy > 2.5) & (cy < 3.5), (cx > 1.5) & (cx < 2.5), (cx > 0.5) & (cx < 3.5))
+        # кубки вразброс: ячейка 8×8, часть пустая, каждый кубок сдвинут и повёрнут на случайный угол
+        kx, ky = np.floor(px / 8.0), np.floor(py / 8.0)
+        keep = hash2(kx + 2.1, ky + 5.7) > 0.15
+        lx = np.mod(px, 8.0) - 4.0 - (hash2(kx + 4.4, ky + 1.3) - 0.5)
+        ly = np.mod(py, 8.0) - 4.0 - (hash2(kx + 6.6, ky + 8.8) - 0.5)
+        ang = hash2(kx + 9.1, ky + 3.4) * 6.2832
+        cx = np.floor(np.cos(ang) * lx + np.sin(ang) * ly + 2.5)
+        cy = np.floor(-np.sin(ang) * lx + np.cos(ang) * ly + 2.5)
+        inside = keep & (cx >= 0) & (cx <= 4) & (cy >= 0) & (cy <= 4)
+        shape = (cy <= 1) | np.where(cy == 3, cx == 2, (cx >= 1) & (cx <= 3))
         c = sel(inside & shape, secondary, primary)
     elif pattern == 43:  # крапинки
         c = mix(primary, primary * 0.82, vnoise(px / 3.0, py / 3.0)[..., None])
@@ -436,8 +441,8 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         cross = (tx < 1) & (ty < 1)
         seam = ((tx < 1) | (ty < 1)) & ~cross
         sc = mix(secondary, tertiary, (0.5 + 0.5 * np.sin(px * 0.18 + py * 0.09))[..., None])
-        c = sel(cross, tertiary, sel(seam, sc, primary))
-        glow = np.where(cross, 0.6, np.where(seam, 0.45, 0.0))
+        c = sel(cross, mix(primary, tertiary, 0.6), sel(seam, mix(primary, sc, 0.4), primary))
+        glow = np.where(cross, 0.2, np.where(seam, 0.1, 0.0))
     elif pattern == 45:  # эквалайзер
         col = np.floor(px / 2.0)
         level = 0.25 + 0.75 * np.abs(np.sin(time * (1.5 + hash2(col, 1.3) * 2.0) + hash2(col, 8.1) * 6.28))
@@ -458,7 +463,7 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         on = fbm(px / 4.0 + 3.1, py / 4.0 + 9.4)
         c = mix(secondary, tertiary, smoothstep(0.3, 0.7, fbm(px / 3.0 + 7.0, py / 3.0 + 1.0))[..., None])
         glow = 0.5 * smoothstep(0.5, 0.75, on)
-        dark = on < 0.35
+        dark = on < 0.45
         c = sel(dark, primary, c)
         glow = np.where(dark, 0.0, glow)
     elif pattern == 48:  # пузыри
@@ -568,6 +573,37 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         spark = ~star & (hash2(qx + 4.4, qy + 0.7) > 0.97)
         c = sel(star, sel(dx + dy < 0.5, tertiary, secondary), sel(spark, tertiary, primary))
         glow = np.where(star, 0.4, np.where(spark, 0.5, 0.0))
+    elif pattern == 65:  # осколки: ячейки Вороного, каждая разбита на 4 грани разных оттенков, между ними светящиеся трещины
+        qx, qy = px / 4.0, py / 4.0
+        ix, iy = np.floor(qx), np.floor(qy)
+        fx, fy = qx - ix, qy - iy
+        d1 = np.full_like(qx, 9.0)
+        d2 = np.full_like(qx, 9.0)
+        ncx, ncy, ndx, ndy = (np.zeros_like(qx) for _ in range(4))
+        for oy in (-1.0, 0.0, 1.0):
+            for ox in (-1.0, 0.0, 1.0):
+                cx, cy = ix + ox, iy + oy
+                ptx = ox + hash2(cx, cy) * 0.8 + 0.1
+                pty = oy + hash2(cx + 7.3, cy + 1.7) * 0.8 + 0.1
+                d = np.hypot(fx - ptx, fy - pty)
+                closer = d < d1
+                d2 = np.where(closer, d1, np.minimum(d2, d))
+                ncx, ncy = np.where(closer, cx, ncx), np.where(closer, cy, ncy)
+                ndx, ndy = np.where(closer, fx - ptx, ndx), np.where(closer, fy - pty, ndy)
+                d1 = np.where(closer, d, d1)
+        side = (ndx > 0).astype(float) + (ndy > 0) * 2.0
+        shade = hash2(ncx + side * 1.3 + 3.7, ncy + side * 2.9 + 9.2)
+        crack = (d2 - d1) < 0.1
+        c = sel(crack, secondary, mix(primary, tertiary, shade[..., None]))
+        glow = np.where(crack, 0.85, 0.35)
+    elif pattern == 64:  # перелив: два цвета волной перетекают вдоль оружия, зерно и мерцающие искры
+        wv = 0.5 + 0.5 * np.sin((uvx * 1.3 - uvy * 0.9) * 6.2832 - time * 1.2)
+        c = mix(primary, secondary, smoothstep(0.15, 0.85, wv)[..., None]) * (0.9 + 0.2 * hash2(px + 4.1, py + 8.3))[..., None]
+        sh = hash2(px + 1.7, py + 6.6)
+        tw = 0.5 + 0.5 * np.sin(time * 3.0 + sh * 40.0)
+        spark = (sh > 0.9) & (tw > 0.6)
+        c = sel(spark, tertiary, c)
+        glow = np.where(spark, 0.85, 0.4)
     elif pattern == 63:  # панели: низ и приклад залиты, верх тёмный с полосками
         fill = (uvy > 0.56) | (uvx < 0.2)
         fh = hash2(px + 2.2, py + 7.7)
@@ -585,6 +621,31 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         glow = np.where(hi, 0.45, glow)
     else:
         c = np.broadcast_to(primary, rgb.shape)
+
+    if wrap.get("parts") is not None:
+        # детали другого цвета: ствол (правый край), рукоять и магазин (низ), тонкие полоски на корпусе
+        areas = wrap.get("parts_areas") or ["Barrel", "Grip", "Stripes"]
+        part = np.zeros_like(lum, dtype=bool)
+        if "Barrel" in areas:
+            part |= uvx > 0.72
+        if "Grip" in areas:
+            part |= uvy > 0.6
+        if "Stripes" in areas:
+            part |= (np.mod(np.floor(ty), 6.0) < 1.0) & (uvx > 0.25) & (uvx <= 0.72)
+        if "Butt" in areas:
+            part |= uvx < 0.07
+        if "Dark" in areas:
+            # тёмные детали самого спрайта (цевьё, рукоять, магазин), кроме чёрного контура силуэта
+            part |= (lum < wrap.get("parts_threshold", 0.22)) & (lum > 0.015)
+        grain = 0.75 + 0.5 * hash2(np.floor(px / 2.0) + 5.3, np.floor(py / 2.0) + 2.9)
+        p1 = wrap["parts"]
+        p2 = wrap.get("parts2") if wrap.get("parts2") is not None else p1
+        p3 = wrap.get("parts3") if wrap.get("parts3") is not None else p2
+        pt = np.mod(uvx * 1.2 + uvy * 0.8, 1.0)[..., None] * 3.0
+        pc = np.where(pt < 1, mix(p1, p2, pt), np.where(pt < 2, mix(p2, p3, pt - 1), mix(p3, p1, pt - 2)))
+        c = sel(part, pc * grain[..., None], np.broadcast_to(c, rgb.shape))
+        glow = np.where(part, 0.3, glow)
+        dark_part = part if "Dark" in areas else np.zeros_like(part)
 
     # overlay: сохраняет объём исходного спрайта
     lo = 2.0 * l[..., None] * c
@@ -613,6 +674,10 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
 
     # контур (очень тёмные пиксели) не трогаем
     k = smoothstep(0.05, 0.13, lum) * wrap["strength"]
+    if wrap.get("parts") is not None:
+        # тёмные детали красятся целиком, ровным цветом, даже почти чёрные пиксели
+        k = np.where(dark_part, wrap["strength"], k)
+        res = np.where(dark_part[..., None], c * (0.7 + 0.6 * l[..., None]), res)
     out = mix(rgb, np.clip(res, 0.0, 1.0), k[..., None])
 
     remap = wrap.get("remap") or {}
@@ -752,6 +817,11 @@ def load_wraps():
             "style": p["id"].startswith("AnCoStyle"),
             "pixel": p["id"].startswith("Pixel"),
             "trim": hex_color(p["trim"]) if "trim" in p else None,
+            "parts": hex_color(p["parts"]) if "parts" in p else None,
+            "parts2": hex_color(p["parts2"]) if "parts2" in p else None,
+            "parts3": hex_color(p["parts3"]) if "parts3" in p else None,
+            "parts_areas": p.get("partsAreas"),
+            "parts_threshold": float(p.get("partsThreshold", 0.22)),
             "remap": {k: hex_color(v) for k, v in (p.get("remap") or {}).items()},
             "recolor": bool(p.get("remap")) and not p["id"].startswith("AnCoStyle"),
             "palette_body": [hex_color(x) for x in p["paletteBody"]] if "paletteBody" in p else None,

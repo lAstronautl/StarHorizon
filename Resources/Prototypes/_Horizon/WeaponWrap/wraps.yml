@@ -362,10 +362,12 @@
   name: weapon-wrap-champion
   pattern: Cups
   primary: "#F2DC30"
-  secondary: "#A89010"
+  secondary: "#7A4A00"
   strength: 0.95
-  brightness: 1.35
-  flatten: 0.85
+  brightness: 1.5
+  patternScale: 0.6667
+  detail: 3
+  flatten: 1.0
   trim: "#FFF6B0"
   inhandColor: "#D4A420"
 
@@ -385,15 +387,15 @@
   id: SkyGold
   name: weapon-wrap-sky-gold
   pattern: Sparkle
-  primary: "#8CC8F0"
-  secondary: "#E0F0FF"
-  tertiary: "#FFF4C8"
+  primary: "#78BCEC"
+  secondary: "#A0D8FF"
+  tertiary: "#FFFFFF"
   trim: "#F0B020"
-  metallic: true
-  patternScale: 0.6
+  parts: "#F0B020"
+  patternScale: 0.5
   detail: 2
-  flatten: 0.85
-  brightness: 1.3
+  flatten: 1.0
+  brightness: 1.5
   inhandColor: "#9AC4E8"
 
 - type: weaponWrap
@@ -431,9 +433,14 @@
   secondary: "#F0E060"
   tertiary: "#B070FF"
   strength: 0.95
-  patternScale: 0.5
-  detail: 2
+  patternScale: 0.3333
+  detail: 3
   flatten: 0.6
+  parts: "#FFF040"
+  parts2: "#FF50E8"
+  parts3: "#40D0FF"
+  partsAreas: [Dark]
+  partsThreshold: 0.1
   inhandColor: "#3A3060"
 
 - type: weaponWrap
@@ -445,8 +452,8 @@
   tertiary: "#B060FF"
   strength: 0.95
   brightness: 1.2
-  patternScale: 0.5
-  detail: 2
+  patternScale: 0.3333
+  detail: 3
   flatten: 0.5
   inhandColor: "#2A1A70"
 
@@ -476,14 +483,14 @@
 - type: weaponWrap
   id: Aquamarine
   name: weapon-wrap-aquamarine
-  pattern: Voronoi
-  primary: "#40E8D8"
-  secondary: "#20B8F0"
-  tertiary: "#B0FFF0"
-  patternScale: 0.6
+  pattern: Shimmer
+  primary: "#3CE0A0"
+  secondary: "#30B8F8"
+  tertiary: "#E0FFFF"
+  patternScale: 0.5
   detail: 2
-  flatten: 0.85
-  brightness: 1.3
+  flatten: 0.9
+  brightness: 1.4
   inhandColor: "#30C0C0"
 
 - type: weaponWrap
@@ -493,8 +500,8 @@
   primary: "#D8DADE"
   secondary: "#A8AAB0"
   tertiary: "#7A7C84"
-  patternScale: 0.5
-  detail: 2
+  patternScale: 0.3333
+  detail: 3
   flatten: 0.85
   brightness: 1.3
   inhandColor: "#B8BAC0"
@@ -520,8 +527,8 @@
   tertiary: "#3060FF"
   strength: 0.95
   brightness: 1.2
-  patternScale: 0.6
-  detail: 2
+  patternScale: 0.4
+  detail: 3
   flatten: 0.7
   inhandColor: "#2A8070"
 
@@ -605,15 +612,14 @@
 - type: weaponWrap
   id: IceShard
   name: weapon-wrap-ice-shard
-  pattern: Voronoi
-  primary: "#A8D8F0"
-  secondary: "#60FFF0"
-  tertiary: "#D8F8FF"
-  alpha: 0.85
-  patternScale: 0.6
-  detail: 2
-  flatten: 0.8
-  brightness: 1.3
+  pattern: Shards
+  primary: "#6CACE4"
+  secondary: "#40FFF0"
+  tertiary: "#F0FFFF"
+  patternScale: 1.0
+  detail: 3
+  flatten: 1.0
+  brightness: 1.5
   inhandColor: "#A0D0E8"
 
 - type: weaponWrap
@@ -636,8 +642,8 @@
   primary: "#1A1A1C"
   secondary: "#2A2A2E"
   tertiary: "#8A8A90"
-  patternScale: 0.5
-  detail: 2
+  patternScale: 0.3333
+  detail: 3
   flatten: 0.6
   inhandColor: "#202024"
 
@@ -646,7 +652,7 @@
   name: weapon-wrap-glass
   pattern: Solid
   primary: "#C8D0E0"
-  alpha: 0.4
+  alpha: 0.3
   trim: "#FFFFFF"
   flatten: 0.4
   inhandColor: "#C8D0E0"
@@ -655,13 +661,16 @@
   id: LimeFacets
   name: weapon-wrap-lime-facets
   pattern: Facets
-  primary: "#58C810"
-  secondary: "#B0F828"
-  tertiary: "#E8FF70"
-  brightness: 1.3
-  patternScale: 0.6
-  detail: 2
-  flatten: 0.85
+  primary: "#145A04"
+  secondary: "#3CC010"
+  tertiary: "#E8FF50"
+  brightness: 1.6
+  patternScale: 0.4
+  detail: 3
+  flatten: 1.0
+  parts: "#1C201C"
+  partsAreas: [Dark]
+  partsThreshold: 0.12
   inhandColor: "#70C018"
 
 - type: weaponWrap
@@ -697,8 +706,8 @@
   tertiary: "#E0FFFF"
   alpha: 0.75
   strength: 0.95
-  patternScale: 0.5
-  detail: 2
+  patternScale: 0.3333
+  detail: 3
   flatten: 0.6
   inhandColor: "#2A80B0"
 
@@ -810,8 +819,8 @@
   tertiary: "#FF2020"
   strength: 0.95
   metallic: true
-  patternScale: 0.5
-  detail: 2
+  patternScale: 0.3333
+  detail: 3
   flatten: 0.6
   inhandColor: "#900A0A"
 
@@ -1000,12 +1009,15 @@
 - type: weaponWrap
   id: MagentaPortal
   name: weapon-wrap-magenta-portal
-  pattern: Gradient
-  primary: "#FF70FF"
-  secondary: "#E030F0"
+  pattern: Shimmer
+  primary: "#E030F0"
+  secondary: "#FFE0FF"
+  tertiary: "#FFFFFF"
   strength: 0.95
-  flatten: 0.9
-  brightness: 1.45
+  patternScale: 0.5
+  detail: 2
+  flatten: 1.0
+  brightness: 1.7
   trim: "#FFB0FF"
   inhandColor: "#D040F0"
 
@@ -1091,12 +1103,13 @@
   id: NeonPop
   name: weapon-wrap-neon-pop
   pattern: Gradient
-  primary: "#FF10F0"
-  secondary: "#A8C8FF"
+  primary: "#FF20E0"
+  secondary: "#90B0FF"
   strength: 0.95
-  flatten: 0.9
-  brightness: 1.35
-  trim: "#20E070"
+  flatten: 1.0
+  brightness: 1.55
+  parts: "#20E070"
+  partsAreas: [Butt, Grip]
   inhandColor: "#D040F0"
 
 - type: weaponWrap

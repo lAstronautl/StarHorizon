@@ -76,6 +76,35 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public Color? Trim;
 
     /// <summary>
+    /// Цвет деталей поверх узора (с лёгкой зернистостью). Какие детали красить — <see cref="PartsAreas"/>.
+    /// </summary>
+    [DataField]
+    public Color? Parts;
+
+    /// <summary>
+    /// Второй и третий цвета деталей. Если заданы, детали переливаются по корпусу
+    /// <see cref="Parts"/> → <see cref="Parts2"/> → <see cref="Parts3"/> → снова <see cref="Parts"/>.
+    /// </summary>
+    [DataField]
+    public Color? Parts2;
+
+    [DataField]
+    public Color? Parts3;
+
+    /// <summary>
+    /// Зоны деталей для <see cref="Parts"/>. По умолчанию ствол, рукоять и полоски.
+    /// Зоны определяются по месту в кадре спрайта, а не по настоящим деталям оружия.
+    /// </summary>
+    [DataField]
+    public List<WeaponWrapPart> PartsAreas = new() { WeaponWrapPart.Barrel, WeaponWrapPart.Grip, WeaponWrapPart.Stripes };
+
+    /// <summary>
+    /// Для зоны <see cref="WeaponWrapPart.Dark"/>: пиксели спрайта темнее этой яркости (0..1) считаются тёмными деталями.
+    /// </summary>
+    [DataField]
+    public float PartsThreshold = 0.22f;
+
+    /// <summary>
     /// Цвет диодов и стекла (ярких насыщенных пикселей, например красных огней оружия АнКо).
     /// Если не задан — они перекрашиваются вместе с корпусом.
     /// </summary>
@@ -343,6 +372,25 @@ public enum WeaponWrapPattern : byte
     Stars = 61,
     Ore = 62,
     Panels = 63,
+    Shimmer = 64,
+    Shards = 65,
+}
+
+/// <summary>
+/// Зона деталей для <see cref="WeaponWrapPrototype.Parts"/>. Значение — бит в маске шейдера.
+/// </summary>
+public enum WeaponWrapPart : byte
+{
+    /// <summary>Ствол: правая часть кадра.</summary>
+    Barrel = 1,
+    /// <summary>Рукоять и низ корпуса: нижняя часть кадра.</summary>
+    Grip = 2,
+    /// <summary>Тонкие горизонтальные полоски на корпусе, между прикладом и стволом.</summary>
+    Stripes = 4,
+    /// <summary>Торец приклада: левый край кадра.</summary>
+    Butt = 8,
+    /// <summary>Тёмные детали самого спрайта: прорези, углубления, тёмные части (см. PartsThreshold).</summary>
+    Dark = 16,
 }
 
 /// <summary>
