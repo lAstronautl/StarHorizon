@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-_Horizon: генератор ассетов особой обёртки «Космос».
+_Horizon: генератор ассетов особых обёрток «Космос», «Чёрная дыра» и «Конфетти».
 
-Рисует:
-  * Textures/_Horizon/Effects/rainbow_star.rsi — снаряд-звёздочка и кусок радужного следа;
-  * Audio/_Horizon/Weapons/Cosmic/theme.ogg и shot.ogg — своя 8-бит мелодия и звук выстрела.
+Рисует снаряды и куски следа (Textures/_Horizon/Effects/*.rsi) и синтезирует 8-бит мелодии
+и звуки выстрела (Audio/_Horizon/Weapons/<обёртка>/).
 
 Всё нарисовано и синтезировано с нуля.
 Запуск: python3 Tools/_Horizon/cosmic_wrap_assets.py   (нужны numpy, Pillow и ffmpeg)
@@ -87,6 +86,75 @@ def draw_trail():
     return c.image()
 
 
+VOID = [(10, 4, 18, 255), (30, 10, 52, 255), (70, 26, 120, 255), (150, 90, 255, 255)]
+DISK = [(255, 140, 40, 255), (255, 210, 120, 255), (255, 250, 230, 255)]
+CANDY = [((255, 90, 170), (255, 170, 215)), ((60, 220, 170), (160, 250, 220)),
+         ((255, 210, 40), (255, 240, 150)), ((70, 150, 255), (170, 210, 255))]
+
+
+def draw_void_orb(frame):
+    """«Чёрная дыра»: тёмная сфера с огненным аккреционным кольцом, блик бежит по кольцу."""
+    c = Canvas()
+    cx, cy = 16, 16
+    for y in range(-4, 5):
+        for x in range(-4, 5):
+            d = (x * x + y * y) ** 0.5
+            if d <= 1.6:
+                c.px(cx + x, cy + y, VOID[0])
+            elif d <= 2.6:
+                c.px(cx + x, cy + y, VOID[1])
+            elif d <= 3.6:
+                c.px(cx + x, cy + y, DISK[0])
+    ring = [(3, 0), (2, 2), (0, 3), (-2, 2), (-3, 0), (-2, -2), (0, -3), (2, -2)]
+    for k in (0, 4):
+        x, y = ring[(frame * 2 + k) % len(ring)]
+        c.px(cx + x, cy + y, DISK[2])
+        nx, ny = ring[(frame * 2 + k + 1) % len(ring)]
+        c.px(cx + nx, cy + ny, DISK[1])
+    c.outline(VOID[0])
+    return c.image()
+
+
+def draw_void_trail():
+    """След «Чёрной дыры»: тёмная середина и фиолетовые полупрозрачные края."""
+    c = Canvas()
+    rows = [(150, 90, 255, 110), (70, 26, 120, 200), (30, 10, 52, 235), (10, 4, 18, 245),
+            (30, 10, 52, 235), (70, 26, 120, 200), (150, 90, 255, 110)]
+    for i, col in enumerate(rows):
+        c.rect(0, 13 + i, 31, 13 + i, col)
+    return c.image()
+
+
+def draw_candy(index):
+    """«Конфетти»: конфета в фантике — овал и закрученные хвостики, белый блик."""
+    dark, light = CANDY[index]
+    c = Canvas()
+    for x, y in [(14, 15), (15, 15), (16, 15), (17, 15), (18, 15), (14, 16), (15, 16), (16, 16), (17, 16),
+                 (18, 16), (14, 17), (15, 17), (16, 17), (17, 17), (18, 17), (13, 16), (19, 16)]:
+        c.px(x, y, rgba(dark))
+    c.px(15, 15, rgba(light)); c.px(16, 15, rgba(light)); c.px(15, 16, (255, 255, 255, 255))
+    for x, y in [(12, 15), (12, 17), (11, 14), (11, 18), (20, 15), (20, 17), (21, 14), (21, 18)]:
+        c.px(x, y, rgba(light))
+    c.outline()
+    return c.image()
+
+
+def draw_confetti_trail():
+    """След «Конфетти»: разноцветные кусочки разбросаны по полосе высотой 8 пикселей."""
+    c = Canvas()
+    rng = np.random.default_rng(11)
+    colors = [rgba(col) for col in RAINBOW] + [(255, 255, 255, 255), (255, 120, 200, 255)]
+    for _ in range(34):
+        x, y = int(rng.integers(0, 31)), int(rng.integers(12, 20))
+        col = colors[int(rng.integers(0, len(colors)))]
+        c.px(x, y, col)
+        if rng.random() < 0.5:
+            c.px(x + 1, y, col)
+        else:
+            c.px(x, y + 1, col)
+    return c.image()
+
+
 # ---------- RSI ----------
 
 def strip(frames):
@@ -108,6 +176,13 @@ def write_rsi(path, states, license, copyright):
 
 
 def make_textures():
+    write_rsi(TEX / "_Horizon/Effects/black_hole.rsi", {
+        "orb": (strip([draw_void_orb(i) for i in range(4)]), {"delays": [[0.07, 0.07, 0.07, 0.07]]}),
+        "trail": (draw_void_trail(), {}),
+    }, "CC-BY-SA-3.0", "Drawn for StarHorizon.")
+    states = {f"candy-{i}": (draw_candy(i), {}) for i in range(len(CANDY))}
+    states["trail"] = (draw_confetti_trail(), {})
+    write_rsi(TEX / "_Horizon/Effects/confetti.rsi", states, "CC-BY-SA-3.0", "Drawn for StarHorizon.")
     write_rsi(FX_RSI, {
         "star": (strip([draw_star(i) for i in range(3)]), {"delays": [[0.08, 0.08, 0.08]]}),
         "trail": (draw_trail(), {}),
@@ -188,6 +263,67 @@ def shot():
     return s / (np.max(np.abs(s)) * 1.1)
 
 
+def chiptune(lead, bass_bars, bpm, duty=0.25, lead_vol=0.16, bass_vol=0.28, hat=True, octave_bass=True):
+    """Петля: мелодия квадратом (восьмые), бас треугольником (по такту), хэты шумом."""
+    e = 60.0 / bpm / 2
+    mel = np.concatenate([square(note(n), e, duty=duty, vol=lead_vol) for n in lead.split()])
+    parts = []
+    for b in bass_bars:
+        hi = note(b) * (2 if octave_bass else 1)
+        parts.append(np.concatenate([triangle(note(b), e, vol=bass_vol), triangle(hi, e, vol=bass_vol * 0.7)] * 4))
+    bass = np.concatenate(parts)
+    n = min(len(mel), len(bass))
+    mix = mel[:n] + bass[:n]
+    if hat:
+        hats = np.concatenate([noise(e, vol=0.05 if i % 2 else 0.09, decay=0.015) for i in range(len(lead.split()))])
+        mix = mix + hats[:n]
+    return mix / max(1.0, np.max(np.abs(mix)) * 1.1)
+
+
+def void_theme():
+    """«Чёрная дыра»: медленная тревожная петля в ля миноре, глухой бас без хэтов."""
+    lead = ("A4 C5 E5 C5 A4 C5 E5 G5 F4 A4 C5 A4 F4 A4 C5 E5 "
+            "D4 F4 A4 F4 D4 F4 A4 C5 E4 G#4 B4 G#4 E4 G#4 B4 E5 "
+            "A4 E5 C5 E5 A4 E5 C5 A5 F4 C5 A4 C5 F4 C5 A4 F5 "
+            "D4 A4 F4 A4 G#4 B4 E5 D5 C5 B4 A4 G#4 A4 - - -")
+    return chiptune(lead, ["A2", "F2", "D2", "E2", "A2", "F2", "D2", "E2"], bpm=96, duty=0.5,
+                    lead_vol=0.12, bass_vol=0.32, hat=False, octave_bass=False)
+
+
+def party_theme():
+    """«Конфетти»: бодрая праздничная петля в до мажоре."""
+    lead = ("C5 E5 G5 E5 C6 G5 E5 G5 A5 F5 C5 F5 A5 C6 A5 F5 "
+            "G5 B5 D6 B5 G5 D5 B4 D5 C5 E5 G5 C6 G5 - C6 - "
+            "E5 G5 C6 G5 E5 C5 E5 G5 F5 A5 C6 A5 F5 C5 F5 A5 "
+            "D5 F5 A5 G5 F5 E5 D5 B4 C5 E5 G5 E5 C5 - - -")
+    return chiptune(lead, ["C3", "F2", "G2", "C3", "C3", "F2", "G2", "C3"], bpm=176)
+
+
+def void_shot():
+    """Низкий «всасывающий» выстрел: тон уходит вниз, шум нарастает и обрывается."""
+    dur = 0.4
+    t = np.arange(int(RATE * dur)) / RATE
+    f = 260 * np.exp(-t * 5.0) + 45
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    body = np.sin(phase) * 0.5 * np.exp(-t / 0.25)
+    rng = np.random.default_rng(3)
+    whoosh = rng.uniform(-1, 1, len(t)) * 0.18 * (t / dur) ** 2 * (t < dur * 0.85)
+    s_ = body + whoosh
+    return s_ / (np.max(np.abs(s_)) * 1.1)
+
+
+def pop_shot():
+    """Хлопушка: короткий щелчок шума, звонкий «дзынь» и шелест."""
+    dur = 0.3
+    t = np.arange(int(RATE * dur)) / RATE
+    rng = np.random.default_rng(5)
+    pop = rng.uniform(-1, 1, len(t)) * 0.6 * np.exp(-t / 0.012)
+    ding = (np.sin(2 * np.pi * 1568 * t) + 0.5 * np.sin(2 * np.pi * 2349 * t)) * 0.2 * np.exp(-t / 0.08)
+    rustle = rng.uniform(-1, 1, len(t)) * 0.07 * np.exp(-np.maximum(t - 0.04, 0) / 0.1) * (t > 0.04)
+    s_ = pop + ding + rustle
+    return s_ / (np.max(np.abs(s_)) * 1.1)
+
+
 def write_ogg(path, samples):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
@@ -200,7 +336,22 @@ def write_ogg(path, samples):
                         str(path)], check=True)
 
 
+def attributions(folder, wrap):
+    (folder / "attributions.yml").write_text(
+        '- files: ["theme.ogg", "shot.ogg"]\n'
+        '  license: "CC-BY-SA-3.0"\n'
+        f'  copyright: "Original chiptune loop and shot sound for the {wrap} weapon wrap, synthesized for StarHorizon '
+        '(Tools/_Horizon/cosmic_wrap_assets.py)."\n'
+        '  source: "https://github.com/lAstronautl/StarHorizon"\n', encoding="utf-8")
+
+
 def make_audio():
+    for folder, wrap, music, shot_ in (("BlackHole", "Black Hole", void_theme, void_shot),
+                                       ("Confetti", "Confetti", party_theme, pop_shot)):
+        d = ROOT / "Audio/_Horizon/Weapons" / folder
+        write_ogg(d / "theme.ogg", music())
+        write_ogg(d / "shot.ogg", shot_())
+        attributions(d, wrap)
     write_ogg(AUDIO / "theme.ogg", theme())
     write_ogg(AUDIO / "shot.ogg", shot())
     (AUDIO / "attributions.yml").write_text(

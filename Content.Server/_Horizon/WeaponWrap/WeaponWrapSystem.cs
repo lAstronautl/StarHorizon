@@ -59,8 +59,10 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         {
             var trail = EnsureComp<RainbowTrailComponent>(projectile);
             trail.Sprite = wrap.ProjectileSprite;
-            trail.State = wrap.ProjectileState;
+            trail.State = wrap.ProjectileStates.Count > 0 ? _random.Pick(wrap.ProjectileStates) : wrap.ProjectileState;
             trail.Trail = wrap.RainbowTrail;
+            trail.TrailSprite = wrap.TrailSprite;
+            trail.TrailState = wrap.TrailState;
             Dirty(projectile, trail);
         }
     }

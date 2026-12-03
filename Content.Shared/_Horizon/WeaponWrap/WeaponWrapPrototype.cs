@@ -145,6 +145,21 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public string ProjectileState = "star";
 
     /// <summary>
+    /// Если задан — каждый снаряд берёт случайное состояние из списка (например, конфеты разных цветов).
+    /// </summary>
+    [DataField]
+    public List<string> ProjectileStates = new();
+
+    /// <summary>
+    /// RSI и состояние куска следа (путь от /Textures). Null — радуга по умолчанию.
+    /// </summary>
+    [DataField]
+    public ResPath? TrailSprite;
+
+    [DataField]
+    public string TrailState = "trail";
+
+    /// <summary>
     /// За снарядами тянется радужный след.
     /// </summary>
     [DataField]
@@ -206,6 +221,8 @@ public enum WeaponWrapPattern : byte
     Starfall = 34,
     Garland = 35,
     Cosmos = 36,
+    BlackHole = 37,
+    Confetti = 38,
 }
 
 /// <summary>

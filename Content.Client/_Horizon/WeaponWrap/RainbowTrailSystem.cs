@@ -137,8 +137,15 @@ public sealed class RainbowTrailSystem : EntitySystem
     {
         var segment = Spawn(trail.Segment, coords, rotation: angle);
         if (TryComp<SpriteComponent>(segment, out var sprite))
-            // Спрайт радуги — ровно тайл в длину: растягиваем до длины шага.
+        {
+            // Свой след обёртки вместо радуги по умолчанию.
+            if (trail.TrailSprite is { } path &&
+                _resourceCache.TryGetResource<RSIResource>(SpriteSpecifierSerializer.TextureRoot / path, out var rsi))
+                _sprite.LayerSetRsi((segment, sprite), 0, rsi.RSI, trail.TrailState);
+
+            // Спрайт следа — ровно тайл в длину: растягиваем до длины шага.
             _sprite.SetScale((segment, sprite), new Vector2(trail.Step, 1f));
+        }
 
         _segments.Add((segment, _timing.CurTime + TimeSpan.FromSeconds(trail.Lifetime), trail.Lifetime));
     }

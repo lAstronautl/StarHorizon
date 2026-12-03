@@ -995,6 +995,28 @@
   - type: StaticPrice
     price: 5000
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBlackHole
+  name: "рулон плёнки «Чёрная дыра»"
+  description: Воронка чёрной дыры на корпусе. Оружие стреляет тёмными сферами с фиолетовым следом, а в двух руках играет музыка.
+  components:
+  - type: WeaponWrapItem
+    wrap: BlackHole
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollConfetti
+  name: "рулон плёнки «Конфетти»"
+  description: Праздничное конфетти на корпусе. Оружие стреляет конфетами, за ними сыплется конфетти, а в двух руках играет музыка.
+  components:
+  - type: WeaponWrapItem
+    wrap: Confetti
+  - type: StaticPrice
+    price: 5000
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1090,6 +1112,8 @@
       - id: WeaponWrapRollNewYearSpruce
       - id: WeaponWrapRollNewYearFrost
       - id: WeaponWrapRollCosmicRays
+      - id: WeaponWrapRollBlackHole
+      - id: WeaponWrapRollConfetti
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

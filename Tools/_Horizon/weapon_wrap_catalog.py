@@ -36,7 +36,7 @@ PATTERN_RU = {
     "Split": "раскол", "Hex": "соты", "Voronoi": "разлом", "Ribs": "рёбра", "Diamond": "ромбы", "Smoke": "дым",
     "Scanner": "сканер", "Pulse": "пульс", "Glitch": "глитч",
     "Scales": "чешуя", "Chevron": "шевроны", "Rain": "цифровой дождь",
-    "Zigzag": "зигзаг", "Ripple": "рябь", "Tartan": "шотландка", "Sparkle": "искры", "Starfall": "звездопад", "Garland": "гирлянда", "Cosmos": "космос",
+    "Zigzag": "зигзаг", "Ripple": "рябь", "Tartan": "шотландка", "Sparkle": "искры", "Starfall": "звездопад", "Garland": "гирлянда", "Cosmos": "космос", "BlackHole": "чёрная дыра", "Confetti": "конфетти",
 }
 
 

@@ -969,3 +969,52 @@
   projectileState: star
   rainbowTrail: true
   randomPick: false
+
+- type: weaponWrap
+  id: BlackHole
+  name: weapon-wrap-black-hole
+  # Чёрная дыра на корпусе: фиолетовые рукава закручиваются к ядру с огненным кольцом.
+  # Стреляет тёмными сферами с фиолетовым следом, выстрел низкий и «всасывающий», в двух руках — тревожная мелодия.
+  pattern: BlackHole
+  primary: "#0E0818"
+  secondary: "#7A34D0"
+  tertiary: "#FFB040"
+  strength: 0.95
+  brightness: 1.4
+  inhandColor: "#3A2060"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/BlackHole/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/BlackHole/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/black_hole.rsi
+  projectileState: orb
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/black_hole.rsi
+  trailState: trail
+  randomPick: false
+
+- type: weaponWrap
+  id: Confetti
+  name: weapon-wrap-confetti
+  # Праздник: по корпусу падает разноцветное конфетти.
+  # Стреляет конфетами разных цветов, за ними сыплется конфетти, выстрел — хлопушка, в двух руках — весёлая мелодия.
+  pattern: Confetti
+  primary: "#F4F0F8"
+  secondary: "#FF6AB0"
+  inhandColor: "#F0C8E0"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Confetti/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Confetti/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/confetti.rsi
+  projectileStates: [ candy-0, candy-1, candy-2, candy-3 ]
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/confetti.rsi
+  trailState: trail
+  randomPick: false

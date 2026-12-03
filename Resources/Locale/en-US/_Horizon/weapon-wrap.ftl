@@ -109,3 +109,5 @@ weapon-wrap-newyear-snowfall = New Year: Snowfall
 weapon-wrap-newyear-spruce = New Year: Spruce
 weapon-wrap-newyear-frost = New Year: Frost
 weapon-wrap-cosmic-rays = Cosmos
+weapon-wrap-black-hole = Black Hole
+weapon-wrap-confetti = Confetti

@@ -27,6 +27,15 @@ public sealed partial class RainbowTrailComponent : Component
     public bool Trail = true;
 
     /// <summary>
+    /// RSI куска следа (путь от /Textures). Null — спрайт прототипа <see cref="Segment"/> (радуга).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public ResPath? TrailSprite;
+
+    [DataField, AutoNetworkedField]
+    public string TrailState = "trail";
+
+    /// <summary>
     /// Прототип куска следа (клиентская сущность со спрайтом радуги длиной в тайл).
     /// </summary>
     [DataField]

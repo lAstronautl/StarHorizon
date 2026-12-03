@@ -109,3 +109,5 @@ weapon-wrap-newyear-snowfall = Новый год: Снегопад
 weapon-wrap-newyear-spruce = Новый год: Ёлка
 weapon-wrap-newyear-frost = Новый год: Мороз
 weapon-wrap-cosmic-rays = Космос
+weapon-wrap-black-hole = Чёрная дыра
+weapon-wrap-confetti = Конфетти

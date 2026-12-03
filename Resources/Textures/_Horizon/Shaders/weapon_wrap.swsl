@@ -500,7 +500,7 @@ void fragment()
             glow = 0.95;
         }
     }
-    else if (pattern > 35.5)
+    else if (pattern < 36.5 && pattern > 35.5)
     {
         // Космос: туманность, разноцветные лучи вращаются вокруг центра оружия, мерцают звёзды.
         c = mix(primary, secondary, smoothstep(0.35, 0.75, wrapFbm(pix / 5.0 + vec2(TIME * 0.05, 0.0))));
@@ -522,6 +522,46 @@ void fragment()
                 c = tertiary;
                 glow = 0.9;
             }
+        }
+    }
+    else if (pattern < 37.5 && pattern > 36.5)
+    {
+        // Чёрная дыра: спиральные рукава закручиваются к центру оружия, вокруг ядра горит кольцо.
+        highp vec2 bd = (local - vec2(0.5)) * 32.0;
+        highp float br = length(bd);
+        highp float barm = fract((atan(bd.y, bd.x) / 6.2831853) * 3.0 + log(br + 1.0) * 1.3 - TIME * 0.35);
+        if (barm < 0.28)
+        {
+            c = secondary;
+            glow = 0.6 * clamp(1.0 - br / 20.0, 0.2, 1.0);
+        }
+        if (br < 3.0)
+        {
+            c = vec3(0.0);
+            glow = 0.0;
+        }
+        else if (br < 4.5)
+        {
+            c = tertiary;
+            glow = 0.9;
+        }
+        else if (wrapHash(pix + vec2(6.1, 2.3)) > 0.96 && 0.5 + 0.5 * sin(TIME * 3.0 + br) > 0.4)
+        {
+            c = tertiary;
+            glow = 0.7;
+        }
+    }
+    else if (pattern > 37.5)
+    {
+        // Конфетти: разноцветные кусочки падают по столбцам.
+        highp float fh = wrapHash(vec2(floor(pix.x / 2.0), 3.7));
+        highp float fy = pix.y - floor(TIME * (3.0 + fh * 3.0) + fh * 20.0);
+        highp vec2 fcell = vec2(floor(pix.x / 2.0), floor(fy / 3.0));
+        highp float fp = wrapHash(fcell + vec2(1.3, 7.9));
+        if (fp > 0.42 && mod(fy, 3.0) < 2.0)
+        {
+            c = wrapHsv2Rgb(fract(fp * 7.0), 0.75, 1.0);
+            glow = 0.55;
         }
     }
 
