@@ -498,6 +498,8 @@
   primary: "#2E3138"
   metallic: true
   trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#4A3A3E"
 
 - type: weaponWrap
@@ -506,6 +508,8 @@
   pattern: Solid
   primary: "#E2E5EA"
   trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#E0C8CA"
 
 - type: weaponWrap
@@ -516,6 +520,9 @@
   secondary: "#9A1018"
   tertiary: "#FF5A5A"
   metallic: true
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#5A2228"
 
 - type: weaponWrap
@@ -525,6 +532,9 @@
   primary: "#2A2D33"
   secondary: "#E8161E"
   metallic: true
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -533,6 +543,9 @@
   pattern: Hex
   primary: "#24262C"
   secondary: "#D0141C"
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#3E2A2E"
 
 - type: weaponWrap
@@ -542,6 +555,9 @@
   primary: "#1E1F24"
   secondary: "#FF2A1E"
   tertiary: "#3A3D46"
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#3A2224"
 
 - type: weaponWrap
@@ -552,6 +568,9 @@
   secondary: "#C8141C"
   tertiary: "#46484F"
   metallic: true
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#3E3034"
 
 - type: weaponWrap
@@ -561,6 +580,9 @@
   primary: "#1C1D21"
   secondary: "#5A0C12"
   tertiary: "#C8161E"
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#3A1A1E"
 
 - type: weaponWrap
@@ -569,6 +591,9 @@
   pattern: Hazard
   primary: "#1C1D21"
   secondary: "#A8141C"
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#5A1E22"
 
 - type: weaponWrap
@@ -578,6 +603,9 @@
   primary: "#1A1C20"
   secondary: "#8A1018"
   tertiary: "#FF3A3A"
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#3A1E22"
 
 - type: weaponWrap
@@ -588,6 +616,8 @@
   secondary: "#FF2A2A"
   metallic: true
   trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -597,6 +627,9 @@
   primary: "#26282E"
   secondary: "#E8161E"
   metallic: true
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -606,6 +639,9 @@
   primary: "#26282E"
   secondary: "#E8161E"
   tertiary: "#F2F2F2"
+  trim: "#E8161E"
+  remap:
+    Green: "#E8161E"
   inhandColor: "#3E2A2E"
 
 # Перекраска АнКо: серый → чёрный, белый → красный, зелёный → красный. strength: 0 — остальное как было.

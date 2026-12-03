@@ -371,7 +371,7 @@ def load_wraps():
             "style": p["id"].startswith("AnCoStyle"),
             "trim": hex_color(p["trim"]) if "trim" in p else None,
             "remap": {k: hex_color(v) for k, v in (p.get("remap") or {}).items()},
-            "recolor": bool(p.get("remap")),
+            "recolor": bool(p.get("remap")) and not p["id"].startswith("AnCoStyle"),
         })
     return wraps
 
