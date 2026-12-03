@@ -111,7 +111,7 @@ public final class RiftContent{
      * Clients draw all of it with SS14's own sprites; these blocks' plain sprites only show until those arrive.
      */
     public static Floor planetGround, planetWater;
-    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage, planetPower, planetLiquid;
+    public static Block planetRock, planetTree, planetDeco, planetBuilding, planetDoor, planetStorage, planetPower, planetLiquid, planetMachine;
 
     /**
      * SS14 rock holding ore, by the Mindustry item it gives: rock as planetRock is, but its units mine it as Mindustry
@@ -364,6 +364,46 @@ public final class RiftContent{
         }
     }
 
+    /**
+     * An SS14 machine with a material store on the planet map (a lathe...): belts, unloaders and drones put into it
+     * the items SS14 says it takes now, and they go into the machine there (PlanetLink.machineFeed).
+     */
+    public static class PlanetMachine extends PlanetStructure{
+        public PlanetMachine(String name){
+            super(name, false);
+            hasItems = true;
+            acceptsItems = true;
+            itemCapacity = 0;
+        }
+
+        public class PlanetMachineBuild extends PlanetStructureBuild{
+            private boolean takes(Item item){
+                PlanetLink planet = HorizonBridgeMod.bridge == null ? null : HorizonBridgeMod.bridge.planet;
+                return planet != null && planet.machineTakes(tile, item);
+            }
+
+            @Override
+            public boolean acceptItem(Building source, Item item){
+                return (source == null || source.team == team) && takes(item);
+            }
+
+            @Override
+            public void handleItem(Building source, Item item){
+                handleStack(item, 1, null);
+            }
+
+            @Override
+            public int acceptStack(Item item, int amount, mindustry.gen.Teamc source){
+                return takes(item) ? Math.min(amount, 100) : 0;
+            }
+
+            @Override
+            public void handleStack(Item item, int amount, mindustry.gen.Teamc source){
+                if(amount > 0 && HorizonBridgeMod.bridge != null) HorizonBridgeMod.bridge.planet.machineFeed(tile, item, amount);
+            }
+        }
+    }
+
     public static class PlanetStorage extends PlanetStructure{
         public PlanetStorage(String name){
             super(name, false);
@@ -432,6 +472,7 @@ public final class RiftContent{
         }};
         planetPower = new PlanetPower("ss14-power", 4000f);
         planetLiquid = new PlanetLiquid("ss14-liquid", 1000f);
+        planetMachine = new PlanetMachine("ss14-machine");
         for(Item ore : new Item[]{copper, lead, sand, coal, titanium, thorium, scrap}){
             planetOreRocks.put(ore, new StaticWall("ss14-rock-" + ore.name){{
                 variants = 0;

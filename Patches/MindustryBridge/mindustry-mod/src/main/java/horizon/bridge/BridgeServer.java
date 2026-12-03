@@ -234,6 +234,7 @@ public class BridgeServer{
             case "planet-mobs": planet.handleMobs(msg); break;
             case "planet-loose": planet.handleLoose(msg); break;
             case "planet-stores": planet.handleStores(msg); break;
+            case "planet-machines": planet.handleMachines(msg); break;
             case "planet-fx": handlePlanetFx(msg); break;
             case "planet-unit-damage": planet.handleUnitDamage(msg); break;
             case "planet-building-damage": planet.handleBuildingDamage(msg); break;

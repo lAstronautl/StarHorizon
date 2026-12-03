@@ -31,7 +31,7 @@ import java.util.*;
  * Clients get the same data (`hb-planet`, `hb-planet-diff`) and draw every cell with SS14's own sprites (RiftClient).
  */
 public final class PlanetLink{
-    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8, POWER = 9, LIQUID = 10;
+    public static final int NONE = 0, ROCK = 1, TREE = 2, WATER = 3, DECO = 4, BUILDING = 5, DOOR = 6, DOOR_OPEN = 7, STORAGE = 8, POWER = 9, LIQUID = 10, MACHINE = 11;
     private static final int CORE_CLEAR = 3; // tiles kept clear around the core's centre
 
     private final BridgeServer bridge;
@@ -66,6 +66,7 @@ public final class PlanetLink{
             case "storage": return STORAGE;
             case "power": return POWER;
             case "liquid": return LIQUID;
+            case "machine": return MACHINE;
             default: return NONE;
         }
     }
@@ -82,6 +83,7 @@ public final class PlanetLink{
             case STORAGE: return "storage";
             case POWER: return "power";
             case LIQUID: return "liquid";
+            case MACHINE: return "machine";
             default: return "";
         }
     }
@@ -271,6 +273,53 @@ public final class PlanetLink{
         if(!backs.isEmpty()) bridge.send(Json.object("type", "planet-power-back", "backs", backs));
     }
 
+    // ---- SS14 machines fed from belts ----
+
+    /** What each SS14 machine takes now, by tile pos (planet-machines), and what went in since the last flush. */
+    private final Map<Integer, Set<String>> machineTakes = new HashMap<>();
+    private final Map<Integer, Map<String, Integer>> feeds = new HashMap<>();
+
+    /** SS14 says which items each machine takes now: planet-machines {machines: [[x, y, [items]]]}. */
+    public void handleMachines(Jval msg){
+        Jval list = msg.get("machines");
+        if(!active || list == null || !list.isArray()) return;
+        machineTakes.clear();
+        for(Jval m : list.asArray()){
+            if(!m.isArray() || m.asArray().size < 3 || !m.asArray().get(2).isArray()) continue;
+            int x = m.asArray().get(0).asInt(), y = m.asArray().get(1).asInt();
+            if(x < 0 || y < 0 || x >= width || y >= height) continue;
+            Set<String> items = new HashSet<>();
+            for(Jval i : m.asArray().get(2).asArray()) items.add(i.asString());
+            machineTakes.put(arc.math.geom.Point2.pack(x, y), items);
+        }
+    }
+
+    public boolean machineTakes(Tile tile, mindustry.type.Item item){
+        Set<String> items = tile == null ? null : machineTakes.get(tile.pos());
+        // A machine takes only so much before SS14 says again: no more than a stack in flight.
+        Map<String, Integer> pending = feeds.get(tile == null ? 0 : tile.pos());
+        int inFlight = pending == null ? 0 : pending.values().stream().mapToInt(Integer::intValue).sum();
+        return items != null && items.contains(item.name) && inFlight < 30;
+    }
+
+    public void machineFeed(Tile tile, mindustry.type.Item item, int amount){
+        if(!active || tile == null) return;
+        feeds.computeIfAbsent(tile.pos(), k -> new HashMap<>()).merge(item.name, amount, Integer::sum);
+    }
+
+    /** Sends what went into SS14 machines: planet-feed {feeds: [[x, y, item, amount]]}. */
+    private void flushFeeds(){
+        if(feeds.isEmpty()) return;
+        List<Object> list = new ArrayList<>();
+        for(Map.Entry<Integer, Map<String, Integer>> e : feeds.entrySet()){
+            for(Map.Entry<String, Integer> i : e.getValue().entrySet()){
+                list.add(Arrays.asList(arc.math.geom.Point2.x(e.getKey()), arc.math.geom.Point2.y(e.getKey()), i.getKey(), i.getValue()));
+            }
+        }
+        feeds.clear();
+        bridge.send(Json.object("type", "planet-feed", "feeds", list));
+    }
+
     // ---- Mindustry's panel for SS14 machines ----
 
     /** Panels asked for, by request id: who asked. */
@@ -407,6 +456,7 @@ public final class PlanetLink{
             case STORAGE: return RiftContent.planetStorage;
             case POWER: return RiftContent.planetPower;
             case LIQUID: return RiftContent.planetLiquid;
+            case MACHINE: return RiftContent.planetMachine;
             default: return Blocks.air;
         }
     }
@@ -427,12 +477,12 @@ public final class PlanetLink{
 
     /** Brings one map tile in line with the SS14 cell; Mindustry's own buildings on it stay. */
     private static boolean isTeamKind(int kind){
-        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE || kind == POWER || kind == LIQUID;
+        return kind == BUILDING || kind == DOOR || kind == DOOR_OPEN || kind == STORAGE || kind == POWER || kind == LIQUID || kind == MACHINE;
     }
 
     private static boolean ours(Block block){
         return block == RiftContent.planetBuilding || block == RiftContent.planetDoor || block == RiftContent.planetStorage
-            || block == RiftContent.planetPower || block == RiftContent.planetLiquid;
+            || block == RiftContent.planetPower || block == RiftContent.planetLiquid || block == RiftContent.planetMachine;
     }
 
     /** Brings one map tile in line with the SS14 cell; buildings Mindustry players put there stay. */
@@ -736,6 +786,7 @@ public final class PlanetLink{
         beltsOntoGround();
         flushDrops();
         flushStore();
+        flushFeeds();
         if(++powerTicks >= 5){
             powerTicks = 0;
             sendPower();

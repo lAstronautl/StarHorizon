@@ -2259,6 +2259,92 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// SS14 machines with a material store are fed straight from Mindustry: a lathe goes over as a <c>machine</c> cell,
+    /// Mindustry is told which items it takes, and what is fed in goes into it; what it can't take is left by it.
+    /// </summary>
+    [Test]
+    public async Task MindustryBeltsFeedSs14Machines()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = await FreeSpot(pair, link, cells, 1, 1);
+
+        EntityUid lathe = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y), steel);
+            lathe = entMan.SpawnEntity("Autolathe", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y)));
+        });
+
+        JsonArray? takes = null;
+        async Task<bool> MachineSays(Func<JsonArray, bool> wanted)
+        {
+            return await RunUntil(pair, () =>
+            {
+                while (fake.Take("planet-machines") is { } m)
+                {
+                    var mine = ((JsonArray) m["machines"]!).OfType<JsonArray>().FirstOrDefault(a => (int) a[0]! == spot.X && (int) a[1]! == spot.Y);
+                    if (mine != null && wanted((JsonArray) mine[2]!))
+                        takes = (JsonArray) mine[2]!;
+                }
+                return takes != null;
+            }, 15f);
+        }
+
+        // It goes over as a machine; unpowered, it takes nothing.
+        Assert.That(await MachineSays(t => t.Count == 0), "the unpowered lathe should go over as a machine taking nothing");
+
+        // Powered (no grid needed for the test), it takes copper (its steel).
+        await server.WaitPost(() => entMan.RemoveComponent<Content.Server.Power.Components.ApcPowerReceiverComponent>(lathe));
+        takes = null;
+        Assert.That(await MachineSays(t => t.Count > 0), "the powered lathe should take items");
+        var items = takes!.Select(i => (string) i!).ToList();
+        Assert.That(items, Does.Contain("copper"), string.Join(",", items));
+
+        // Copper off a Mindustry belt: into the lathe, as steel.
+        fake.Send(new JsonObject { ["type"] = "planet-feed", ["feeds"] = new JsonArray(new JsonArray(spot.X, spot.Y, "copper", 8)) });
+        var materials = entMan.System<Content.Shared.Materials.SharedMaterialStorageSystem>();
+        Assert.That(await RunUntil(pair, () => materials.GetMaterialAmount(lathe, "Steel") == 8 * 25), "the copper should go into the lathe");
+
+        // Something it doesn't take (offered all the same): it is left by the lathe, not lost.
+        var refused = MindustryBridgeSystem.DefaultItemsNotIn(items);
+        if (refused != null)
+        {
+            fake.Send(new JsonObject { ["type"] = "planet-feed", ["feeds"] = new JsonArray(new JsonArray(spot.X, spot.Y, refused, 3)) });
+            Assert.That(await RunUntil(pair, () =>
+            {
+                var count = 0;
+                var q = entMan.EntityQueryEnumerator<StackComponent, TransformComponent>();
+                while (q.MoveNext(out var stack, out var xform))
+                {
+                    if (xform.MapUid == link.Map && stack.StackTypeId != "Steel")
+                        count += stack.Count;
+                }
+                return count >= 3;
+            }), $"the {refused} should be left by the lathe");
+        }
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

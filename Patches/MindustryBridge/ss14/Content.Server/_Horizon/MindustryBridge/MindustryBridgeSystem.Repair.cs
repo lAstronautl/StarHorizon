@@ -119,7 +119,7 @@ public sealed partial class MindustryBridgeSystem
     #region Health of SS14 buildings on the planet
 
     private static bool IsTeamKind(string kind) =>
-        kind is Building or StorageKind or PowerKind or LiquidKind or Door or DoorOpen;
+        kind is Building or StorageKind or MachineKind or PowerKind or LiquidKind or Door or DoorOpen;
 
     private void OnPlanetThingDamaged(EntityUid uid, DamageableComponent comp, DamageChangedEvent args)
     {
