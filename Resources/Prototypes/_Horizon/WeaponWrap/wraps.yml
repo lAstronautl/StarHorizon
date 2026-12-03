@@ -768,17 +768,6 @@
   inhandColor: "#4FB04F"
 
 - type: weaponWrap
-  id: PixelPhantom
-  name: weapon-wrap-pixel-phantom
-  pattern: Scanner
-  primary: "#33363E"
-  secondary: "#D6DCE4"
-  tertiary: "#FFFFFF"
-  paletteBody: ["#1E2026", "#33363E", "#4C515B", "#6B717C"]
-  paletteAccent: ["#B8C0CC", "#D6DCE4", "#EEF2F6", "#FFFFFF"]
-  inhandColor: "#D6DCE4"
-
-- type: weaponWrap
   id: PixelPolar
   name: weapon-wrap-pixel-polar
   pattern: Camo

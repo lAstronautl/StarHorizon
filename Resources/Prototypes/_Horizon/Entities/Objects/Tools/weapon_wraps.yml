@@ -764,16 +764,6 @@
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollPixelPhantom
-  name: "рулон плёнки «Фантом»"
-  components:
-  - type: WeaponWrapItem
-    wrap: PixelPhantom
-  - type: StaticPrice
-    price: 700
-
-- type: entity
-  parent: BaseWeaponWrapRoll
   id: WeaponWrapRollPixelPolar
   name: "рулон плёнки «Полярник»"
   components:
@@ -854,7 +844,6 @@
       - id: WeaponWrapRollPixelMagma
       - id: WeaponWrapRollPixelRoyal
       - id: WeaponWrapRollPixelSerpent
-      - id: WeaponWrapRollPixelPhantom
       - id: WeaponWrapRollPixelPolar
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
