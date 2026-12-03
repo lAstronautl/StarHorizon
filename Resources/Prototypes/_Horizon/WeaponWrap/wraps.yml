@@ -427,14 +427,13 @@
   id: PearlTiles
   name: weapon-wrap-pearl-tiles
   pattern: Tiles
-  primary: "#1A1A3A"
-  secondary: "#1A1A34"
-  tertiary: "#B8B8E8"
+  primary: "#141428"
+  secondary: "#F0E060"
+  tertiary: "#B070FF"
   strength: 0.95
   patternScale: 0.5
   detail: 2
-  flatten: 0.75
-  trim: "#B48CF0"
+  flatten: 0.6
   inhandColor: "#3A3060"
 
 - type: weaponWrap
@@ -530,28 +529,28 @@
   id: Wildfire
   name: weapon-wrap-wildfire
   pattern: Swirl
-  primary: "#FF7010"
-  secondary: "#FF3A08"
-  tertiary: "#FFB030"
+  primary: "#FF8A1C"
+  secondary: "#B8300A"
+  tertiary: "#B8300A"
   strength: 0.95
-  brightness: 1.3
-  patternScale: 1.2
+  brightness: 1.7
+  patternScale: 1.6
   detail: 2
-  flatten: 0.85
+  flatten: 1.0
   inhandColor: "#F06010"
 
 - type: weaponWrap
   id: Magma
   name: weapon-wrap-magma
-  pattern: Lava
-  primary: "#FF9A20"
-  secondary: "#5A1A08"
-  tertiary: "#1A0804"
+  pattern: Voronoi
+  primary: "#FF5208"
+  secondary: "#3A0A04"
+  tertiary: "#FFB028"
   strength: 0.95
   brightness: 1.6
-  patternScale: 0.6
+  patternScale: 0.7
   detail: 2
-  flatten: 0.8
+  flatten: 1.0
   inhandColor: "#E06010"
 
 - type: weaponWrap
@@ -671,20 +670,22 @@
   pattern: Psychedelic
   primary: "#100818"
   strength: 0.95
-  patternScale: 1.0
+  patternScale: 1.6
   detail: 2
-  flatten: 0.8
+  flatten: 0.9
   inhandColor: "#A04080"
 
 - type: weaponWrap
   id: Pumpkin
   name: weapon-wrap-pumpkin
-  pattern: Solid
-  primary: "#F08028"
-  trim: "#FFB060"
+  pattern: Panels
+  primary: "#101216"
+  secondary: "#FF8A24"
+  tertiary: "#FF8A24"
+  trim: "#FF9A40"
   accent: "#F07A20"
-  brightness: 1.1
-  flatten: 0.5
+  brightness: 1.3
+  flatten: 0.9
   inhandColor: "#3A2A20"
 
 - type: weaponWrap
@@ -715,13 +716,13 @@
   id: IndigoFacets
   name: weapon-wrap-indigo-facets
   pattern: Facets
-  primary: "#14062A"
-  secondary: "#7A10FF"
-  tertiary: "#B060FF"
-  brightness: 1.2
-  patternScale: 0.6
+  primary: "#08040E"
+  secondary: "#6A18FF"
+  tertiary: "#C080FF"
+  brightness: 1.5
+  patternScale: 1.0
   detail: 2
-  flatten: 0.75
+  flatten: 0.95
   inhandColor: "#3A1A90"
 
 - type: weaponWrap
@@ -736,14 +737,14 @@
 - type: weaponWrap
   id: ToxicScales
   name: weapon-wrap-toxic-scales
-  pattern: Scales
-  primary: "#0A0A0A"
-  secondary: "#20E040"
-  tertiary: "#A01010"
-  brightness: 1.2
+  pattern: Speckle
+  primary: "#060606"
+  secondary: "#38FF4A"
+  tertiary: "#6A0A0A"
+  brightness: 1.4
   patternScale: 0.6
   detail: 2
-  flatten: 0.6
+  flatten: 0.85
   inhandColor: "#105A20"
 
 - type: weaponWrap
@@ -817,12 +818,14 @@
 - type: weaponWrap
   id: DuskGlow
   name: weapon-wrap-dusk-glow
-  pattern: Gradient
-  primary: "#1A1020"
-  secondary: "#2A1450"
+  pattern: Panels
+  primary: "#0C0A12"
+  secondary: "#FF9A30"
+  tertiary: "#6A40FF"
   strength: 0.95
   trim: "#FFB040"
-  flatten: 0.5
+  brightness: 1.3
+  flatten: 0.9
   inhandColor: "#C06030"
 
 - type: weaponWrap
@@ -869,28 +872,26 @@
   id: ArcadeCarpet
   name: weapon-wrap-arcade-carpet
   pattern: Carpet
-  primary: "#2A1008"
-  secondary: "#2A1008"
-  tertiary: "#2A1008"
+  primary: "#0A0610"
+  secondary: "#0A0610"
+  tertiary: "#0A0610"
   strength: 0.95
-  patternScale: 0.6667
-  detail: 3
+  patternScale: 1.0
+  detail: 1
   flatten: 0.6
   inhandColor: "#603080"
 
 - type: weaponWrap
   id: GoldKnot
   name: weapon-wrap-gold-knot
-  pattern: Knots
-  primary: "#F0C018"
-  secondary: "#FFF070"
-  tertiary: "#8A6400"
+  pattern: Panels
+  primary: "#0C100C"
+  secondary: "#F0C020"
+  tertiary: "#F0C020"
   strength: 0.95
-  patternScale: 0.5
-  detail: 2
-  flatten: 0.85
-  metallic: true
+  trim: "#FFD84A"
   brightness: 1.3
+  flatten: 0.9
   inhandColor: "#E0A810"
 
 - type: weaponWrap

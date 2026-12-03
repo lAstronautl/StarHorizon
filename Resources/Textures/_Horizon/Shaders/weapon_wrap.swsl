@@ -695,6 +695,13 @@ void fragment()
             vec3(0.1, 0.12, 0.86);
         c *= 0.9 + 0.1 * wrapHash(pix);
         glow = 0.6;
+        // Ствол и магазин — серый шум, как у сломанного телевизора.
+        if (local.x > 0.7 || local.y > 0.64)
+        {
+            highp float tvt = floor(TIME * 12.0);
+            c = vec3(0.12 + 0.55 * wrapHash(pix + vec2(tvt * 3.1, tvt * 1.7)));
+            glow = 0.3;
+        }
     }
     else if (pattern < 47.5 && pattern > 46.5)
     {
@@ -745,9 +752,9 @@ void fragment()
     {
         // Психоделия: радужные разводы медленно текут, между полосами тёмные прожилки.
         highp float ph = fract(pix.x * 0.03 + wrapFbm(pix / 5.0 + vec2(2.0, 6.0)) * 1.2 + TIME * 0.03);
-        c = wrapHsv2Rgb(ph, 0.85, 1.0);
+        c = wrapHsv2Rgb(fract(ph * 3.0), 0.9, 1.0);
         glow = 0.6;
-        if (fract(ph * 6.0) < 0.1)
+        if (fract(ph * 9.0) < 0.12)
         {
             c = primary;
             glow = 0.0;
@@ -760,11 +767,15 @@ void fragment()
         highp vec2 ff = fract(pix / 4.0);
         highp float tri = wrapHash(fcell + vec2(5.5, 2.2)) > 0.5 ? (ff.x > ff.y ? 1.0 : 0.0) : (ff.x + ff.y > 1.0 ? 1.0 : 0.0);
         highp float fs = wrapHash(fcell * 2.0 + vec2(tri, tri * 3.0));
-        c = mix(primary, secondary, fs);
-        if (fs > 0.88)
+        // Тёмные грани отдельно, цветные — от второго цвета к третьему.
+        if (fs < 0.38)
         {
-            c = tertiary;
-            glow = 0.7;
+            c = primary;
+        }
+        else
+        {
+            c = mix(secondary, tertiary, smoothstep(0.38, 1.0, fs));
+            glow = fs > 0.9 ? 0.8 : 0.5;
         }
     }
     else if (pattern < 52.5 && pattern > 51.5)
@@ -834,12 +845,14 @@ void fragment()
     }
     else if (pattern < 57.5 && pattern > 56.5)
     {
-        // Ковролин: пёстрые угловатые блоки жёлтого, синего, зелёного и пурпурного на тёмном фоне.
-        highp vec2 cq = floor(pix / 2.0);
+        // Ковролин: диагональные цветные полоски (/ или \\ в каждой ячейке) на тёмном фоне — складываются в зигзаги.
+        highp vec2 cq = floor(pix / 4.0);
+        highp vec2 cf = floor(mod(pix, 4.0));
         highp float ch = wrapHash(cq + vec2(3.3, 1.1));
-        highp vec2 cq2 = floor((pix + vec2(1.0, 0.0)) / vec2(3.0, 2.0));
-        highp float cpick = floor(wrapHash(cq2 + vec2(8.8, 4.4)) * 5.0);
-        if (ch > 0.3)
+        bool chor = wrapHash(cq + vec2(7.7, 9.9)) > 0.5;
+        highp float cdg = chor ? cf.x - cf.y : cf.x + cf.y - 3.0;
+        highp float cpick = floor(wrapHash(cq + vec2(8.8, 4.4)) * 5.0);
+        if (ch > 0.15 && (cdg == 0.0 || cdg == 1.0))
         {
             highp float chue = cpick < 0.5 ? 0.15 : (cpick < 1.5 ? 0.64 : (cpick < 2.5 ? 0.33 : (cpick < 3.5 ? 0.85 : 0.55)));
             c = wrapHsv2Rgb(chue, 0.8, 0.95);
@@ -903,6 +916,22 @@ void fragment()
             glow = 0.4;
         }
         else if (wrapHash(tq + vec2(4.4, 0.7)) > 0.97)
+        {
+            c = tertiary;
+            glow = 0.5;
+        }
+    }
+    else if (pattern > 62.5)
+    {
+        // Панели: низ и приклад залиты вторым цветом с блеском, верх тёмный с полосками третьего цвета.
+        bool pfill = local.y > 0.56 || local.x < 0.2;
+        if (pfill)
+        {
+            highp float fh = wrapHash(pix + vec2(2.2, 7.7));
+            c = fh > 0.93 ? clamp(secondary * 1.4, 0.0, 1.0) : secondary * (0.88 + 0.24 * fh);
+            glow = 0.35;
+        }
+        else if (mod(floor(pix.y), 4.0) == 1.0 && wrapHash(vec2(floor(pix.x / 5.0) + 1.9, floor(pix.y / 4.0) + 3.3)) > 0.4)
         {
             c = tertiary;
             glow = 0.5;

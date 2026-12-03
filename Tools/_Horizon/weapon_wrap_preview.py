@@ -36,7 +36,7 @@ PATTERNS = {
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
     "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
     "Halftone": 53, "Ink": 54, "Crystal": 55, "Synthwave": 56, "Carpet": 57, "Knots": 58,
-    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62,
+    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62, "Panels": 63,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
@@ -449,6 +449,11 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
                          [0.86, 0.1, 0.84], [0.86, 0.1, 0.1], [0.1, 0.12, 0.86]])
         c = bars[np.mod(np.floor(px / 3.0), 7.0).astype(int)] * (0.9 + 0.1 * hash2(px, py))[..., None]
         glow = np.full_like(lum, 0.6)
+        # ствол и магазин — серый шум, как у сломанного телевизора
+        static = (uvx > 0.7) | (uvy > 0.64)
+        sn = hash2(px + np.floor(time * 12.0) * 3.1, py + np.floor(time * 12.0) * 1.7)
+        c = sel(static, np.stack([0.12 + 0.55 * sn] * 3, -1), c)
+        glow = np.where(static, 0.3, glow)
     elif pattern == 47:  # опал
         on = fbm(px / 4.0 + 3.1, py / 4.0 + 9.4)
         c = mix(secondary, tertiary, smoothstep(0.3, 0.7, fbm(px / 3.0 + 7.0, py / 3.0 + 1.0))[..., None])
@@ -473,18 +478,18 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         glow = (l1 | l2) * 0.7
     elif pattern == 50:  # психоделия
         ph = fract(px * 0.03 + fbm(px / 5.0 + 2.0, py / 5.0 + 6.0) * 1.2 + time * 0.03)
-        vein = fract(ph * 6.0) < 0.1
-        c = sel(vein, primary, hsv2rgb(ph, 0.85, 1.0))
+        vein = fract(ph * 9.0) < 0.12
+        c = sel(vein, primary, hsv2rgb(fract(ph * 3.0), 0.9, 1.0))
         glow = np.where(vein, 0.0, 0.6)
     elif pattern == 51:  # грани
         fx, fy = np.floor(px / 4.0), np.floor(py / 4.0)
         ffx, ffy = fract(px / 4.0), fract(py / 4.0)
         tri = np.where(hash2(fx + 5.5, fy + 2.2) > 0.5, ffx > ffy, ffx + ffy > 1.0).astype(float)
         fs = hash2(fx * 2.0 + tri, fy * 2.0 + tri * 3.0)
-        c = mix(primary, secondary, fs[..., None])
-        hi = fs > 0.88
-        c = sel(hi, tertiary, c)
-        glow = hi * 0.7
+        # тёмные грани отдельно, цветные — от второго цвета к третьему
+        dark = fs < 0.38
+        c = sel(dark, primary, mix(secondary, tertiary, smoothstep(0.38, 1.0, fs)[..., None]))
+        glow = np.where(dark, 0.0, np.where(fs > 0.9, 0.8, 0.5))
     elif pattern == 52:  # сетка
         c = sel(np.mod(px + py, 2.0) < 1.0, secondary, primary)
     elif pattern == 53:  # полутон
@@ -517,10 +522,16 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         c = sel(gridside, sel(line, np.clip(primary * 3.5, 0, 1), primary), sel(stripe, primary, sun))
         glow = np.where(line, 0.7, np.where(~gridside & ~stripe, 0.5, 0.0))
     elif pattern == 57:  # ковролин
-        ch = hash2(np.floor(px / 2.0) + 3.3, np.floor(py / 2.0) + 1.1)
-        cpick = np.floor(hash2(np.floor((px + 1.0) / 3.0) + 8.8, np.floor(py / 2.0) + 4.4) * 5.0).astype(int)
+        # диагональные цветные полоски (/ или \\ в каждой ячейке) на тёмном фоне — складываются в зигзаги
+        cx, cy = np.floor(px / 4.0), np.floor(py / 4.0)
+        fx, fy = np.mod(px, 4.0), np.mod(py, 4.0)
+        ch = hash2(cx + 3.3, cy + 1.1)
+        horiz = hash2(cx + 7.7, cy + 9.9) > 0.5
+        ffy, ffx = np.floor(fy), np.floor(fx)
+        dg = np.where(horiz, ffx - ffy, ffx + ffy - 3.0)
+        on = (ch > 0.15) & ((dg == 0.0) | (dg == 1.0))
+        cpick = np.floor(hash2(cx + 8.8, cy + 4.4) * 5.0).astype(int)
         hues = np.array([0.15, 0.64, 0.33, 0.85, 0.55])[np.clip(cpick, 0, 4)]
-        on = ch > 0.3
         c = sel(on, hsv2rgb(hues, 0.8, 0.95), primary)
         glow = on * 0.5
     elif pattern == 58:  # кельтский узел
@@ -557,6 +568,14 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         spark = ~star & (hash2(qx + 4.4, qy + 0.7) > 0.97)
         c = sel(star, sel(dx + dy < 0.5, tertiary, secondary), sel(spark, tertiary, primary))
         glow = np.where(star, 0.4, np.where(spark, 0.5, 0.0))
+    elif pattern == 63:  # панели: низ и приклад залиты, верх тёмный с полосками
+        fill = (uvy > 0.56) | (uvx < 0.2)
+        fh = hash2(px + 2.2, py + 7.7)
+        fc = secondary * (0.88 + 0.24 * fh)[..., None]
+        fc = sel(fh > 0.93, np.clip(secondary * 1.4, 0.0, 1.0), fc)
+        stripe = ~fill & (np.mod(np.floor(py), 4.0) == 1.0) & (hash2(np.floor(px / 5.0) + 1.9, np.floor(py / 4.0) + 3.3) > 0.4)
+        c = sel(fill, fc, sel(stripe, tertiary, primary))
+        glow = np.where(fill, 0.35, np.where(stripe, 0.5, 0.0))
     elif pattern == 62:  # руда
         on = fbm(px / 3.0 + 2.7, py / 3.0 + 5.3) * 0.7 + vnoise(px / 1.5 + 9.1, py / 1.5 + 1.4) * 0.3
         c = mix(primary, secondary, smoothstep(0.32, 0.6, on)[..., None])

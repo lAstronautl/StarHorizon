@@ -342,6 +342,7 @@ public enum WeaponWrapPattern : byte
     Studs = 60,
     Stars = 61,
     Ore = 62,
+    Panels = 63,
 }
 
 /// <summary>
