@@ -507,10 +507,10 @@
   id: AnCoStyleWhite
   parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-white
-  # Белый отдел: всё от классики (насыщенно-красные диоды, контур), но корпус — светлые тона.
-  primary: "#D8DCE1"
-  paletteBody: ["#7E848C", "#AEB3BA", "#D2D6DB", "#F0F2F4"]
-  inhandColor: "#E0C8CA"
+  # Белый отдел: как классика (чёрная обводка, красные только диоды и стекло), но корпус — серо-белый.
+  primary: "#A9AEB5"
+  paletteBody: ["#0D0D0D", "#5E646C", "#A9AEB5", "#E4E6EA"]
+  inhandColor: "#C8C9CC"
 
 - type: weaponWrap
   id: AnCoStyleSplit
