@@ -134,14 +134,17 @@ highp vec3 wrapPaletteAccent(highp float i)
 
 void fragment()
 {
-    highp vec4 base = zTexture(UV);
+    // zTexture отдаёт цвет в линейном пространстве, а вся математика обёртки (пороги яркости, цвета
+    // из прототипов) рассчитана на sRGB, как в превью. Переводим в sRGB, в конце — обратно.
+    highp vec4 base = zToSrgb(zTexture(UV));
 
     // Пиксельные координаты (в атласе), чтобы узор лежал ровно по пикселям спрайта.
     // detail дробит пиксель на ячейки, patternScale сжимает или растягивает весь рисунок.
     highp float wrapDetail = max(detail, 0.25);
     highp float wrapScale = max(patternScale, 0.05);
     highp vec2 pix = floor(UV / TEXTURE_PIXEL_SIZE * wrapDetail) / wrapDetail / wrapScale;
-    highp vec2 local = UV2;
+    // UV2 в движке: y = 0 внизу спрайта. Переворачиваем, чтобы 0 был сверху (как в превью и в узорах).
+    highp vec2 local = vec2(UV2.x, 1.0 - UV2.y);
 
     highp float lum = dot(base.rgb, vec3(0.299, 0.587, 0.114));
     highp float l = clamp((lum - 0.06) * 1.55 * brightness, 0.0, 1.0);
@@ -1057,10 +1060,10 @@ void fragment()
     {
         // Кант: пиксели заметно ярче соседей (грани и блики), а не весь светлый корпус.
         highp vec2 ps = TEXTURE_PIXEL_SIZE;
-        highp vec4 n0 = zTexture(UV + vec2(ps.x, 0.0));
-        highp vec4 n1 = zTexture(UV - vec2(ps.x, 0.0));
-        highp vec4 n2 = zTexture(UV + vec2(0.0, ps.y));
-        highp vec4 n3 = zTexture(UV - vec2(0.0, ps.y));
+        highp vec4 n0 = zToSrgb(zTexture(UV + vec2(ps.x, 0.0)));
+        highp vec4 n1 = zToSrgb(zTexture(UV - vec2(ps.x, 0.0)));
+        highp vec4 n2 = zToSrgb(zTexture(UV + vec2(0.0, ps.y)));
+        highp vec4 n3 = zToSrgb(zTexture(UV - vec2(0.0, ps.y)));
         highp vec3 w = vec3(0.299, 0.587, 0.114);
         highp float nsum = dot(n0.rgb, w) * n0.a + dot(n1.rgb, w) * n1.a + dot(n2.rgb, w) * n2.a + dot(n3.rgb, w) * n3.a;
         highp float ncnt = n0.a + n1.a + n2.a + n3.a;
@@ -1161,5 +1164,5 @@ void fragment()
         }
     }
 
-    COLOR = vec4(body, base.a * alpha);
+    COLOR = zFromSrgb(vec4(body, base.a * alpha));
 }
