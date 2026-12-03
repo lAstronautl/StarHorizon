@@ -809,6 +809,21 @@ public final class PlanetLink{
         }
         if(!hurt.isEmpty()) bridge.send(Json.object("type", "planet-mob-damage", "hits", hurt));
 
+        // Fire, water, shock and cold on them go to the mobs too; here they are taken off again (the mob decides).
+        List<Object> statuses = new ArrayList<>();
+        for(Map.Entry<String, mindustry.gen.Unit> e : mobs.entrySet()){
+            mindustry.gen.Unit u = e.getValue();
+            if(!u.isAdded()) continue;
+            List<Object> on = new ArrayList<>();
+            for(mindustry.type.StatusEffect effect : CROSSING){
+                if(u.hasEffect(effect)) on.add(effect.name);
+            }
+            if(on.isEmpty()) continue;
+            statuses.add(Arrays.asList(e.getKey(), on));
+            u.clearStatuses();
+        }
+        if(!statuses.isEmpty()) bridge.send(Json.object("type", "planet-mob-status", "mobs", statuses));
+
         List<Object> units = new ArrayList<>();
         mindustry.gen.Groups.unit.each(u -> {
             if(isMob(u) || u.dead() || units.size() >= 500) return;
@@ -819,6 +834,26 @@ public final class PlanetLink{
             units.add(Arrays.asList(u.id, Math.round(x * 100f) / 100f, Math.round(y * 100f) / 100f, side, u.type.name, Math.round(u.rotation)));
         });
         bridge.send(Json.object("type", "planet-units", "units", units));
+    }
+
+    /** The statuses that cross to SS14 mobs. */
+    private static final mindustry.type.StatusEffect[] CROSSING = {
+        mindustry.content.StatusEffects.burning, mindustry.content.StatusEffects.melting, mindustry.content.StatusEffects.wet,
+        mindustry.content.StatusEffects.shocked, mindustry.content.StatusEffects.freezing
+    };
+
+    /** Mindustry units whose stand-ins burn in SS14: planet-unit-status {units: [[id, [status]]]}, three seconds each. */
+    public void handleUnitStatus(Jval msg){
+        Jval units = msg.get("units");
+        if(!active || units == null || !units.isArray()) return;
+        for(Jval u : units.asArray()){
+            if(!u.isArray() || u.asArray().size < 2 || !u.asArray().get(1).isArray()) continue;
+            mindustry.gen.Unit unit = mindustry.gen.Groups.unit.getByID(u.asArray().get(0).asInt());
+            if(unit == null || isMob(unit) || unit.dead()) continue;
+            for(Jval s : u.asArray().get(1).asArray()){
+                if("burning".equals(s.asString())) unit.apply(mindustry.content.StatusEffects.burning, 180f);
+            }
+        }
     }
 
     /** SS14 fire on the Mindustry units mirrored there: [[id, amount]]. */

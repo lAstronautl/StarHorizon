@@ -2345,6 +2345,93 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// Fire, water, shock and cold cross the bridge: statuses Mindustry's weapons put on an SS14 mob there act on it
+    /// here, and a Mindustry unit's stand-in set alight here burns the unit there without being harmed itself.
+    /// </summary>
+    [Test]
+    public async Task FireWaterAndShockCrossThePlanet()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = await FreeSpot(pair, link, cells, 1, 1);
+
+        EntityUid crew = default;
+        string crewId = "";
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y), steel);
+            crew = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y)));
+            crewId = entMan.GetNetEntity(crew).Id.ToString();
+        });
+
+        void Status(string status) => fake.Send(new JsonObject
+        {
+            ["type"] = "planet-mob-status", ["mobs"] = new JsonArray(new JsonArray(crewId, new JsonArray(status))),
+        });
+        bool OnFire(EntityUid uid) => entMan.GetComponent<Content.Shared.Atmos.Components.FlammableComponent>(uid).OnFire;
+
+        // Burning there: alight here.
+        Status("burning");
+        Assert.That(await RunUntil(pair, () => OnFire(crew)), "Mindustry's fire should set the crewman alight");
+
+        // Wet there: put out here.
+        Status("wet");
+        Assert.That(await RunUntil(pair, () => !OnFire(crew)), "Mindustry's water should put him out");
+
+        // Shocked there: a shock here.
+        Status("shocked");
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<DamageableComponent>(crew).Damage.DamageDict.GetValueOrDefault("Shock") > FixedPoint2.Zero),
+            "Mindustry's shock should shock him");
+
+        // Freezing there: colder here.
+        float before = 0;
+        await server.WaitPost(() => before = entMan.GetComponent<Content.Server.Temperature.Components.TemperatureComponent>(crew).CurrentTemperature);
+        Status("freezing");
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<Content.Server.Temperature.Components.TemperatureComponent>(crew).CurrentTemperature < before - 0.5f),
+            "Mindustry's cold should chill him");
+
+        // A Mindustry dagger stands here; set alight, it burns there, and its stand-in takes no harm from the fire.
+        fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray(new JsonArray(9, spot.X + 0f, spot.Y + 2f, "nt", "dagger", 0)) });
+        Assert.That(await RunUntil(pair, () => bridge.UnitMirrors.ContainsKey(9)));
+        while (fake.Take("planet-unit-status") != null) { }
+        await server.WaitPost(() => server.System<Content.Server.Atmos.EntitySystems.FlammableSystem>()
+            .AdjustFireStacks(bridge.UnitMirrors[9], 3f, ignite: true));
+        JsonArray? burn = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            fake.Send(new JsonObject { ["type"] = "planet-units", ["units"] = new JsonArray(new JsonArray(9, spot.X + 0f, spot.Y + 2f, "nt", "dagger", 0)) });
+            if (fake.Take("planet-unit-status") is { } st)
+                burn = ((JsonArray) st["units"]!).OfType<JsonArray>().FirstOrDefault(u => (int) u[0]! == 9);
+            return burn != null;
+        }), "the burning stand-in should burn the unit in Mindustry");
+        Assert.That(((JsonArray) burn![1]!).Select(x => (string) x!), Is.EqualTo(new[] { "burning" }));
+        await pair.RunTicksSync(Ticks(pair, 2f));
+        Assert.That(fake.Take("planet-unit-damage")?["hits"] is JsonArray hits
+                    && hits.OfType<JsonArray>().Any(h => (int) h[0]! == 9), Is.False, "the fire does the stand-in no harm here");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

@@ -212,6 +212,12 @@
       1000000: Dead
   - type: NpcFactionMember
     factions: []
+  # Catches fire as anything does (an incendiary round, a flamethrower); the bridge has the unit burn in Mindustry,
+  # so the fire does it no harm here.
+  - type: Flammable
+    damage:
+      types: {}
+  - type: Appearance
   - type: MindustryRiftProxy
     kind: unit
 

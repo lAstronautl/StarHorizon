@@ -177,6 +177,8 @@ public sealed partial class MindustryBridgeSystem
             _conn.Send(new JsonObject { ["type"] = "planet-unit-damage", ["hits"] = hits });
         }
 
+        SendUnitStatuses();
+
         var mobs = new JsonArray();
         var query = EntityQueryEnumerator<NpcFactionMemberComponent, MobStateComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var member, out var state, out var xform) && mobs.Count < 300)

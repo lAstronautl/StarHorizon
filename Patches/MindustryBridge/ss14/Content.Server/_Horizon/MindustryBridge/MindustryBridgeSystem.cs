@@ -468,6 +468,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
             case "planet-liquid-back":
                 HandlePlanetLiquidBack(message);
                 break;
+            case "planet-mob-status":
+                HandlePlanetMobStatus(message);
+                break;
             case "planet-feed":
                 HandlePlanetFeed(message);
                 break;
