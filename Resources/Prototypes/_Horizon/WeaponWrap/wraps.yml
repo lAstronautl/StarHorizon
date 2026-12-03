@@ -505,14 +505,11 @@
 
 - type: weaponWrap
   id: AnCoStyleWhite
+  parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-white
-  pattern: Solid
-  primary: "#E2E5EA"
-  trim: "#E8161E"
-  remap:
-    White: "#E8161E"
-    Green: "#E8161E"
-    Red: "#7E0C12"
+  # Белый отдел: всё от классики (насыщенно-красные диоды, контур), но корпус — светлые тона.
+  primary: "#D8DCE1"
+  paletteBody: ["#7E848C", "#AEB3BA", "#D2D6DB", "#F0F2F4"]
   inhandColor: "#E0C8CA"
 
 - type: weaponWrap
@@ -523,14 +520,6 @@
   secondary: "#9A1018"
   tertiary: "#FF5A5A"
   inhandColor: "#5A2228"
-
-- type: weaponWrap
-  id: AnCoStyleRibs
-  parent: AnCoStyleClassic
-  name: weapon-wrap-anco-style-ribs
-  pattern: Ribs
-  secondary: "#E8161E"
-  inhandColor: "#4A2A2E"
 
 - type: weaponWrap
   id: AnCoStyleHex

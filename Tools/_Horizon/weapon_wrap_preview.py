@@ -396,7 +396,9 @@ def palette_quantize(rgb, lum, c, glow, edge, wrap, out):
         # Узор не трогает самые тёмные тона: тени и объём основы (классики) остаются как есть.
         red = red & (idx >= 1)
         glow = np.broadcast_to(glow, lum.shape)
-        idx = np.where(red & (glow > 0.5), np.minimum(idx + 1, 3), idx)
+        circuit = wrap["pattern"] == 15  # Сеть: дорожки тёмные, импульс яркий
+        idx = np.where(red & (glow > 0.8), 3,
+                       np.where(red & circuit, 0, np.where(red & (glow > 0.5), np.minimum(idx + 1, 2), idx)))
         e = edge > 0.5
         red = red | e
         idx = np.where(e, np.maximum(idx, 2), idx)

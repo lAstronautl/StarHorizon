@@ -524,16 +524,6 @@
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleRibs
-  name: "рулон плёнки «Стиль АнКо: Рёбра»"
-  components:
-  - type: WeaponWrapItem
-    wrap: AnCoStyleRibs
-  - type: StaticPrice
-    price: 450
-
-- type: entity
-  parent: BaseWeaponWrapRoll
   id: WeaponWrapRollAnCoStyleHex
   name: "рулон плёнки «Стиль АнКо: Соты»"
   components:
@@ -823,7 +813,6 @@
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit
-      - id: WeaponWrapRollAnCoStyleRibs
       - id: WeaponWrapRollAnCoStyleHex
       - id: WeaponWrapRollAnCoStyleRift
       - id: WeaponWrapRollAnCoStyleDiamond

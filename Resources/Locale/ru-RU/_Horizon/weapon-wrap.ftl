@@ -54,7 +54,6 @@ weapon-wrap-anco-hologram = АнКо: Голограмма
 weapon-wrap-anco-style-classic = Стиль АнКо: Классика
 weapon-wrap-anco-style-white = Стиль АнКо: Белый отдел
 weapon-wrap-anco-style-split = Стиль АнКо: Раскол
-weapon-wrap-anco-style-ribs = Стиль АнКо: Рёбра
 weapon-wrap-anco-style-hex = Стиль АнКо: Соты
 weapon-wrap-anco-style-rift = Стиль АнКо: Разлом
 weapon-wrap-anco-style-diamond = Стиль АнКо: Ромбы

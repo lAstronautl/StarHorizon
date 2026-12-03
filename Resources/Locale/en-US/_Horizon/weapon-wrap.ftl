@@ -54,7 +54,6 @@ weapon-wrap-anco-hologram = AnCo: Hologram
 weapon-wrap-anco-style-classic = AnCo style: Classic
 weapon-wrap-anco-style-white = AnCo style: White division
 weapon-wrap-anco-style-split = AnCo style: Split
-weapon-wrap-anco-style-ribs = AnCo style: Ribs
 weapon-wrap-anco-style-hex = AnCo style: Honeycomb
 weapon-wrap-anco-style-rift = AnCo style: Rift
 weapon-wrap-anco-style-diamond = AnCo style: Diamonds

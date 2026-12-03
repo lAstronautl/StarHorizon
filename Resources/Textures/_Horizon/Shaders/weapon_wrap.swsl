@@ -490,8 +490,13 @@ void fragment()
                 highp float spread = length(secondary - primary);
                 // Узор не трогает самые тёмные тона: тени и объём основы (классики) остаются как есть.
                 bool red = spread > 0.05 && length(c - primary) > 0.5 * spread && idx > 0.5;
-                if (red && glow > 0.5)
-                    idx = min(idx + 1.0, 3.0);
+                // Яркое свечение узора (импульсы, узлы) — самый яркий тон, чтобы анимация читалась; слабое — +1 тон.
+                if (red && glow > 0.8)
+                    idx = 3.0;
+                else if (red && pattern > 14.5 && pattern < 15.5)
+                    idx = 0.0; // Сеть: дорожки — самый тёмный красный, по ним бежит яркий импульс.
+                else if (red && glow > 0.5)
+                    idx = min(idx + 1.0, 2.0);
                 if (edge > 0.5)
                 {
                     red = true;
