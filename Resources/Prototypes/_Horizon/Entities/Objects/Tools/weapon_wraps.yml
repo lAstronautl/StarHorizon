@@ -1490,6 +1490,149 @@
   - type: StaticPrice
     price: 500
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDuskGlow
+  name: "рулон плёнки «Вечернее зарево»"
+  description: "Раскалённое оранжевое сияние, уходящее в фиолетовую синеву."
+  components:
+  - type: WeaponWrapItem
+    wrap: DuskGlow
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSunsetCrystal
+  name: "рулон плёнки «Кристальный закат»"
+  description: "Россыпь кристаллических граней от персикового к фиолетовому."
+  components:
+  - type: WeaponWrapItem
+    wrap: SunsetCrystal
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRetrowave
+  name: "рулон плёнки «Ретроволна»"
+  description: "Неоновая сетка и закатные полосы в стиле восьмидесятых."
+  components:
+  - type: WeaponWrapItem
+    wrap: Retrowave
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollEmeraldSwirl
+  name: "рулон плёнки «Изумрудный вихрь»"
+  description: "Зелёные языки, закрученные по чёрному корпусу."
+  components:
+  - type: WeaponWrapItem
+    wrap: EmeraldSwirl
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollArcadeCarpet
+  name: "рулон плёнки «Ковролин»"
+  description: "Пёстрый узор ковра из игрового зала."
+  components:
+  - type: WeaponWrapItem
+    wrap: ArcadeCarpet
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGoldKnot
+  name: "рулон плёнки «Золотой узел»"
+  description: "Золотое кельтское плетение."
+  components:
+  - type: WeaponWrapItem
+    wrap: GoldKnot
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSpiderCracks
+  name: "рулон плёнки «Паутинка»"
+  description: "Чёрный корпус в тонкой сети серебристых трещин."
+  components:
+  - type: WeaponWrapItem
+    wrap: SpiderCracks
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDaybreak
+  name: "рулон плёнки «Рассвет»"
+  description: "Пастельный переход от персикового к лавандовому с золотым кантом."
+  components:
+  - type: WeaponWrapItem
+    wrap: Daybreak
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollEnergyShield
+  name: "рулон плёнки «Энергощит»"
+  description: "Полупрозрачные голубые соты защитного поля."
+  components:
+  - type: WeaponWrapItem
+    wrap: EnergyShield
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollFlameStamp
+  name: "рулон плёнки «Огненный штамп»"
+  description: "Ряды маленьких огоньков на оранжевом."
+  components:
+  - type: WeaponWrapItem
+    wrap: FlameStamp
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollHoneyCells
+  name: "рулон плёнки «Медовые соты»"
+  description: "Мелкие янтарные соты."
+  components:
+  - type: WeaponWrapItem
+    wrap: HoneyCells
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPerforated
+  name: "рулон плёнки «Перфорация»"
+  description: "Оранжевая плёнка с ровными квадратными углублениями."
+  components:
+  - type: WeaponWrapItem
+    wrap: Perforated
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGiftWrap
+  name: "рулон плёнки «Подарочная обёртка»"
+  description: "Чёрная бумага с тусклыми золотыми звёздами и кремовым кантом."
+  components:
+  - type: WeaponWrapItem
+    wrap: GiftWrap
+  - type: StaticPrice
+    price: 700
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1577,6 +1720,19 @@
       - id: WeaponWrapRollPopHalftone
       - id: WeaponWrapRollNightInk
       - id: WeaponWrapRollCrimsonGrid
+      - id: WeaponWrapRollDuskGlow
+      - id: WeaponWrapRollSunsetCrystal
+      - id: WeaponWrapRollRetrowave
+      - id: WeaponWrapRollEmeraldSwirl
+      - id: WeaponWrapRollArcadeCarpet
+      - id: WeaponWrapRollGoldKnot
+      - id: WeaponWrapRollSpiderCracks
+      - id: WeaponWrapRollDaybreak
+      - id: WeaponWrapRollEnergyShield
+      - id: WeaponWrapRollFlameStamp
+      - id: WeaponWrapRollHoneyCells
+      - id: WeaponWrapRollPerforated
+      - id: WeaponWrapRollGiftWrap
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit

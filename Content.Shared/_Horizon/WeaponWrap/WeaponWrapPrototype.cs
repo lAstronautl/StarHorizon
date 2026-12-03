@@ -334,6 +334,13 @@ public enum WeaponWrapPattern : byte
     Mesh = 52,
     Halftone = 53,
     Ink = 54,
+    Crystal = 55,
+    Synthwave = 56,
+    Carpet = 57,
+    Knots = 58,
+    FlameIcons = 59,
+    Studs = 60,
+    Stars = 61,
 }
 
 /// <summary>

@@ -805,6 +805,170 @@
   flatten: 0.6
   inhandColor: "#900A0A"
 
+- type: weaponWrap
+  id: DuskGlow
+  name: weapon-wrap-dusk-glow
+  pattern: Gradient
+  primary: "#FFA030"
+  secondary: "#4A24D8"
+  strength: 0.95
+  trim: "#FFD060"
+  flatten: 0.6
+  brightness: 1.2
+  inhandColor: "#C06030"
+
+- type: weaponWrap
+  id: SunsetCrystal
+  name: weapon-wrap-sunset-crystal
+  pattern: Crystal
+  primary: "#000000"
+  secondary: "#FFA060"
+  tertiary: "#9A30E0"
+  strength: 0.95
+  patternScale: 0.6667
+  detail: 3
+  flatten: 0.7
+  inhandColor: "#D07090"
+
+- type: weaponWrap
+  id: Retrowave
+  name: weapon-wrap-retrowave
+  pattern: Synthwave
+  primary: "#0A0838"
+  secondary: "#FF40C0"
+  tertiary: "#FFC020"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.7
+  inhandColor: "#C03090"
+
+- type: weaponWrap
+  id: EmeraldSwirl
+  name: weapon-wrap-emerald-swirl
+  pattern: Swirl
+  primary: "#050805"
+  secondary: "#20E020"
+  tertiary: "#0A8A0A"
+  strength: 0.95
+  patternScale: 1.4
+  detail: 2
+  flatten: 0.5
+  inhandColor: "#108010"
+
+- type: weaponWrap
+  id: ArcadeCarpet
+  name: weapon-wrap-arcade-carpet
+  pattern: Carpet
+  primary: "#2A1008"
+  secondary: "#2A1008"
+  tertiary: "#2A1008"
+  strength: 0.95
+  patternScale: 0.6667
+  detail: 3
+  flatten: 0.6
+  inhandColor: "#603080"
+
+- type: weaponWrap
+  id: GoldKnot
+  name: weapon-wrap-gold-knot
+  pattern: Knots
+  primary: "#E0A810"
+  secondary: "#FFE060"
+  tertiary: "#7A5200"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.6
+  metallic: true
+  inhandColor: "#E0A810"
+
+- type: weaponWrap
+  id: SpiderCracks
+  name: weapon-wrap-spider-cracks
+  pattern: Voronoi
+  primary: "#141414"
+  secondary: "#6A6A6A"
+  tertiary: "#202020"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 3
+  flatten: 0.5
+  inhandColor: "#202020"
+
+- type: weaponWrap
+  id: Daybreak
+  name: weapon-wrap-daybreak
+  pattern: Gradient
+  primary: "#FFC890"
+  secondary: "#9C98F0"
+  strength: 0.95
+  trim: "#FFD050"
+  flatten: 0.8
+  brightness: 1.2
+  inhandColor: "#C0B0E0"
+
+- type: weaponWrap
+  id: EnergyShield
+  name: weapon-wrap-energy-shield
+  pattern: Hex
+  primary: "#A0F0FF"
+  secondary: "#1A7080"
+  strength: 0.95
+  patternScale: 1.0
+  detail: 2
+  flatten: 0.6
+  alpha: 0.8
+  inhandColor: "#60C0D0"
+
+- type: weaponWrap
+  id: FlameStamp
+  name: weapon-wrap-flame-stamp
+  pattern: FlameIcons
+  primary: "#B04A08"
+  secondary: "#FFA020"
+  tertiary: "#FFE860"
+  strength: 0.95
+  flatten: 0.6
+  inhandColor: "#D06010"
+
+- type: weaponWrap
+  id: HoneyCells
+  name: weapon-wrap-honey-cells
+  pattern: Hex
+  primary: "#E09018"
+  secondary: "#5A2E05"
+  strength: 0.95
+  patternScale: 0.45
+  detail: 3
+  flatten: 0.6
+  inhandColor: "#D08010"
+
+- type: weaponWrap
+  id: Perforated
+  name: weapon-wrap-perforated
+  pattern: Studs
+  primary: "#F08A30"
+  secondary: "#4A2004"
+  strength: 0.95
+  flatten: 0.7
+  inhandColor: "#E07A20"
+
+- type: weaponWrap
+  id: GiftWrap
+  name: weapon-wrap-gift-wrap
+  pattern: Stars
+  primary: "#0E0E0C"
+  secondary: "#6E6A48"
+  tertiary: "#C8BC8A"
+  strength: 0.95
+  patternScale: 0.6667
+  detail: 3
+  flatten: 0.4
+  trim: "#F0E0B0"
+  metallic: true
+  inhandColor: "#1A1A14"
+
 # Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
 
 - type: weaponWrap

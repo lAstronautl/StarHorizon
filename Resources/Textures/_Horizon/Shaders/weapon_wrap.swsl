@@ -11,7 +11,8 @@
 // 34 = звездопад, 35 = гирлянда, 36 = космос, 37 = чёрная дыра, 38 = конфетти, 39 = иней, 40 = неон-сетка,
 // 41 = развёртка (голограмма), 42 = кубки, 43 = крапинки, 44 = плитка, 45 = эквалайзер,
 // 46 = настроечная таблица, 47 = опал, 48 = пузыри, 49 = завихрения, 50 = психоделия, 51 = грани, 52 = сетка,
-// 53 = полутон, 54 = чернила
+// 53 = полутон, 54 = чернила, 55 = кристаллы, 56 = ретроволна, 57 = ковролин, 58 = кельтский узел,
+// 59 = огоньки, 60 = перфорация, 61 = звёзды
 
 uniform highp vec3 primary;
 uniform highp vec3 secondary;
@@ -785,7 +786,7 @@ void fragment()
             glow = 0.0;
         }
     }
-    else if (pattern > 53.5)
+    else if (pattern < 54.5 && pattern > 53.5)
     {
         // Чернила: рваные кляксы второго и третьего цвета и тёмно-красные потёки на чёрном.
         highp float inkA = wrapFbm(pix / 3.0 + vec2(6.1, 2.7));
@@ -795,6 +796,115 @@ void fragment()
             highp vec3 inkRed = vec3(secondary.r, secondary.g * 0.4, secondary.b * 0.3) * 0.75;
             c = inkB < 0.4 ? secondary : (inkB < 0.72 ? tertiary : inkRed);
             glow = 0.55;
+        }
+    }
+    else if (pattern < 55.5 && pattern > 54.5)
+    {
+        // Кристаллы: треугольные грани 3×3, вдоль оружия перелив от второго цвета к третьему.
+        highp vec2 kc = floor(pix / 3.0);
+        highp vec2 kf = fract(pix / 3.0);
+        highp float ktri = wrapHash(kc + vec2(1.7, 9.3)) > 0.5 ? (kf.x > kf.y ? 1.0 : 0.0) : (kf.x + kf.y > 1.0 ? 1.0 : 0.0);
+        highp float ks = wrapHash(kc * 2.0 + vec2(ktri * 5.0, ktri));
+        c = mix(secondary, tertiary, smoothstep(0.25, 0.85, local.x + (ks - 0.5) * 0.25)) * (0.8 + 0.35 * ks);
+        glow = 0.45;
+    }
+    else if (pattern < 56.5 && pattern > 55.5)
+    {
+        // Ретроволна: со стороны ствола тёмная неоновая сетка, к прикладу — закатный градиент с полосами.
+        highp vec2 rq = floor(pix);
+        if (local.x + (wrapNoise(pix / 6.0) - 0.5) * 0.3 > 0.55)
+        {
+            if (mod(rq.x, 4.0) < 1.0 || mod(rq.y, 4.0) < 1.0)
+            {
+                c = clamp(primary * 3.5, 0.0, 1.0);
+                glow = 0.7;
+            }
+        }
+        else
+        {
+            c = mix(secondary, tertiary, local.y);
+            glow = 0.5;
+            if (local.y > 0.45 && mod(rq.y, 3.0) < 1.0)
+            {
+                c = primary;
+                glow = 0.0;
+            }
+        }
+    }
+    else if (pattern < 57.5 && pattern > 56.5)
+    {
+        // Ковролин: пёстрые угловатые блоки жёлтого, синего, зелёного и пурпурного на тёмном фоне.
+        highp vec2 cq = floor(pix / 2.0);
+        highp float ch = wrapHash(cq + vec2(3.3, 1.1));
+        highp vec2 cq2 = floor((pix + vec2(1.0, 0.0)) / vec2(3.0, 2.0));
+        highp float cpick = floor(wrapHash(cq2 + vec2(8.8, 4.4)) * 5.0);
+        if (ch > 0.3)
+        {
+            highp float chue = cpick < 0.5 ? 0.15 : (cpick < 1.5 ? 0.64 : (cpick < 2.5 ? 0.33 : (cpick < 3.5 ? 0.85 : 0.55)));
+            c = wrapHsv2Rgb(chue, 0.8, 0.95);
+            glow = 0.5;
+        }
+    }
+    else if (pattern < 58.5 && pattern > 57.5)
+    {
+        // Кельтский узел: плетёные диагонали в плитке 6×6 с тёмной обводкой.
+        highp vec2 nq = mod(floor(pix), 6.0);
+        highp float nd = min(abs(nq.x - nq.y), abs(nq.x + nq.y - 5.0));
+        if (nd < 0.5)
+        {
+            c = secondary;
+            glow = 0.6;
+        }
+        else if (nd < 1.5)
+        {
+            c = tertiary;
+        }
+    }
+    else if (pattern < 59.5 && pattern > 58.5)
+    {
+        // Огоньки: пиктограммы пламени 5×5 в плитке 7×7, ряды сдвинуты.
+        highp vec2 fq = floor(pix);
+        highp float frow = floor(fq.y / 7.0);
+        highp float fx = mod(fq.x + mod(frow, 2.0) * 3.0, 7.0) - 1.0;
+        highp float fy = mod(fq.y, 7.0) - 1.0;
+        if (fx >= 0.0 && fx <= 4.0 && fy >= 0.0 && fy <= 4.0)
+        {
+            highp float fbits = fy < 0.5 ? 4.0 : (fy < 1.5 ? 6.0 : (fy < 2.5 ? 14.0 : (fy < 3.5 ? 31.0 : 14.0)));
+            if (mod(floor(fbits / exp2(fx)), 2.0) > 0.5)
+            {
+                c = (fx > 1.5 && fx < 2.5 && fy > 2.5) ? tertiary : secondary;
+                glow = 0.6;
+            }
+        }
+    }
+    else if (pattern < 60.5 && pattern > 59.5)
+    {
+        // Перфорация: ровные квадратные углубления через 3 пикселя.
+        highp vec2 sq = mod(floor(pix), 3.0);
+        if (sq.x > 0.5 && sq.x < 1.5 && sq.y > 0.5 && sq.y < 1.5)
+            c = secondary;
+        else if (sq.y < 0.5 && sq.x > 0.5 && sq.x < 1.5)
+            c = mix(primary, secondary, 0.4);
+    }
+    else if (pattern > 60.5)
+    {
+        // Звёзды: четырёхлучевые звёзды разного размера, разбросанные по плитке 8×8.
+        highp vec2 tq = floor(pix);
+        highp vec2 tc = floor(tq / 8.0);
+        highp float th = wrapHash(tc + vec2(5.1, 2.6));
+        highp vec2 tcen = tc * 8.0 + vec2(2.0, 2.0) + floor(vec2(wrapHash(tc + vec2(1.4, 7.2)), wrapHash(tc + vec2(9.9, 3.3))) * 4.0);
+        highp vec2 td = abs(tq - tcen);
+        highp float tr = th > 0.5 ? 2.0 : 1.0;
+        bool star = (td.x < 0.5 && td.y <= tr) || (td.y < 0.5 && td.x <= tr) || (th > 0.5 && td.x < 1.5 && td.y < 1.5 && td.x + td.y < 1.5);
+        if (th > 0.15 && star)
+        {
+            c = td.x + td.y < 0.5 ? tertiary : secondary;
+            glow = 0.4;
+        }
+        else if (wrapHash(tq + vec2(4.4, 0.7)) > 0.97)
+        {
+            c = tertiary;
+            glow = 0.5;
         }
     }
 

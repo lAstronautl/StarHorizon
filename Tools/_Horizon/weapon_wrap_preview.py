@@ -35,7 +35,8 @@ PATTERNS = {
     "Frost": 39, "NeonGrid": 40, "Scanlines": 41,
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
     "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
-    "Halftone": 53, "Ink": 54,
+    "Halftone": 53, "Ink": 54, "Crystal": 55, "Synthwave": 56, "Carpet": 57, "Knots": 58,
+    "FlameIcons": 59, "Studs": 60, "Stars": 61,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
@@ -500,6 +501,62 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         blot = ia > 0.58
         c = sel(blot, sel(ib < 0.4, secondary, sel(ib < 0.72, tertiary, red)), primary)
         glow = blot * 0.55
+    elif pattern == 55:  # кристаллы
+        kcx, kcy = np.floor(px / 3.0), np.floor(py / 3.0)
+        kfx, kfy = fract(px / 3.0), fract(py / 3.0)
+        ktri = np.where(hash2(kcx + 1.7, kcy + 9.3) > 0.5, kfx > kfy, kfx + kfy > 1.0).astype(float)
+        ks = hash2(kcx * 2.0 + ktri * 5.0, kcy * 2.0 + ktri)
+        c = mix(secondary, tertiary, smoothstep(0.25, 0.85, uvx + (ks - 0.5) * 0.25)[..., None]) * (0.8 + 0.35 * ks)[..., None]
+        glow = np.full_like(lum, 0.45)
+    elif pattern == 56:  # ретроволна
+        rx, ry = np.floor(px), np.floor(py)
+        gridside = uvx + (vnoise(px / 6.0, py / 6.0) - 0.5) * 0.3 > 0.55
+        line = gridside & ((np.mod(rx, 4.0) < 1) | (np.mod(ry, 4.0) < 1))
+        stripe = ~gridside & (uvy > 0.45) & (np.mod(ry, 3.0) < 1)
+        sun = mix(secondary, tertiary, uvy[..., None])
+        c = sel(gridside, sel(line, np.clip(primary * 3.5, 0, 1), primary), sel(stripe, primary, sun))
+        glow = np.where(line, 0.7, np.where(~gridside & ~stripe, 0.5, 0.0))
+    elif pattern == 57:  # ковролин
+        ch = hash2(np.floor(px / 2.0) + 3.3, np.floor(py / 2.0) + 1.1)
+        cpick = np.floor(hash2(np.floor((px + 1.0) / 3.0) + 8.8, np.floor(py / 2.0) + 4.4) * 5.0).astype(int)
+        hues = np.array([0.15, 0.64, 0.33, 0.85, 0.55])[np.clip(cpick, 0, 4)]
+        on = ch > 0.3
+        c = sel(on, hsv2rgb(hues, 0.8, 0.95), primary)
+        glow = on * 0.5
+    elif pattern == 58:  # кельтский узел
+        nx, ny = np.mod(np.floor(px), 6.0), np.mod(np.floor(py), 6.0)
+        nd = np.minimum(np.abs(nx - ny), np.abs(nx + ny - 5.0))
+        c = sel(nd < 0.5, secondary, sel(nd < 1.5, tertiary, primary))
+        glow = (nd < 0.5) * 0.6
+    elif pattern == 59:  # огоньки
+        qx, qy = np.floor(px), np.floor(py)
+        frow = np.floor(qy / 7.0)
+        fx = np.mod(qx + np.mod(frow, 2.0) * 3.0, 7.0) - 1.0
+        fy = np.mod(qy, 7.0) - 1.0
+        inside = (fx >= 0) & (fx <= 4) & (fy >= 0) & (fy <= 4)
+        bits = np.where(fy < 0.5, 4, np.where(fy < 1.5, 6, np.where(fy < 2.5, 14, np.where(fy < 3.5, 31, 14))))
+        on = inside & (np.mod(np.floor(bits / np.exp2(np.clip(fx, 0, 4))), 2.0) > 0.5)
+        core = (fx > 1.5) & (fx < 2.5) & (fy > 2.5)
+        c = sel(on, sel(core, tertiary, secondary), primary)
+        glow = on * 0.6
+    elif pattern == 60:  # перфорация
+        sx, sy = np.mod(np.floor(px), 3.0), np.mod(np.floor(py), 3.0)
+        hole = (sx == 1) & (sy == 1)
+        lip = (sy == 0) & (sx == 1)
+        c = sel(hole, secondary, sel(lip, mix(primary, secondary, 0.4), primary))
+    elif pattern == 61:  # звёзды
+        qx, qy = np.floor(px), np.floor(py)
+        tcx, tcy = np.floor(qx / 8.0), np.floor(qy / 8.0)
+        th = hash2(tcx + 5.1, tcy + 2.6)
+        cx0 = tcx * 8.0 + 2.0 + np.floor(hash2(tcx + 1.4, tcy + 7.2) * 4.0)
+        cy0 = tcy * 8.0 + 2.0 + np.floor(hash2(tcx + 9.9, tcy + 3.3) * 4.0)
+        dx, dy = np.abs(qx - cx0), np.abs(qy - cy0)
+        tr = np.where(th > 0.5, 2.0, 1.0)
+        star = ((dx < 0.5) & (dy <= tr)) | ((dy < 0.5) & (dx <= tr)) | ((th > 0.5) & (dx < 1.5) & (dy < 1.5) & (dx + dy < 1.5))
+        star = star & (th > 0.15)
+        spark = ~star & (hash2(qx + 4.4, qy + 0.7) > 0.97)
+        c = sel(star, sel(dx + dy < 0.5, tertiary, secondary), sel(spark, tertiary, primary))
+        glow = np.where(star, 0.4, np.where(spark, 0.5, 0.0))
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
