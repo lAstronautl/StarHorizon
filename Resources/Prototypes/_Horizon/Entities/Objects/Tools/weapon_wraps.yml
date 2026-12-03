@@ -1281,6 +1281,182 @@
   - type: StaticPrice
     price: 600
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCarbonBlack
+  name: "рулон плёнки «Чёрный карбон»"
+  description: "Тёмное углеволокно с косым плетением."
+  components:
+  - type: WeaponWrapItem
+    wrap: CarbonBlack
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollClash
+  name: "рулон плёнки «Столкновение»"
+  description: "Красные и синие извилистые линии сталкиваются на тёмном корпусе."
+  components:
+  - type: WeaponWrapItem
+    wrap: Clash
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollIceShard
+  name: "рулон плёнки «Ледяной осколок»"
+  description: "Полупрозрачный лёд, исчерченный светящимися трещинами."
+  components:
+  - type: WeaponWrapItem
+    wrap: IceShard
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSilverDamascus
+  name: "рулон плёнки «Серебряный дамаск»"
+  description: "Светлая дамасская сталь с серебристым узором."
+  components:
+  - type: WeaponWrapItem
+    wrap: SilverDamascus
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDarkTile
+  name: "рулон плёнки «Тёмный кафель»"
+  description: "Чёрная плитка со светлыми крестиками на стыках."
+  components:
+  - type: WeaponWrapItem
+    wrap: DarkTile
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGlass
+  name: "рулон плёнки «Стекло»"
+  description: "Прозрачное стекло, по граням светлые блики."
+  components:
+  - type: WeaponWrapItem
+    wrap: Glass
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollLimeFacets
+  name: "рулон плёнки «Лаймовые грани»"
+  description: "Кислотно-зелёные треугольные грани."
+  components:
+  - type: WeaponWrapItem
+    wrap: LimeFacets
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPsychedelic
+  name: "рулон плёнки «Психоделия»"
+  description: "Текучие радужные разводы."
+  components:
+  - type: WeaponWrapItem
+    wrap: Psychedelic
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPumpkin
+  name: "рулон плёнки «Тыква»"
+  description: "Чёрный корпус с оранжевым кантом."
+  components:
+  - type: WeaponWrapItem
+    wrap: Pumpkin
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollHoloGrid
+  name: "рулон плёнки «Голо-сетка»"
+  description: "Полупрозрачные голографические плитки со светящимися узлами."
+  components:
+  - type: WeaponWrapItem
+    wrap: HoloGrid
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollProjection
+  name: "рулон плёнки «Проекция»"
+  description: "Полупрозрачная голубая проекция оружия."
+  components:
+  - type: WeaponWrapItem
+    wrap: Projection
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollIndigoFacets
+  name: "рулон плёнки «Индиго-грани»"
+  description: "Тёмные и фиолетовые грани, некоторые вспыхивают."
+  components:
+  - type: WeaponWrapItem
+    wrap: IndigoFacets
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBlackMesh
+  name: "рулон плёнки «Чёрная сетка»"
+  description: "Мелкое чёрное плетение."
+  components:
+  - type: WeaponWrapItem
+    wrap: BlackMesh
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollToxicScales
+  name: "рулон плёнки «Ядовитая чешуя»"
+  description: "Ярко-зелёная чешуя на чёрном с красными искрами."
+  components:
+  - type: WeaponWrapItem
+    wrap: ToxicScales
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollVioletFlame
+  name: "рулон плёнки «Фиолетовое пламя»"
+  description: "Фиолетовые языки пламени."
+  components:
+  - type: WeaponWrapItem
+    wrap: VioletFlame
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMagentaRift
+  name: "рулон плёнки «Пурпурный разлом»"
+  description: "Чёрный корпус, сквозь который прорывается пурпурное сияние."
+  components:
+  - type: WeaponWrapItem
+    wrap: MagentaRift
+  - type: StaticPrice
+    price: 700
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1349,6 +1525,22 @@
       - id: WeaponWrapRollMagma
       - id: WeaponWrapRollFoam
       - id: WeaponWrapRollWax
+      - id: WeaponWrapRollCarbonBlack
+      - id: WeaponWrapRollClash
+      - id: WeaponWrapRollIceShard
+      - id: WeaponWrapRollSilverDamascus
+      - id: WeaponWrapRollDarkTile
+      - id: WeaponWrapRollGlass
+      - id: WeaponWrapRollLimeFacets
+      - id: WeaponWrapRollPsychedelic
+      - id: WeaponWrapRollPumpkin
+      - id: WeaponWrapRollHoloGrid
+      - id: WeaponWrapRollProjection
+      - id: WeaponWrapRollIndigoFacets
+      - id: WeaponWrapRollBlackMesh
+      - id: WeaponWrapRollToxicScales
+      - id: WeaponWrapRollVioletFlame
+      - id: WeaponWrapRollMagentaRift
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit

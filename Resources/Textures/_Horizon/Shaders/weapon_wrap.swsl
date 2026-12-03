@@ -10,7 +10,7 @@
 // 27 = чешуя, 28 = шевроны, 29 = цифровой дождь, 30 = зигзаг, 31 = рябь, 32 = шотландка, 33 = искры,
 // 34 = звездопад, 35 = гирлянда, 36 = космос, 37 = чёрная дыра, 38 = конфетти, 39 = иней, 40 = неон-сетка,
 // 41 = развёртка (голограмма), 42 = кубки, 43 = крапинки, 44 = плитка, 45 = эквалайзер,
-// 46 = настроечная таблица, 47 = опал, 48 = пузыри
+// 46 = настроечная таблица, 47 = опал, 48 = пузыри, 49 = завихрения, 50 = психоделия, 51 = грани, 52 = сетка
 
 uniform highp vec3 primary;
 uniform highp vec3 secondary;
@@ -697,7 +697,7 @@ void fragment()
             glow = 0.0;
         }
     }
-    else if (pattern > 47.5)
+    else if (pattern < 48.5 && pattern > 47.5)
     {
         // Пузыри: кольца по сетке 6×6 со сдвигом рядов, у каждого блик.
         highp float brow = floor(pix.y / 6.0);
@@ -713,6 +713,54 @@ void fragment()
             c = secondary;
             glow = 0.5;
         }
+    }
+    else if (pattern < 49.5 && pattern > 48.5)
+    {
+        // Завихрения: извилистые линии двух цветов на тёмном фоне.
+        highp float sw = wrapFbm(pix / 6.0 + vec2(4.2, 1.7));
+        highp float sb = fract((pix.x * 0.07 + pix.y * 0.05 + sw * 3.0) * 1.5);
+        if (sb < 0.16)
+        {
+            c = secondary;
+            glow = 0.7;
+        }
+        else if (sb > 0.5 && sb < 0.62)
+        {
+            c = tertiary;
+            glow = 0.7;
+        }
+    }
+    else if (pattern < 50.5 && pattern > 49.5)
+    {
+        // Психоделия: радужные разводы медленно текут, между полосами тёмные прожилки.
+        highp float ph = fract(pix.x * 0.03 + wrapFbm(pix / 5.0 + vec2(2.0, 6.0)) * 1.2 + TIME * 0.03);
+        c = wrapHsv2Rgb(ph, 0.85, 1.0);
+        glow = 0.6;
+        if (fract(ph * 6.0) < 0.1)
+        {
+            c = primary;
+            glow = 0.0;
+        }
+    }
+    else if (pattern < 51.5 && pattern > 50.5)
+    {
+        // Грани: треугольные фасетки 4×4 разных оттенков, редкие вспыхивают.
+        highp vec2 fcell = floor(pix / 4.0);
+        highp vec2 ff = fract(pix / 4.0);
+        highp float tri = wrapHash(fcell + vec2(5.5, 2.2)) > 0.5 ? (ff.x > ff.y ? 1.0 : 0.0) : (ff.x + ff.y > 1.0 ? 1.0 : 0.0);
+        highp float fs = wrapHash(fcell * 2.0 + vec2(tri, tri * 3.0));
+        c = mix(primary, secondary, fs);
+        if (fs > 0.88)
+        {
+            c = tertiary;
+            glow = 0.7;
+        }
+    }
+    else if (pattern > 51.5)
+    {
+        // Сетка: мелкое плетение через пиксель.
+        if (mod(pix.x + pix.y, 2.0) < 1.0)
+            c = secondary;
     }
 
     // overlay

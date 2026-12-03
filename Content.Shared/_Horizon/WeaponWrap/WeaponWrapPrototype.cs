@@ -307,6 +307,10 @@ public enum WeaponWrapPattern : byte
     ColorBars = 46,
     Opal = 47,
     Bubbles = 48,
+    Swirl = 49,
+    Psychedelic = 50,
+    Facets = 51,
+    Mesh = 52,
 }
 
 /// <summary>

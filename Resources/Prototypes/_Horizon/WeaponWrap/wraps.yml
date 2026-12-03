@@ -526,6 +526,160 @@
   brightness: 1.35
   inhandColor: "#FFF0D0"
 
+- type: weaponWrap
+  id: CarbonBlack
+  name: weapon-wrap-carbon-black
+  pattern: Carbon
+  primary: "#1E1E20"
+  secondary: "#0A0A0C"
+  metallic: true
+  inhandColor: "#1A1A1C"
+
+- type: weaponWrap
+  id: Clash
+  name: weapon-wrap-clash
+  pattern: Swirl
+  primary: "#140818"
+  secondary: "#FF2850"
+  tertiary: "#3050FF"
+  strength: 0.95
+  brightness: 1.2
+  inhandColor: "#5A1A50"
+
+- type: weaponWrap
+  id: IceShard
+  name: weapon-wrap-ice-shard
+  pattern: Voronoi
+  primary: "#9AC4E0"
+  secondary: "#3AF0D0"
+  tertiary: "#E0FFFF"
+  alpha: 0.75
+  inhandColor: "#A0D0E8"
+
+- type: weaponWrap
+  id: SilverDamascus
+  name: weapon-wrap-silver-damascus
+  pattern: Damascus
+  primary: "#E8E8EC"
+  secondary: "#8A8C94"
+  metallic: true
+  inhandColor: "#D0D0D8"
+
+- type: weaponWrap
+  id: DarkTile
+  name: weapon-wrap-dark-tile
+  pattern: Tiles
+  primary: "#1A1A1C"
+  secondary: "#2A2A2E"
+  tertiary: "#8A8A90"
+  inhandColor: "#202024"
+
+- type: weaponWrap
+  id: Glass
+  name: weapon-wrap-glass
+  pattern: Solid
+  primary: "#C8D0E0"
+  alpha: 0.4
+  trim: "#FFFFFF"
+  inhandColor: "#C8D0E0"
+
+- type: weaponWrap
+  id: LimeFacets
+  name: weapon-wrap-lime-facets
+  pattern: Facets
+  primary: "#3A8A10"
+  secondary: "#A0F020"
+  tertiary: "#E8FF80"
+  brightness: 1.2
+  inhandColor: "#70C018"
+
+- type: weaponWrap
+  id: Psychedelic
+  name: weapon-wrap-psychedelic
+  pattern: Psychedelic
+  primary: "#100818"
+  strength: 0.95
+  inhandColor: "#A04080"
+
+- type: weaponWrap
+  id: Pumpkin
+  name: weapon-wrap-pumpkin
+  pattern: Solid
+  primary: "#101418"
+  trim: "#F07A20"
+  accent: "#F07A20"
+  brightness: 1.1
+  inhandColor: "#3A2A20"
+
+- type: weaponWrap
+  id: HoloGrid
+  name: weapon-wrap-holo-grid
+  pattern: Tiles
+  primary: "#0A1A28"
+  secondary: "#30C8FF"
+  tertiary: "#E0FFFF"
+  alpha: 0.75
+  strength: 0.95
+  inhandColor: "#2A80B0"
+
+- type: weaponWrap
+  id: Projection
+  name: weapon-wrap-projection
+  pattern: Solid
+  primary: "#3A90FF"
+  alpha: 0.55
+  brightness: 1.3
+  inhandColor: "#3A90FF"
+
+- type: weaponWrap
+  id: IndigoFacets
+  name: weapon-wrap-indigo-facets
+  pattern: Facets
+  primary: "#120A20"
+  secondary: "#5A20E0"
+  tertiary: "#A070FF"
+  brightness: 1.2
+  inhandColor: "#3A1A90"
+
+- type: weaponWrap
+  id: BlackMesh
+  name: weapon-wrap-black-mesh
+  pattern: Mesh
+  primary: "#141414"
+  secondary: "#2C2C2C"
+  inhandColor: "#1C1C1C"
+
+- type: weaponWrap
+  id: ToxicScales
+  name: weapon-wrap-toxic-scales
+  pattern: Scales
+  primary: "#0A0A0A"
+  secondary: "#20E040"
+  tertiary: "#A01010"
+  brightness: 1.2
+  inhandColor: "#105A20"
+
+- type: weaponWrap
+  id: VioletFlame
+  name: weapon-wrap-violet-flame
+  pattern: Flames
+  primary: "#7A40E0"
+  secondary: "#2A1060"
+  tertiary: "#C0A0FF"
+  brightness: 1.2
+  inhandColor: "#5A30B0"
+
+- type: weaponWrap
+  id: MagentaRift
+  name: weapon-wrap-magenta-rift
+  pattern: Smoke
+  primary: "#0A0A0A"
+  secondary: "#FF20C0"
+  tertiary: "#FFA0F0"
+  strength: 0.95
+  brightness: 1.2
+  inhandColor: "#801060"
+
 # Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
 
 - type: weaponWrap

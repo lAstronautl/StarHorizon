@@ -34,10 +34,11 @@ PATTERNS = {
     "Starfall": 34, "Garland": 35, "Cosmos": 36, "BlackHole": 37, "Confetti": 38,
     "Frost": 39, "NeonGrid": 40, "Scanlines": 41,
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
+    "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45, 50}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -447,6 +448,28 @@ def wrap_shader(rgba, wrap, time=0.0):
         rim = ~hl & (np.abs(np.hypot(bx, by) - br) < 0.7)
         c = sel(hl, tertiary, sel(rim, secondary, primary))
         glow = np.where(hl, 0.8, np.where(rim, 0.5, 0.0))
+    elif pattern == 49:  # завихрения
+        sw = fbm(px / 6.0 + 4.2, py / 6.0 + 1.7)
+        sb = fract((px * 0.07 + py * 0.05 + sw * 3.0) * 1.5)
+        l1, l2 = sb < 0.16, (sb > 0.5) & (sb < 0.62)
+        c = sel(l1, secondary, sel(l2, tertiary, primary))
+        glow = (l1 | l2) * 0.7
+    elif pattern == 50:  # психоделия
+        ph = fract(px * 0.03 + fbm(px / 5.0 + 2.0, py / 5.0 + 6.0) * 1.2 + time * 0.03)
+        vein = fract(ph * 6.0) < 0.1
+        c = sel(vein, primary, hsv2rgb(ph, 0.85, 1.0))
+        glow = np.where(vein, 0.0, 0.6)
+    elif pattern == 51:  # грани
+        fx, fy = np.floor(px / 4.0), np.floor(py / 4.0)
+        ffx, ffy = fract(px / 4.0), fract(py / 4.0)
+        tri = np.where(hash2(fx + 5.5, fy + 2.2) > 0.5, ffx > ffy, ffx + ffy > 1.0).astype(float)
+        fs = hash2(fx * 2.0 + tri, fy * 2.0 + tri * 3.0)
+        c = mix(primary, secondary, fs[..., None])
+        hi = fs > 0.88
+        c = sel(hi, tertiary, c)
+        glow = hi * 0.7
+    elif pattern == 52:  # сетка
+        c = sel(np.mod(px + py, 2.0) < 1.0, secondary, primary)
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
