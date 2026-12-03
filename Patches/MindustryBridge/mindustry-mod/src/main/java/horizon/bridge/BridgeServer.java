@@ -244,6 +244,7 @@ public class BridgeServer{
             case "put": handlePut(msg); break;
             case "deconstruct": handleDeconstruct(msg); break;
             case "repair": handleRepair(msg); break;
+            case "door": handleDoor(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;
             case "players": handlePeople(msg.get("list")); break;
@@ -561,6 +562,13 @@ public class BridgeServer{
             out.add(Arrays.asList(key, n + ".png"));
         }
         return out;
+    }
+
+    /** A door's sprite as it stands: its own when shut, its "-open" region when open. */
+    List<Object> doorLayers(Block block, boolean open){
+        if(!open) return layers(block);
+        String n = region(block.name + "-open", block.name);
+        return Collections.singletonList(Arrays.asList("md:region:" + n, n + ".png"));
     }
 
     private String region(String... candidates){
@@ -922,6 +930,14 @@ public class BridgeServer{
         if(b == null || !(fraction > 0f) || fraction > 1f || !b.damaged()) return;
         b.heal(b.maxHealth * fraction);
         mindustry.content.Fx.healBlockFull.at(b.x, b.y, 0f, mindustry.graphics.Pal.heal, b.block);
+    }
+
+    /** SS14 crew open or shut a door of the players' team (a hand on it, or walking up to it): door {x, y[, space], open}. */
+    private void handleDoor(Jval msg){
+        Building b = workAt(msg);
+        if(!(b instanceof mindustry.world.blocks.defense.Door.DoorBuild door)) return;
+        boolean open = msg.getBool("open", !door.open);
+        if(door.open != open) door.configureAny(open);
     }
 
     /** A hand message about the planet map rather than the rift (it says {@code space: "planet"}). */

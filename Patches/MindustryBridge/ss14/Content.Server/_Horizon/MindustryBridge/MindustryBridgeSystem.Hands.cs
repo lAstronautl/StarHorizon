@@ -204,6 +204,13 @@ public sealed partial class MindustryBridgeSystem
         if (args.Handled || !TryOrigin(uid, out var origin, out var space))
             return;
 
+        // A door opens or shuts under a hand; there is nothing in it to take.
+        if (TryToggleMindustryDoor(uid))
+        {
+            args.Handled = true;
+            return;
+        }
+
         args.Handled = true;
         if (!Connected || _conn == null)
         {

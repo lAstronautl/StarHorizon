@@ -198,6 +198,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         InitializeWaves();
         InitializeChat();
         InitializeRepair();
+        InitializeDoors();
     }
 
     public override void Shutdown()

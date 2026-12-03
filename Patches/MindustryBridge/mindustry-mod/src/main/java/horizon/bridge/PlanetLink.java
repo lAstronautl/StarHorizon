@@ -554,6 +554,11 @@ public final class PlanetLink{
             if(b.team != Vars.state.rules.defaultTeam || ours(b.block) || b.block == RiftContent.rift || b.block == RiftContent.structure) return;
             if(b.tile.x >= width || b.tile.y >= height || builds.size() >= 4000) return;
             boolean turned = b.block.rotate && b.block.rotateDraw && b.block.rotateDrawEditor;
+            // A door goes as it stands, open or shut, with the sprite for that: SS14 lets its crew through an open one.
+            if(b instanceof mindustry.world.blocks.defense.Door.DoorBuild door){
+                builds.add(Arrays.asList((int)b.tile.x, (int)b.tile.y, door.open ? "door-open" : "door", 0, b.block.size, bridge.doorLayers(b.block, door.open)));
+                return;
+            }
             builds.add(Arrays.asList((int)b.tile.x, (int)b.tile.y, BridgeServer.kindOf(b.block), turned ? b.rotation * 90 : 0, b.block.size, bridge.layers(b.block)));
         });
         String json = Json.object("type", "planet-builds", "builds", builds);

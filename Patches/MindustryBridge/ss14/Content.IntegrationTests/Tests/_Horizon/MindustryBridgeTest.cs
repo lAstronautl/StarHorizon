@@ -1982,6 +1982,105 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// Mindustry doors on the planet for SS14 crew: a shut one is a wall, an open one is walked through; a hand opens and
+    /// shuts it, crew walking into a shut one have it opened, and it shuts behind them.
+    /// </summary>
+    [Test]
+    public async Task MindustryDoorsLetCrewThrough()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = await FreeSpot(pair, link, cells, 1, 1);
+        var doorTile = link.Origin + new Vector2i(spot.X, spot.Y);
+
+        void Door(bool open) => fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(spot.X, spot.Y, open ? "door-open" : "door", 0, 1,
+                new JsonArray(new JsonArray(open ? "md:region:door-open" : "md:block:door", open ? "door-open.png" : "door.png")))),
+        });
+        string? ProxyProto() => bridge.PlanetProxies.TryGetValue(doorTile, out var p) && !entMan.Deleted(p)
+            ? entMan.GetComponent<MetaDataComponent>(p).EntityPrototype?.ID
+            : null;
+
+        // Shut: a wall.
+        Door(false);
+        Assert.That(await RunUntil(pair, () => ProxyProto() == "MindustryRiftBlock"));
+
+        EntityUid human = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            for (var dx = -1; dx <= 1; dx++)
+                for (var dy = -1; dy <= 1; dy++)
+                    maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X + dx, spot.Y + dy), steel);
+            human = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y - 1)));
+        });
+
+        // A hand on it: open.
+        while (fake.Take("door") != null) { }
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.PlanetProxies[doorTile], new InteractHandEvent(human, bridge.PlanetProxies[doorTile])));
+        var ask = await RunUntilReceived(pair, fake, "door");
+        Assert.That(ask, Is.Not.Null);
+        Assert.That(((int) ask!["x"]!, (int) ask["y"]!, (bool) ask["open"]!), Is.EqualTo((spot.X, spot.Y, true)));
+        Assert.That(fake.Take("take"), Is.Null, "a door has nothing to take");
+
+        // Mindustry opened it: walked through here.
+        Door(true);
+        Assert.That(await RunUntil(pair, () => ProxyProto() == "MindustryRiftOpenDoor"));
+
+        // A hand on it again: shut.
+        await pair.RunTicksSync(Ticks(pair, 1.1f));
+        await server.WaitPost(() => entMan.EventBus.RaiseLocalEvent(bridge.PlanetProxies[doorTile], new InteractHandEvent(human, bridge.PlanetProxies[doorTile])));
+        ask = await RunUntilReceived(pair, fake, "door");
+        Assert.That((bool) ask!["open"]!, Is.False);
+        Door(false);
+        Assert.That(await RunUntil(pair, () => ProxyProto() == "MindustryRiftBlock"));
+
+        // A crewman of NanoTrasen walks up against the shut door: it is opened for him.
+        await pair.RunTicksSync(Ticks(pair, 1.1f));
+        while (fake.Take("door") != null) { }
+        await server.WaitPost(() =>
+        {
+            Assert.That(entMan.System<Content.Shared.NPC.Systems.NpcFactionSystem>().IsMember(human, "NanoTrasen"), "crew are NanoTrasen");
+            // Pressed against its south side.
+            entMan.System<SharedTransformSystem>().SetCoordinates(human,
+                entMan.GetComponent<TransformComponent>(bridge.PlanetProxies[doorTile]).Coordinates.Offset(new Vector2(0f, -0.85f)));
+        });
+        ask = await RunUntilReceived(pair, fake, "door", 5f);
+        Assert.That(ask, Is.Not.Null, "walking into the door should open it");
+        Assert.That((bool) ask!["open"]!, Is.True);
+        Door(true);
+        Assert.That(await RunUntil(pair, () => ProxyProto() == "MindustryRiftOpenDoor"));
+
+        // While he stands in it, it stays open; once he has gone, it shuts behind him.
+        await pair.RunTicksSync(Ticks(pair, 3f));
+        Assert.That(fake.Take("door"), Is.Null, "not shut on someone");
+        await server.WaitPost(() => entMan.DeleteEntity(human));
+        ask = await RunUntilReceived(pair, fake, "door", 5f);
+        Assert.That(ask, Is.Not.Null, "it should shut behind him");
+        Assert.That((bool) ask!["open"]!, Is.False);
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

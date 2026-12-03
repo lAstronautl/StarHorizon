@@ -144,6 +144,7 @@ public sealed partial class MindustryBridgeSystem
 
         FlushPlanetDiff();
         FlushPlanetHealth();
+        UpdateMindustryDoors();
         SendPlanetLoose();
         SendPlanetStores();
     }
@@ -760,6 +761,7 @@ public sealed partial class MindustryBridgeSystem
             return;
 
         var wanted = new Dictionary<Vector2i, (string Kind, List<string> Keys, List<string> Files, float Rotation, int Size, Vector2i Origin)>();
+        _mindustryDoors.Clear();
         foreach (var node in builds)
         {
             if (node is not JsonArray b || b.Count < 6 || (int?) b[0] is not { } x || (int?) b[1] is not { } y
@@ -783,6 +785,9 @@ public sealed partial class MindustryBridgeSystem
             if (keys.Count == 0)
                 continue;
 
+            if (kind is MindustryDoorShut or MindustryDoorOpen)
+                _mindustryDoors[new Vector2i(x, y)] = kind == MindustryDoorOpen;
+
             var offset = -(size - 1) / 2;
             for (var dx = 0; dx < size; dx++)
             {
@@ -803,7 +808,8 @@ public sealed partial class MindustryBridgeSystem
             if (!TerminatingOrDeleted(proxy) && wanted.TryGetValue(tile, out var want)
                 && TryComp<MindustryRiftProxyComponent>(proxy, out var comp)
                 && comp.Kind == want.Kind && comp.LayerKeys.SequenceEqual(want.Keys) && MathHelper.CloseTo(comp.Rotation, want.Rotation)
-                && _planetProxyOrigin.TryGetValue(proxy, out var had) && had == want.Origin)
+                && _planetProxyOrigin.TryGetValue(proxy, out var had) && had == want.Origin
+                && MetaData(proxy).EntityPrototype?.ID == PlanetProxyPrototype(want.Kind, want.Origin))
                 continue;
 
             if (!TerminatingOrDeleted(proxy))
@@ -820,7 +826,7 @@ public sealed partial class MindustryBridgeSystem
                 continue;
 
             var conveyor = want.Kind == "conveyor";
-            var proxy = Spawn(conveyor ? ProxyConveyorPrototype : ProxyBlockPrototype,
+            var proxy = Spawn(PlanetProxyPrototype(want.Kind, want.Origin),
                 _map.GridTileToLocal(anchor.Grid, anchor.Comp, anchor.Indices));
             _transform.SetLocalRotation(proxy, conveyor ? FromMindustryRotation((int) MathF.Round(want.Rotation / 90f)) : Angle.Zero);
 
