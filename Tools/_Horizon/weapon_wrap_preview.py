@@ -498,7 +498,7 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         ia = fbm(px / 3.0 + 6.1, py / 3.0 + 2.7)
         ib = vnoise(px / 7.0 + 31.0, py / 7.0 + 4.0)
         red = np.array([secondary[0], secondary[1] * 0.4, secondary[2] * 0.3]) * 0.75
-        blot = ia > 0.58
+        blot = ia > 0.5
         c = sel(blot, sel(ib < 0.4, secondary, sel(ib < 0.72, tertiary, red)), primary)
         glow = blot * 0.55
     elif pattern == 55:  # кристаллы
@@ -512,8 +512,8 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         rx, ry = np.floor(px), np.floor(py)
         gridside = uvx + (vnoise(px / 6.0, py / 6.0) - 0.5) * 0.3 > 0.55
         line = gridside & ((np.mod(rx, 4.0) < 1) | (np.mod(ry, 4.0) < 1))
-        stripe = ~gridside & (uvy > 0.45) & (np.mod(ry, 3.0) < 1)
-        sun = mix(secondary, tertiary, uvy[..., None])
+        stripe = ~gridside & (uvy > 0.5) & (np.mod(ry, 3.0) < 1)
+        sun = mix(secondary, tertiary, smoothstep(0.35, 0.7, uvy)[..., None])
         c = sel(gridside, sel(line, np.clip(primary * 3.5, 0, 1), primary), sel(stripe, primary, sun))
         glow = np.where(line, 0.7, np.where(~gridside & ~stripe, 0.5, 0.0))
     elif pattern == 57:  # ковролин
