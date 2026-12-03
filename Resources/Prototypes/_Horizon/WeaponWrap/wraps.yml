@@ -1187,14 +1187,15 @@
 - type: weaponWrap
   id: Trophy
   name: weapon-wrap-trophy
-  # Весь корпус золотой: тусклое старое золото с дамасским узором.
+  # Всё оружие целиком золотое (палитра из 8 оттенков золота): старое тусклое золото с дамасским узором.
   pattern: Damascus
   primary: "#8A6418"
-  secondary: "#B08828"
-  tertiary: "#C8A040"
+  secondary: "#C89A30"
+  tertiary: "#E8C060"
   strength: 0.95
-  brightness: 1.15
   metallic: true
+  paletteBody: [ "#3A2606", "#6E4A10", "#9C7020", "#C49A38" ]
+  paletteAccent: [ "#7A5814", "#A88228", "#D0A840", "#EED070" ]
   inhandColor: "#B08828"
   randomPick: false
   trophyTiers:
@@ -1211,11 +1212,9 @@
   parent: Trophy
   id: TrophyVeteran
   name: weapon-wrap-trophy-veteran
-  # 5 убийств: золото начищено, узор сияет.
-  primary: "#B8861E"
-  secondary: "#FFD24A"
-  tertiary: "#FFF0B0"
-  brightness: 1.25
+  # 5 убийств: золото начищено до блеска, узор сияет.
+  paletteBody: [ "#4A3008", "#8A5E14", "#C08A24", "#E8B840" ]
+  paletteAccent: [ "#A87818", "#D8A830", "#F4D050", "#FFF0A0" ]
   inhandColor: "#D4A42A"
 
 - type: weaponWrap
@@ -1230,8 +1229,8 @@
   id: TrophyLegend
   name: weapon-wrap-trophy-legend
   # 30 убийств: яркое чистое золото, золотые звёзды вместо пуль и золотой след.
-  primary: "#D4A020"
-  brightness: 1.35
+  paletteBody: [ "#5A3A08", "#A87418", "#E0A828", "#FFD050" ]
+  paletteAccent: [ "#C89020", "#F0C030", "#FFE070", "#FFFAD0" ]
   inhandColor: "#F0C030"
   projectileSprite: _Horizon/Effects/trophy.rsi
   projectileState: star
