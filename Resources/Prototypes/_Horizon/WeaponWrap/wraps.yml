@@ -490,23 +490,18 @@
   inhandColor: "#B8E8FF"
 
 # Стиль АнКо для обычного оружия: палитра из 8 цветов (4 тёмных тона корпуса + 4 красных для диодов и узора).
-# Классика — как ручная перекраска; для части оружия есть рисованные спрайты (sprites), остальное — шейдер.
+# Классика — без узора, чёрный корпус и светло-красные диоды.
 # Узорные стили кладут рисунок красными тонами той же палитры поверх классики.
 
 - type: weaponWrap
   id: AnCoStyleClassic
   name: weapon-wrap-anco-style-classic
-  # Рисованные спрайты (точно по референсу); оружие без своего скина красится палитровым шейдером.
-  sprites:
-    NFWeaponRifleAssaultSm: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/solandmoss.rsi
-    NFWeaponPistolMk58: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/mk58.rsi
-    NFWeaponSubMachineGunC20r: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/c20r.rsi
-    NFWeaponShotgunKammerer: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/pump.rsi
-    NFWeaponRifleSniperHristov: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/heavy_sniper.rsi
-    NFWeaponEnergyRifleCarbine: _Horizon/Objects/Weapons/WeaponWraps/AnCoClassic/laser_gun.rsi
+  # Классика АнКо: без узора, корпус — чёрные тона АнКо, диоды и стекло — светло-красные.
+  primary: "#1E2124"
   paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
-  paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
+  paletteAccent: ["#C84646", "#E86A6A", "#FF9494", "#FFC8C8"]
   inhandColor: "#3A2A2C"
+
 
 - type: weaponWrap
   id: AnCoStyleWhite
