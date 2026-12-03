@@ -779,6 +779,15 @@
   inhandColor: "#D6DCE4"
 
 - type: weaponWrap
+  id: PixelPhantomAnCo
+  name: weapon-wrap-pixel-phantom-anco
+  # Фантом в цветах АнКо: без полосы, корпус — чёрные тона АнКо, вместо белого — светло-красный.
+  primary: "#1E2124"
+  paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
+  paletteAccent: ["#C84646", "#E86A6A", "#FF9494", "#FFC8C8"]
+  inhandColor: "#3A2A2C"
+
+- type: weaponWrap
   id: PixelPolar
   name: weapon-wrap-pixel-polar
   pattern: Camo

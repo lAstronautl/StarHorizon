@@ -774,6 +774,16 @@
 
 - type: entity
   parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelPhantomAnCo
+  name: "рулон плёнки «Фантом: АнКо»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelPhantomAnCo
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
   id: WeaponWrapRollPixelPolar
   name: "рулон плёнки «Полярник»"
   components:
@@ -855,6 +865,7 @@
       - id: WeaponWrapRollPixelRoyal
       - id: WeaponWrapRollPixelSerpent
       - id: WeaponWrapRollPixelPhantom
+      - id: WeaponWrapRollPixelPhantomAnCo
       - id: WeaponWrapRollPixelPolar
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58

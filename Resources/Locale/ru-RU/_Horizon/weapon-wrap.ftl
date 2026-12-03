@@ -76,6 +76,7 @@ weapon-wrap-pixel-magma = Магма
 weapon-wrap-pixel-royal = Королевский
 weapon-wrap-pixel-serpent = Змей
 weapon-wrap-pixel-phantom = Фантом
+weapon-wrap-pixel-phantom-anco = Фантом: АнКо
 weapon-wrap-pixel-polar = Полярник
 
 weapon-wrap-popup-start = Вы начинаете оборачивать { THE($target) } плёнкой...
