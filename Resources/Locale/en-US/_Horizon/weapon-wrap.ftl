@@ -108,4 +108,4 @@ weapon-wrap-newyear-gift = New Year: Gift
 weapon-wrap-newyear-snowfall = New Year: Snowfall
 weapon-wrap-newyear-spruce = New Year: Spruce
 weapon-wrap-newyear-frost = New Year: Frost
-weapon-wrap-rainbow-cat = Rainbow Cat
+weapon-wrap-cosmic-rays = Cosmos

@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """
-_Horizon: генератор ассетов обёртки «Радужный кот».
+_Horizon: генератор ассетов особой обёртки «Космос».
 
 Рисует:
-  * Textures/_Horizon/Objects/Weapons/WeaponWraps/RainbowCat/cat.rsi — кот-пушка (icon, в руках, на спине);
-  * Textures/_Horizon/Effects/rainbow_cat.rsi — снаряд-звёздочка и кусок радужного шлейфа;
-  * Audio/_Horizon/Weapons/RainbowCat/theme.ogg и shot.ogg — своя 8-бит мелодия и звук выстрела.
+  * Textures/_Horizon/Effects/rainbow_star.rsi — снаряд-звёздочка и кусок радужного следа;
+  * Audio/_Horizon/Weapons/Cosmic/theme.ogg и shot.ogg — своя 8-бит мелодия и звук выстрела.
 
-Значок нарисован с нуля. Спрайты в руках и на спине — перекраска силуэтов Soland-Moss
-(CC-BY-SA-3.0, CEV-Eris), поэтому у RSI та же лицензия с указанием источника.
-
-Запуск: python3 Tools/_Horizon/rainbow_cat_assets.py   (нужны numpy, Pillow и ffmpeg)
+Всё нарисовано и синтезировано с нуля.
+Запуск: python3 Tools/_Horizon/cosmic_wrap_assets.py   (нужны numpy, Pillow и ffmpeg)
 """
 import json
 import subprocess
@@ -23,14 +20,10 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2] / "Resources"
 TEX = ROOT / "Textures"
-CAT_RSI = TEX / "_Horizon/Objects/Weapons/WeaponWraps/RainbowCat/cat.rsi"
-FX_RSI = TEX / "_Horizon/Effects/rainbow_cat.rsi"
-AUDIO = ROOT / "Audio/_Horizon/Weapons/RainbowCat"
-SRC_RSI = TEX / "_NF/Objects/Weapons/Guns/Rifles/solandmoss.rsi"
+FX_RSI = TEX / "_Horizon/Effects/rainbow_star.rsi"
+AUDIO = ROOT / "Audio/_Horizon/Weapons/Cosmic"
 
 OUTLINE = (34, 20, 40, 255)
-FUR = [(206, 190, 214, 255), (234, 224, 240, 255), (255, 255, 255, 255)]
-PINK = [(200, 70, 150, 255), (255, 120, 196, 255), (255, 178, 222, 255)]
 RAINBOW = [(255, 46, 46), (255, 154, 26), (255, 232, 26), (58, 232, 58), (42, 154, 255), (138, 74, 255)]
 GOLD = [(232, 160, 30, 255), (255, 214, 64, 255), (255, 246, 190, 255)]
 
@@ -68,64 +61,6 @@ class Canvas:
         return Image.fromarray(self.a, "RGBA")
 
 
-def draw_cat(frame):
-    """Кот-бластер смотрит вправо: хвост — приклад, тело — корпус, лапа — рукоять, во рту звёздный ствол."""
-    c = Canvas()
-    # хвост (приклад): изгиб вверх, кончик виляет по кадрам
-    wag = [0, -1, 0, 1][frame % 4]
-    for i, (x, y) in enumerate([(4, 19), (4, 18), (3, 17), (3, 16), (3, 15), (4, 14), (4, 13 + wag)]):
-        c.px(x, y, PINK[1] if i % 2 else FUR[1])
-        c.px(x + 1, y, PINK[0] if i % 2 else FUR[0])
-    c.px(4, 12 + wag, PINK[2])
-    # тело: пушистый корпус с розовыми полосками-«рёбрами»
-    c.rect(6, 14, 20, 20, FUR[1])
-    c.rect(7, 13, 19, 13, FUR[2])           # блик на спине
-    c.rect(6, 20, 20, 20, FUR[0])           # тень снизу
-    for x in (9, 13, 17):                    # полоски
-        c.rect(x, 14, x, 19, PINK[1])
-        c.px(x, 13, PINK[2])
-    # радужный прицел на спине
-    for i, col in enumerate(RAINBOW):
-        c.px(10 + i, 12, rgba(col))
-    c.rect(10, 11, 15, 11, FUR[2])
-    # лапы: задняя и передняя (рукоять)
-    c.rect(8, 21, 9, 23, FUR[1])
-    c.px(8, 23, PINK[1])
-    c.rect(16, 21, 18, 25, FUR[1])
-    c.rect(16, 25, 18, 25, PINK[1])          # подушечки
-    c.px(19, 21, FUR[0])                     # спусковой «коготь»
-    # голова
-    c.rect(20, 10, 27, 18, FUR[1])
-    c.rect(21, 9, 26, 9, FUR[2])
-    c.rect(20, 18, 27, 18, FUR[0])
-    # уши
-    c.px(20, 8, FUR[1]); c.px(21, 8, FUR[1]); c.px(20, 7, FUR[1]); c.px(21, 7, PINK[1])
-    c.px(26, 8, FUR[1]); c.px(27, 8, FUR[1]); c.px(27, 7, FUR[1]); c.px(26, 7, PINK[1])
-    # глаза (кадр 2 — моргает), щёки, нос
-    if frame == 2:
-        c.rect(22, 13, 23, 13, OUTLINE)
-        c.rect(25, 13, 26, 13, OUTLINE)
-    else:
-        c.rect(22, 12, 23, 13, OUTLINE)
-        c.rect(25, 12, 26, 13, OUTLINE)
-        c.px(22, 12, FUR[2])
-        c.px(25, 12, FUR[2])
-    c.px(21, 15, PINK[2]); c.px(27, 15, PINK[2])
-    c.px(24, 14, PINK[0])
-    # звёздный ствол изо рта
-    c.rect(28, 14, 29, 15, GOLD[0])
-    star = [(30, 14), (31, 14), (30, 15), (31, 15), (30, 13), (30, 16), (31, 13), (31, 16)]
-    twinkle = GOLD[2] if frame % 2 == 0 else GOLD[1]
-    for x, y in star:
-        c.px(x, y, GOLD[1])
-    c.px(30, 14, twinkle)
-    c.outline()
-    # искорка над стволом мигает
-    if frame in (1, 3):
-        c.px(29, 11, GOLD[2])
-    return c.image()
-
-
 def draw_star(frame):
     """Снаряд: пятиконечная пиксельная звёздочка, цвет сердцевины перебирает радугу."""
     c = Canvas()
@@ -152,22 +87,6 @@ def draw_trail():
     return c.image()
 
 
-def recolor_worn(img):
-    """Силуэт оружия в руках/на спине → тот же кот: обводка тёмная, корпус белый мех, тёмные детали — розовые."""
-    a = np.array(img.convert("RGBA")).astype(np.float64) / 255.0
-    lum = a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
-    out = np.zeros(a.shape, dtype=np.uint8)
-    on = a[..., 3] > 0
-    tones = [OUTLINE, PINK[0], PINK[1], FUR[0], FUR[1], FUR[2]]
-    edges = [0.06, 0.10, 0.15, 0.22, 0.32]
-    idx = np.digitize(lum, edges)
-    for i, col in enumerate(tones):
-        m = on & (idx == i)
-        out[m] = col
-    out[..., 3] = np.where(on, (a[..., 3] * 255).astype(np.uint8), 0)
-    return Image.fromarray(out, "RGBA")
-
-
 # ---------- RSI ----------
 
 def strip(frames):
@@ -189,17 +108,6 @@ def write_rsi(path, states, license, copyright):
 
 
 def make_textures():
-    cat_frames = [draw_cat(i) for i in range(4)]
-    states = {
-        "icon": (strip(cat_frames), {"delays": [[0.35, 0.25, 0.15, 0.25]]}),
-    }
-    for name in ("inhand-left", "inhand-right", "wielded-inhand-left", "wielded-inhand-right",
-                 "equipped-BACKPACK", "equipped-SUITSTORAGE"):
-        states[name] = (recolor_worn(Image.open(SRC_RSI / f"{name}.png")), {"directions": 4})
-    write_rsi(CAT_RSI, states, "CC-BY-SA-3.0",
-              "Icon drawn for StarHorizon. In-hand and worn sprites recolored from Soland-Moss "
-              "(taken/modified from CEV-Eris, https://github.com/discordia-space/CEV-Eris).")
-
     write_rsi(FX_RSI, {
         "star": (strip([draw_star(i) for i in range(3)]), {"delays": [[0.08, 0.08, 0.08]]}),
         "trail": (draw_trail(), {}),
@@ -299,7 +207,7 @@ def make_audio():
         '- files: ["theme.ogg", "shot.ogg"]\n'
         '  license: "CC-BY-SA-3.0"\n'
         '  copyright: "Original chiptune loop and shot sound synthesized for StarHorizon '
-        '(Tools/_Horizon/rainbow_cat_assets.py)."\n'
+        '(Tools/_Horizon/cosmic_wrap_assets.py)."\n'
         '  source: "https://github.com/lAstronautl/StarHorizon"\n', encoding="utf-8")
 
 

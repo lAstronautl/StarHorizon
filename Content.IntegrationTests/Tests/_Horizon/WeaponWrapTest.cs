@@ -76,11 +76,11 @@ public sealed class WeaponWrapTest
     }
 
     /// <summary>
-    /// Особая обёртка «Радужный кот»: превращает спрайт и добавляет пистолету двуручный хват (для музыки),
-    /// снятие возвращает всё как было.
+    /// Особая обёртка «Космос»: добавляет пистолету двуручный хват (для музыки) и перекрашивает его шейдером,
+    /// снятие убирает хват.
     /// </summary>
     [Test]
-    public async Task TransformWrapTurnsGunIntoCat()
+    public async Task SpecialWrapAddsWieldable()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -93,7 +93,7 @@ public sealed class WeaponWrapTest
         await pair.RunTicksSync(5);
         await server.WaitAssertion(() => Assert.That(server.EntMan.HasComponent<WieldableComponent>(sGun), Is.False));
 
-        await server.WaitPost(() => sWrap.SetWrap(sGun, "RainbowCat"));
+        await server.WaitPost(() => sWrap.SetWrap(sGun, "CosmicRays"));
         await pair.RunTicksSync(5);
         await server.WaitAssertion(() => Assert.That(server.EntMan.HasComponent<WieldableComponent>(sGun)));
         await client.WaitAssertion(() =>
@@ -103,24 +103,12 @@ public sealed class WeaponWrapTest
             var spriteSys = client.System<SpriteSystem>();
             Assert.That(spriteSys.LayerMapTryGet((cGun, sprite), GunVisualLayers.Base, out var index, false));
             Assert.That(spriteSys.TryGetLayer((cGun, sprite), index, out var layer, false));
-            Assert.That(layer!.State.Name, Is.EqualTo("icon"));
-            Assert.That(layer.ActualRsi?.Path.ToString(), Does.Contain("RainbowCat"));
-            if (spriteSys.LayerMapTryGet((cGun, sprite), GunVisualLayers.Mag, out var mag, false))
-                Assert.That(sprite[mag].Visible, Is.False);
+            Assert.That(layer!.Shader, Is.Not.Null);
         });
 
         await server.WaitPost(() => sWrap.SetWrap(sGun, null));
         await pair.RunTicksSync(5);
         await server.WaitAssertion(() => Assert.That(server.EntMan.HasComponent<WieldableComponent>(sGun), Is.False));
-        await client.WaitAssertion(() =>
-        {
-            var cGun = pair.ToClientUid(sGun);
-            var sprite = client.EntMan.GetComponent<SpriteComponent>(cGun);
-            var spriteSys = client.System<SpriteSystem>();
-            Assert.That(spriteSys.LayerMapTryGet((cGun, sprite), GunVisualLayers.Base, out var index, false));
-            Assert.That(spriteSys.TryGetLayer((cGun, sprite), index, out var layer, false));
-            Assert.That(layer!.ActualRsi?.Path.ToString(), Does.Not.Contain("RainbowCat"));
-        });
 
         await pair.CleanReturnAsync();
     }

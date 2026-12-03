@@ -986,12 +986,12 @@
 # Особые обёртки — только админ-спавн (и тестовый ящик)
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollRainbowCat
-  name: "рулон плёнки «Радужный кот»"
-  description: Превращает любое оружие в кота-бластер со звёздочками, радугой и музыкой.
+  id: WeaponWrapRollCosmicRays
+  name: "рулон плёнки «Космос»"
+  description: Космос с разноцветными лучами и звёздами. Оружие стреляет звёздочками с радужным следом, а в двух руках играет музыка.
   components:
   - type: WeaponWrapItem
-    wrap: RainbowCat
+    wrap: CosmicRays
   - type: StaticPrice
     price: 5000
 
@@ -1089,7 +1089,7 @@
       - id: WeaponWrapRollNewYearSnowfall
       - id: WeaponWrapRollNewYearSpruce
       - id: WeaponWrapRollNewYearFrost
-      - id: WeaponWrapRollRainbowCat
+      - id: WeaponWrapRollCosmicRays
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

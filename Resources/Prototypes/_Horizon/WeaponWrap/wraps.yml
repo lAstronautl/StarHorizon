@@ -945,25 +945,27 @@
   metallic: true
   inhandColor: "#B8D4EC"
 
-# Особые обёртки: превращают оружие целиком (свой спрайт, звук, снаряды, музыка). Только вручную, не выпадают случайно.
+# Особые обёртки: кроме вида меняют снаряды, звук и музыку. Только вручную, не выпадают случайно.
 - type: weaponWrap
-  id: RainbowCat
-  name: weapon-wrap-rainbow-cat
-  # Любое оружие становится котом-бластером: стреляет звёздочками с радужным следом,
-  # своим «пиу», а в двух руках играет весёлая 8-бит мелодия.
-  primary: "#F4D4EA"
-  secondary: "#FF78C4"
-  inhandColor: "#F4D4EA"
-  transformSprite: _Horizon/Objects/Weapons/WeaponWraps/RainbowCat/cat.rsi
-  transformState: icon
+  id: CosmicRays
+  name: weapon-wrap-cosmic-rays
+  # Космос на корпусе: туманность, вращающиеся разноцветные лучи и мерцающие звёзды.
+  # Стреляет звёздочками с радужным следом, свой «пиу», в двух руках играет 8-бит мелодия.
+  pattern: Cosmos
+  primary: "#1A2458"
+  secondary: "#6A34B0"
+  tertiary: "#FFFFFF"
+  strength: 0.95
+  brightness: 1.4
+  inhandColor: "#2A2060"
   shotSound:
-    path: /Audio/_Horizon/Weapons/RainbowCat/shot.ogg
+    path: /Audio/_Horizon/Weapons/Cosmic/shot.ogg
   wieldMusic:
-    path: /Audio/_Horizon/Weapons/RainbowCat/theme.ogg
+    path: /Audio/_Horizon/Weapons/Cosmic/theme.ogg
     params:
       volume: -4
       maxDistance: 12
-  projectileSprite: _Horizon/Effects/rainbow_cat.rsi
+  projectileSprite: _Horizon/Effects/rainbow_star.rsi
   projectileState: star
   rainbowTrail: true
   randomPick: false

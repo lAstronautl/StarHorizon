@@ -485,7 +485,7 @@ void fragment()
             }
         }
     }
-    else if (pattern > 34.5)
+    else if (pattern < 35.5 && pattern > 34.5)
     {
         // Гирлянда: провисающий провод и мигающие разноцветные лампочки.
         highp float gy = mod(pix.y, 10.0);
@@ -498,6 +498,30 @@ void fragment()
             highp float step4 = floor(TIME * 2.0 + gh * 4.0);
             c = wrapHsv2Rgb(fract(gh + step4 * 0.25), 0.85, 1.0);
             glow = 0.95;
+        }
+    }
+    else if (pattern > 35.5)
+    {
+        // Космос: туманность, разноцветные лучи вращаются вокруг центра оружия, мерцают звёзды.
+        c = mix(primary, secondary, smoothstep(0.35, 0.75, wrapFbm(pix / 5.0 + vec2(TIME * 0.05, 0.0))));
+        highp vec2 cd = (local - vec2(0.5)) * 32.0;
+        highp float ca = (atan(cd.y, cd.x) / 6.2831853 + 0.5) * 8.0 + TIME * 0.15;
+        highp float ray = fract(ca);
+        if (ray < 0.3)
+        {
+            highp float fade = clamp(1.2 - length(cd) / 24.0, 0.5, 1.0);
+            c = mix(c, wrapHsv2Rgb(fract(floor(ca) / 8.0 + TIME * 0.05), 0.8, 1.0), fade);
+            glow = 0.85 * fade;
+        }
+        highp float ch = wrapHash(pix + vec2(4.1, 9.3));
+        if (ch > 0.93)
+        {
+            highp float ctw = 0.5 + 0.5 * sin(TIME * 3.5 + ch * 70.0);
+            if (ctw > 0.35)
+            {
+                c = tertiary;
+                glow = 0.9;
+            }
         }
     }
 

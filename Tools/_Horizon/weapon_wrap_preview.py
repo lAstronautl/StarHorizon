@@ -31,11 +31,11 @@ PATTERNS = {
     "Scanner": 24, "Pulse": 25, "Glitch": 26,
     "Scales": 27, "Chevron": 28, "Rain": 29,
     "Zigzag": 30, "Ripple": 31, "Tartan": 32, "Sparkle": 33,
-    "Starfall": 34, "Garland": 35,
+    "Starfall": 34, "Garland": 35, "Cosmos": 36,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -341,6 +341,19 @@ def wrap_shader(rgba, wrap, time=0.0):
         bc = hsv2rgb(hue, 0.85, 1.0)
         c = sel(bulb, bc, sel(wire, secondary, primary))
         glow = bulb * 0.95
+    elif pattern == 36:  # космос
+        c = mix(primary, secondary, smoothstep(0.35, 0.75, fbm(px / 5.0 + time * 0.05, py / 5.0))[..., None])
+        cx, cy = (uvx - 0.5) * 32.0, (uvy - 0.5) * 32.0
+        ca = (np.arctan2(cy, cx) / 6.2831853 + 0.5) * 8.0 + time * 0.15
+        ray = fract(ca) < 0.3
+        fade = np.clip(1.2 - np.hypot(cx, cy) / 24.0, 0.5, 1.0)
+        rc = hsv2rgb(fract(np.floor(ca) / 8.0 + time * 0.05), 0.8, 1.0)
+        c = sel(ray, mix(c, rc, fade[..., None]), c)
+        glow = np.where(ray, 0.85 * fade, 0.0)
+        ch = hash2(px + 4.1, py + 9.3)
+        star = (ch > 0.93) & (0.5 + 0.5 * np.sin(time * 3.5 + ch * 70.0) > 0.35)
+        c = sel(star, tertiary, c)
+        glow = np.where(star, 0.9, glow)
     else:
         c = np.broadcast_to(primary, rgb.shape)
 

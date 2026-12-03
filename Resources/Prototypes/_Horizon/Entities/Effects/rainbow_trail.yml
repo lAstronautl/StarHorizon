@@ -1,11 +1,11 @@
-# _Horizon: кусок радужного следа за снарядами особой обёртки «Радужный кот».
+# _Horizon: кусок радужного следа за снарядами особой обёртки «Космос».
 # Спавнится только на клиенте (RainbowTrailSystem), гаснет и удаляется сам.
 - type: entity
   id: RainbowTrailSegment
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _Horizon/Effects/rainbow_cat.rsi
+    sprite: _Horizon/Effects/rainbow_star.rsi
     state: trail
     drawdepth: BelowMobs
     shader: unshaded

@@ -108,4 +108,4 @@ weapon-wrap-newyear-gift = Новый год: Подарок
 weapon-wrap-newyear-snowfall = Новый год: Снегопад
 weapon-wrap-newyear-spruce = Новый год: Ёлка
 weapon-wrap-newyear-frost = Новый год: Мороз
-weapon-wrap-rainbow-cat = Радужный кот
+weapon-wrap-cosmic-rays = Космос
