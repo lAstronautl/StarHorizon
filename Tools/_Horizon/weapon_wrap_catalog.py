@@ -24,7 +24,7 @@ ROLLS = wp.ROOT / "Resources" / "Prototypes" / "_Horizon" / "Entities" / "Object
 GROUPS = [
     ("solid", "Однотонные", "Сплошной цвет и градиенты, в том числе металлик.", {0, 4}),
     ("camo", "Камуфляж", "Пятнистый и цифровой камуфляж.", {1, 6}),
-    ("pattern", "Узоры", "Полосы, мрамор, пятна, соты, ромбы и другие рисунки.", {2, 3, 7, 9, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23}),
+    ("pattern", "Узоры", "Полосы, мрамор, пятна, соты, ромбы и другие рисунки.", {2, 3, 7, 9, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23, 27, 28}),
     ("animated", "Анимированные", "Узор движется прямо на оружии.", wp.ANIMATED),
 ]
 
@@ -35,6 +35,7 @@ PATTERN_RU = {
     "Damascus": "дамаск", "Galaxy": "галактика", "Circuit": "микросхема", "Checker": "шахматка", "Lava": "лава",
     "Split": "раскол", "Hex": "соты", "Voronoi": "разлом", "Ribs": "рёбра", "Diamond": "ромбы", "Smoke": "дым",
     "Scanner": "сканер", "Pulse": "пульс", "Glitch": "глитч",
+    "Scales": "чешуя", "Chevron": "шевроны", "Rain": "цифровой дождь",
 }
 
 
@@ -97,6 +98,8 @@ def hexcol(arr):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+PIXEL_DESC = ("Тематические скины в пиксельном стиле: у каждого своя палитра из 8 цветов (4 тона корпуса и 4 тона "
+              "акцента для диодов и узора) и свой рисунок — как ручная перекраска, но для любого оружия.")
 RECOLOR_DESC = ("Перекраска в цвета АнКо: серый корпус становится чёрным, белые детали и зелёные диоды — красными. "
                 "Остальные цвета не меняются, объём и блики сохраняются.")
 REMAP_RU = {"Gray": "серый", "White": "белый", "Red": "красный", "Yellow": "жёлтый", "Green": "зелёный", "Blue": "синий"}
@@ -212,6 +215,7 @@ def main():
 
     # (ключ фильтра, заголовок, описание, узоры, набор оружия, только АнКо)
     plan = [(k, t, d, pats, wp.GUNS, "base") for k, t, d, pats in GROUPS]
+    plan += [("pixel", f"Пиксельные · {t}", PIXEL_DESC, pats, wp.GUNS, "pixel") for _, t, _, pats in GROUPS]
     plan += [("anco-style", f"Стиль АнКо · {t}", STYLE_DESC, pats, wp.GUNS, "style") for _, t, _, pats in GROUPS]
     plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, "anco") for _, t, _, pats in GROUPS]
     plan.insert(len(GROUPS), ("recolor", "Перекраска · обычное оружие", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS, "recolor"))
@@ -220,6 +224,8 @@ def main():
     def line(w):
         if w["recolor"]:
             return "recolor"
+        if w["pixel"]:
+            return "pixel"
         return "anco" if w["anco"] else ("style" if w["style"] else "base")
 
     sections = []
@@ -279,6 +285,7 @@ def main():
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
         f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
+        '<button class="chip" type="button" data-group="pixel" aria-pressed="false">Пиксельные</button>' + \
         '<button class="chip" type="button" data-group="anco-style" aria-pressed="false">Стиль АнКо</button>' + \
         '<button class="chip" type="button" data-group="anco" aria-pressed="false">Оружие АнКо</button>'
     n_anim = sum(1 for w in wraps if w["pattern"] in wp.ANIMATED)

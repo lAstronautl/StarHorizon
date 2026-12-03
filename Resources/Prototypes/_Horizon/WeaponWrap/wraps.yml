@@ -646,3 +646,145 @@
   paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
   paletteAccent: ["#6A0D0D", "#9E0000", "#DA2626", "#F05A5A"]
   inhandColor: "#3E2A2E"
+
+# Пиксельные тематические скины: палитровый режим (4 тона корпуса + 4 тона акцента) и свой узор у каждого.
+
+- type: weaponWrap
+  id: PixelNanotrasen
+  name: weapon-wrap-pixel-nanotrasen
+  pattern: Solid
+  primary: "#1F3461"
+  trim: "#C8E1FF"
+  paletteBody: ["#14213D", "#1F3461", "#2E4C8A", "#4A6FB5"]
+  paletteAccent: ["#5C8FD6", "#8DB8F0", "#C8E1FF", "#FFFFFF"]
+  inhandColor: "#8DB8F0"
+
+- type: weaponWrap
+  id: PixelCybersun
+  name: weapon-wrap-pixel-cybersun
+  pattern: Circuit
+  primary: "#3F3D48"
+  secondary: "#E0A830"
+  tertiary: "#FFE08A"
+  paletteBody: ["#2C2B33", "#3F3D48", "#55525F", "#706C7D"]
+  paletteAccent: ["#6B4A12", "#A8741C", "#E0A830", "#FFE08A"]
+  inhandColor: "#A8741C"
+
+- type: weaponWrap
+  id: PixelToxic
+  name: weapon-wrap-pixel-toxic
+  pattern: Waves
+  primary: "#1C2E16"
+  secondary: "#7BC41A"
+  tertiary: "#B4F03A"
+  paletteBody: ["#0F1A0C", "#1C2E16", "#2B4421", "#3E5E2E"]
+  paletteAccent: ["#4F8A10", "#7BC41A", "#B4F03A", "#E6FF9A"]
+  inhandColor: "#7BC41A"
+
+- type: weaponWrap
+  id: PixelGlacier
+  name: weapon-wrap-pixel-glacier
+  pattern: Voronoi
+  primary: "#9DB8C6"
+  secondary: "#2FA4D8"
+  tertiary: "#D6E8F0"
+  paletteBody: ["#3D5566", "#6A8798", "#9DB8C6", "#D6E8F0"]
+  paletteAccent: ["#1B6F9A", "#2FA4D8", "#7FDBFF", "#E8FBFF"]
+  inhandColor: "#2FA4D8"
+
+- type: weaponWrap
+  id: PixelRaider
+  name: weapon-wrap-pixel-raider
+  pattern: Chevron
+  primary: "#4A3A22"
+  secondary: "#E07A2A"
+  paletteBody: ["#2E2416", "#4A3A22", "#6E5834", "#9A7E4E"]
+  paletteAccent: ["#7A3A0E", "#B5561A", "#E07A2A", "#FFB061"]
+  inhandColor: "#B5561A"
+
+- type: weaponWrap
+  id: PixelNeon
+  name: weapon-wrap-pixel-neon
+  pattern: Glitch
+  primary: "#1F1236"
+  secondary: "#FF6BEA"
+  tertiary: "#FFC4F7"
+  paletteBody: ["#120A1F", "#1F1236", "#2E1B52", "#42286F"]
+  paletteAccent: ["#8A1A8C", "#D12FC8", "#FF6BEA", "#FFC4F7"]
+  inhandColor: "#D12FC8"
+
+- type: weaponWrap
+  id: PixelPlasma
+  name: weapon-wrap-pixel-plasma
+  pattern: Rain
+  primary: "#0F2236"
+  secondary: "#19B8C8"
+  tertiary: "#D8FDFF"
+  paletteBody: ["#081420", "#0F2236", "#18334F", "#24496E"]
+  paletteAccent: ["#0E7C8C", "#19B8C8", "#5CF2FF", "#D8FDFF"]
+  inhandColor: "#19B8C8"
+
+- type: weaponWrap
+  id: PixelHive
+  name: weapon-wrap-pixel-hive
+  pattern: Hex
+  primary: "#2A2210"
+  secondary: "#F5B800"
+  paletteBody: ["#16120A", "#2A2210", "#3E3216", "#56461E"]
+  paletteAccent: ["#8A5A00", "#C98A00", "#F5B800", "#FFE36B"]
+  inhandColor: "#C98A00"
+
+- type: weaponWrap
+  id: PixelMagma
+  name: weapon-wrap-pixel-magma
+  pattern: Lava
+  primary: "#24120C"
+  secondary: "#D14600"
+  tertiary: "#FFD36B"
+  paletteBody: ["#140A08", "#24120C", "#361A12", "#4C2618"]
+  paletteAccent: ["#8A1E00", "#D14600", "#FF8A1E", "#FFD36B"]
+  inhandColor: "#D14600"
+
+- type: weaponWrap
+  id: PixelRoyal
+  name: weapon-wrap-pixel-royal
+  pattern: Marble
+  primary: "#2B1840"
+  secondary: "#E8BE4A"
+  tertiary: "#3F2459"
+  paletteBody: ["#1A0E26", "#2B1840", "#3F2459", "#573479"]
+  paletteAccent: ["#7A5A14", "#B88A24", "#E8BE4A", "#FFF0A6"]
+  inhandColor: "#B88A24"
+
+- type: weaponWrap
+  id: PixelSerpent
+  name: weapon-wrap-pixel-serpent
+  pattern: Scales
+  primary: "#143024"
+  secondary: "#4FB04F"
+  tertiary: "#9BE36A"
+  paletteBody: ["#0C1A14", "#143024", "#1E4636", "#2C624C"]
+  paletteAccent: ["#2F7A3A", "#4FB04F", "#9BE36A", "#E4FFB8"]
+  inhandColor: "#4FB04F"
+
+- type: weaponWrap
+  id: PixelPhantom
+  name: weapon-wrap-pixel-phantom
+  pattern: Scanner
+  primary: "#33363E"
+  secondary: "#D6DCE4"
+  tertiary: "#FFFFFF"
+  paletteBody: ["#1E2026", "#33363E", "#4C515B", "#6B717C"]
+  paletteAccent: ["#B8C0CC", "#D6DCE4", "#EEF2F6", "#FFFFFF"]
+  inhandColor: "#D6DCE4"
+
+- type: weaponWrap
+  id: PixelPolar
+  name: weapon-wrap-pixel-polar
+  pattern: Camo
+  primary: "#D3DAE0"
+  secondary: "#545F69"
+  tertiary: "#A9B4BC"
+  paletteBody: ["#7E8A94", "#A9B4BC", "#D3DAE0", "#F4F7F9"]
+  paletteAccent: ["#3A434C", "#545F69", "#6E7A85", "#8C98A2"]
+  inhandColor: "#545F69"

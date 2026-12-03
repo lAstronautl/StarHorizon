@@ -651,6 +651,137 @@
       - id: AnCoCounselorGun
       - id: WeaponLaserMinigunAnCo
 
+# Пиксельные тематические скины
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelNanotrasen
+  name: "рулон плёнки «Нанотрейзен»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelNanotrasen
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelCybersun
+  name: "рулон плёнки «Киберсан»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelCybersun
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelToxic
+  name: "рулон плёнки «Токсин»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelToxic
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelGlacier
+  name: "рулон плёнки «Ледник»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelGlacier
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelRaider
+  name: "рулон плёнки «Рейдер пустоши»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelRaider
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelNeon
+  name: "рулон плёнки «Неон»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelNeon
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelPlasma
+  name: "рулон плёнки «Плазма»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelPlasma
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelHive
+  name: "рулон плёнки «Улей»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelHive
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelMagma
+  name: "рулон плёнки «Магма»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelMagma
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelRoyal
+  name: "рулон плёнки «Королевский»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelRoyal
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelSerpent
+  name: "рулон плёнки «Змей»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelSerpent
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelPhantom
+  name: "рулон плёнки «Фантом»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelPhantom
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelPolar
+  name: "рулон плёнки «Полярник»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelPolar
+  - type: StaticPrice
+    price: 600
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -712,6 +843,19 @@
       - id: WeaponWrapRollAnCoStyleScanner
       - id: WeaponWrapRollAnCoStylePulse
       - id: WeaponWrapRollAnCoStyleGlitch
+      - id: WeaponWrapRollPixelNanotrasen
+      - id: WeaponWrapRollPixelCybersun
+      - id: WeaponWrapRollPixelToxic
+      - id: WeaponWrapRollPixelGlacier
+      - id: WeaponWrapRollPixelRaider
+      - id: WeaponWrapRollPixelNeon
+      - id: WeaponWrapRollPixelPlasma
+      - id: WeaponWrapRollPixelHive
+      - id: WeaponWrapRollPixelMagma
+      - id: WeaponWrapRollPixelRoyal
+      - id: WeaponWrapRollPixelSerpent
+      - id: WeaponWrapRollPixelPhantom
+      - id: WeaponWrapRollPixelPolar
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

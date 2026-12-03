@@ -6,7 +6,8 @@
 // 0 = сплошной, 1 = камуфляж, 2 = полосы (тигр), 3 = карбон, 4 = градиент, 5 = голограмма,
 // 6 = цифровой камуфляж, 7 = волны, 8 = пламя, 9 = мрамор, 10 = леопард, 11 = брызги,
 // 12 = предупреждающие полосы, 13 = дамаск, 14 = галактика, 15 = микросхема, 16 = шахматка, 17 = лава,
-// 18 = раскол, 19 = соты, 20 = разлом, 21 = рёбра, 22 = ромбы, 23 = дым, 24 = сканер, 25 = пульс, 26 = глитч
+// 18 = раскол, 19 = соты, 20 = разлом, 21 = рёбра, 22 = ромбы, 23 = дым, 24 = сканер, 25 = пульс, 26 = глитч,
+// 27 = чешуя, 28 = шевроны, 29 = цифровой дождь
 
 uniform highp vec3 primary;
 uniform highp vec3 secondary;
@@ -331,7 +332,7 @@ void fragment()
         c = mix(primary, secondary, beat * 0.7 * smoothstep(0.3, 0.7, l));
         glow = beat * 0.6 * smoothstep(0.4, 0.8, l);
     }
-    else if (pattern > 25.5)
+    else if (pattern < 26.5 && pattern > 25.5)
     {
         highp float tick = floor(TIME * 6.0);
         bool rowon = wrapHash(vec2(pix.y, tick + 3.0)) > 0.55;
@@ -342,6 +343,51 @@ void fragment()
         {
             c = h > 0.8 ? secondary : tertiary;
             glow = 0.85;
+        }
+    }
+    else if (pattern < 27.5 && pattern > 26.5)
+    {
+        // Чешуя: ряды полукруглых пластин со сдвигом через ряд.
+        highp float row = floor(pix.y / 3.0);
+        highp vec2 f = vec2(fract((pix.x + mod(row, 2.0) * 2.0) / 4.0) - 0.5, fract(pix.y / 3.0));
+        highp float d = length(vec2(f.x, f.y * 0.75));
+        if (abs(d - 0.5) < 0.12)
+        {
+            c = secondary;
+            glow = 0.5;
+        }
+        else if (d < 0.25 && f.y < 0.5)
+        {
+            c = tertiary;
+        }
+    }
+    else if (pattern < 28.5 && pattern > 27.5)
+    {
+        // Шевроны вдоль оружия.
+        highp float t = pix.x + abs(mod(pix.y, 8.0) - 4.0);
+        if (fract(t / 8.0) < 0.25)
+        {
+            c = secondary;
+            glow = 0.6;
+        }
+    }
+    else if (pattern > 28.5)
+    {
+        // Цифровой дождь: светящиеся капли стекают по случайным столбцам.
+        if (wrapHash(vec2(pix.x, 7.0)) > 0.5)
+        {
+            highp float speed = 0.35 + wrapHash(vec2(pix.x, 3.0)) * 0.45;
+            highp float yy = fract(wrapHash(vec2(pix.x, 11.0)) - pix.y / 14.0 + TIME * speed);
+            if (yy < 0.04)
+            {
+                c = tertiary;
+                glow = 0.95;
+            }
+            else if (yy < 0.3)
+            {
+                c = secondary;
+                glow = 0.8 * (1.0 - yy / 0.3);
+            }
         }
     }
 
@@ -440,7 +486,9 @@ void fragment()
             {
                 // Корпус и красные части корпуса — тёмная шкала; узор и кант — красная шкала того же тона.
                 highp float idx = redHue ? wrapStep3(pmx, 0.3, 0.47, 0.62) : wrapStep3(lum, 0.135, 0.24, 0.375);
-                bool red = c.r - max(c.g, c.b) > 0.2;
+                // Узор уходит в акцентную шкалу, если его цвет ближе к второму цвету, чем к основному.
+                highp float spread = length(secondary - primary);
+                bool red = spread > 0.05 && length(c - primary) > 0.5 * spread;
                 if (red && glow > 0.5)
                     idx = min(idx + 1.0, 3.0);
                 if (edge > 0.5)

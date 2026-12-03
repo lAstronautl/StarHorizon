@@ -29,10 +29,11 @@ PATTERNS = {
     "Hazard": 12, "Damascus": 13, "Galaxy": 14, "Circuit": 15, "Checker": 16, "Lava": 17,
     "Split": 18, "Hex": 19, "Voronoi": 20, "Ribs": 21, "Diamond": 22, "Smoke": 23,
     "Scanner": 24, "Pulse": 25, "Glitch": 26,
+    "Scales": 27, "Chevron": 28, "Rain": 29,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -266,6 +267,28 @@ def wrap_shader(rgba, wrap, time=0.0):
         h = hash2(seg + py * 13.0, tick)
         c = sel(rowon & (h > 0.8), secondary, sel(rowon & (h > 0.72), tertiary, primary))
         glow = (rowon & (h > 0.72)) * 0.85
+    elif pattern == 27:  # чешуя
+        row = np.floor(py / 3.0)
+        fx = fract((px + np.mod(row, 2.0) * 2.0) / 4.0) - 0.5
+        fy = fract(py / 3.0)
+        d = np.hypot(fx, fy * 0.75)
+        line = np.abs(d - 0.5) < 0.12
+        inner = ~line & (d < 0.25) & (fy < 0.5)
+        c = sel(line, secondary, sel(inner, tertiary, primary))
+        glow = line * 0.5
+    elif pattern == 28:  # шевроны
+        t = px + np.abs(np.mod(py, 8.0) - 4.0)
+        band = fract(t / 8.0) < 0.25
+        c = sel(band, secondary, primary)
+        glow = band * 0.6
+    elif pattern == 29:  # цифровой дождь
+        on = hash2(px, 7.0) > 0.5
+        speed = 0.35 + hash2(px, 3.0) * 0.45
+        yy = fract(hash2(px, 11.0) - py / 14.0 + time * speed)
+        head = on & (yy < 0.04)
+        tail = on & ~head & (yy < 0.3)
+        c = sel(head, tertiary, sel(tail, secondary, primary))
+        glow = np.where(head, 0.95, np.where(tail, 0.8 * (1.0 - yy / 0.3), 0.0))
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
@@ -368,7 +391,8 @@ def palette_quantize(rgb, lum, c, glow, edge, wrap, out):
     if wrap["strength"] > 0:
         bodym = visible & ~diode & ~rdiode
         idx = np.where(red_hue, step3(pmx, 0.3, 0.47, 0.62), step3(lum, 0.135, 0.24, 0.375))
-        red = (c[..., 0] - np.maximum(c[..., 1], c[..., 2])) > 0.2
+        spread = np.linalg.norm(wrap["secondary"] - wrap["primary"])
+        red = (spread > 0.05) & (np.linalg.norm(c - wrap["primary"], axis=-1) > 0.5 * spread)
         glow = np.broadcast_to(glow, lum.shape)
         idx = np.where(red & (glow > 0.5), np.minimum(idx + 1, 3), idx)
         e = edge > 0.5
@@ -413,6 +437,7 @@ def load_wraps():
             "accent": hex_color(p["accent"]) if "accent" in p else None,
             "anco": "accent" in p,
             "style": p["id"].startswith("AnCoStyle"),
+            "pixel": p["id"].startswith("Pixel"),
             "trim": hex_color(p["trim"]) if "trim" in p else None,
             "remap": {k: hex_color(v) for k, v in (p.get("remap") or {}).items()},
             "recolor": bool(p.get("remap")) and not p["id"].startswith("AnCoStyle"),
@@ -609,7 +634,11 @@ def main():
     anco = [w for w in wraps if w["anco"]]
     style = [w for w in wraps if w["style"]]
     recolor = [w for w in wraps if w["recolor"]]
-    rest = [w for w in wraps if not w["anco"] and not w["style"] and not w["recolor"]]
+    pixel = [w for w in wraps if w["pixel"]]
+    rest = [w for w in wraps if not w["anco"] and not w["style"] and not w["recolor"] and not w["pixel"]]
+    if pixel:
+        build_grid(pixel).save(out.with_name(out.stem + "_pixel.png"))
+        build_animated_gif(pixel, out.with_name(out.stem + "_pixel_animated.gif"))
     if recolor:
         build_grid(recolor).save(out.with_name(out.stem + "_recolor.png"))
         build_grid(recolor, GUNS_ANCO).save(out.with_name(out.stem + "_recolor_anco.png"))

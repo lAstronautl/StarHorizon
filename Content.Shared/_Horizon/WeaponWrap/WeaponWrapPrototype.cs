@@ -139,6 +139,9 @@ public enum WeaponWrapPattern : byte
     Scanner = 24,
     Pulse = 25,
     Glitch = 26,
+    Scales = 27,
+    Chevron = 28,
+    Rain = 29,
 }
 
 /// <summary>
