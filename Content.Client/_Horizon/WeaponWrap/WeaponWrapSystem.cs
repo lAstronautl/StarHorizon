@@ -245,6 +245,9 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         shader.SetParameter("strength", accentOnly ? 0f : wrap.Strength);
         shader.SetParameter("brightness", wrap.Brightness);
         shader.SetParameter("alpha", wrap.Alpha);
+        shader.SetParameter("patternScale", wrap.PatternScale);
+        shader.SetParameter("detail", wrap.Detail);
+        shader.SetParameter("flatten", accentOnly ? 0f : wrap.Flatten);
         shader.SetParameter("trim", ToVec3(wrap.Trim ?? Color.White));
         shader.SetParameter("trimMode", wrap.Trim != null && !accentOnly ? 1f : 0f);
         shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));

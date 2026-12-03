@@ -366,6 +366,7 @@
   strength: 0.95
   brightness: 1.2
   metallic: true
+  flatten: 0.6
   inhandColor: "#D4A420"
 
 - type: weaponWrap
@@ -375,6 +376,9 @@
   primary: "#06161A"
   secondary: "#14A8A0"
   tertiary: "#B0FFF0"
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#0E5A58"
 
 - type: weaponWrap
@@ -386,6 +390,9 @@
   tertiary: "#FFF4C8"
   trim: "#F0B020"
   metallic: true
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#9AC4E8"
 
 - type: weaponWrap
@@ -395,6 +402,9 @@
   primary: "#A8B4C4"
   secondary: "#D8E2EE"
   tertiary: "#FFFFFF"
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#B8C4D0"
 
 - type: weaponWrap
@@ -406,6 +416,9 @@
   tertiary: "#A070FF"
   strength: 0.95
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#4A1A90"
 
 - type: weaponWrap
@@ -416,6 +429,9 @@
   secondary: "#F0E060"
   tertiary: "#B070FF"
   strength: 0.95
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.6
   inhandColor: "#3A3060"
 
 - type: weaponWrap
@@ -427,6 +443,9 @@
   tertiary: "#C070FF"
   strength: 0.95
   brightness: 1.2
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.3
   inhandColor: "#2A1A70"
 
 - type: weaponWrap
@@ -436,6 +455,9 @@
   primary: "#2A3CA8"
   secondary: "#9AC0FF"
   tertiary: "#E8E0FF"
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#3A50A8"
 
 - type: weaponWrap
@@ -453,6 +475,9 @@
   primary: "#30D8B0"
   secondary: "#20A8D8"
   tertiary: "#B0FFF0"
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#30C0C0"
 
 - type: weaponWrap
@@ -462,6 +487,9 @@
   primary: "#C8CACE"
   secondary: "#9A9CA4"
   tertiary: "#3A3C44"
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.6
   inhandColor: "#B8BAC0"
 
 - type: weaponWrap
@@ -471,6 +499,9 @@
   primary: "#2A2C30"
   secondary: "#0A0A0C"
   metallic: true
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#2A2C30"
 
 - type: weaponWrap
@@ -482,6 +513,9 @@
   tertiary: "#3060FF"
   strength: 0.95
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#2A8070"
 
 - type: weaponWrap
@@ -493,6 +527,9 @@
   tertiary: "#FFE060"
   strength: 0.95
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#F06010"
 
 - type: weaponWrap
@@ -504,6 +541,9 @@
   tertiary: "#1A0804"
   strength: 0.95
   brightness: 1.6
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#E06010"
 
 - type: weaponWrap
@@ -514,6 +554,9 @@
   secondary: "#FF70E0"
   tertiary: "#FFFFFF"
   alpha: 0.6
+  patternScale: 0.6667
+  detail: 3
+  flatten: 0.4
   inhandColor: "#B0A0E0"
 
 - type: weaponWrap
@@ -524,6 +567,7 @@
   trim: "#F0A030"
   metallic: true
   brightness: 1.35
+  flatten: 0.4
   inhandColor: "#FFF0D0"
 
 - type: weaponWrap
@@ -533,6 +577,9 @@
   primary: "#1E1E20"
   secondary: "#0A0A0C"
   metallic: true
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#1A1A1C"
 
 - type: weaponWrap
@@ -544,6 +591,9 @@
   tertiary: "#3050FF"
   strength: 0.95
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#5A1A50"
 
 - type: weaponWrap
@@ -554,6 +604,9 @@
   secondary: "#3AF0D0"
   tertiary: "#E0FFFF"
   alpha: 0.75
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.4
   inhandColor: "#A0D0E8"
 
 - type: weaponWrap
@@ -563,6 +616,9 @@
   primary: "#E8E8EC"
   secondary: "#8A8C94"
   metallic: true
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#D0D0D8"
 
 - type: weaponWrap
@@ -572,6 +628,9 @@
   primary: "#1A1A1C"
   secondary: "#2A2A2E"
   tertiary: "#8A8A90"
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.6
   inhandColor: "#202024"
 
 - type: weaponWrap
@@ -581,6 +640,7 @@
   primary: "#C8D0E0"
   alpha: 0.4
   trim: "#FFFFFF"
+  flatten: 0.4
   inhandColor: "#C8D0E0"
 
 - type: weaponWrap
@@ -591,6 +651,9 @@
   secondary: "#A0F020"
   tertiary: "#E8FF80"
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#70C018"
 
 - type: weaponWrap
@@ -599,6 +662,9 @@
   pattern: Psychedelic
   primary: "#100818"
   strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#A04080"
 
 - type: weaponWrap
@@ -609,6 +675,7 @@
   trim: "#F07A20"
   accent: "#F07A20"
   brightness: 1.1
+  flatten: 0.4
   inhandColor: "#3A2A20"
 
 - type: weaponWrap
@@ -620,6 +687,9 @@
   tertiary: "#E0FFFF"
   alpha: 0.75
   strength: 0.95
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.4
   inhandColor: "#2A80B0"
 
 - type: weaponWrap
@@ -629,6 +699,7 @@
   primary: "#3A90FF"
   alpha: 0.55
   brightness: 1.3
+  flatten: 0.4
   inhandColor: "#3A90FF"
 
 - type: weaponWrap
@@ -639,6 +710,9 @@
   secondary: "#5A20E0"
   tertiary: "#A070FF"
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#3A1A90"
 
 - type: weaponWrap
@@ -647,6 +721,7 @@
   pattern: Mesh
   primary: "#141414"
   secondary: "#2C2C2C"
+  flatten: 0.5
   inhandColor: "#1C1C1C"
 
 - type: weaponWrap
@@ -657,6 +732,9 @@
   secondary: "#20E040"
   tertiary: "#A01010"
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#105A20"
 
 - type: weaponWrap
@@ -667,6 +745,9 @@
   secondary: "#2A1060"
   tertiary: "#C0A0FF"
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#5A30B0"
 
 - type: weaponWrap
@@ -678,7 +759,51 @@
   tertiary: "#FFA0F0"
   strength: 0.95
   brightness: 1.2
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
   inhandColor: "#801060"
+
+- type: weaponWrap
+  id: PopHalftone
+  name: weapon-wrap-pop-halftone
+  pattern: Halftone
+  primary: "#0C0610"
+  secondary: "#E050F0"
+  tertiary: "#40F0C0"
+  strength: 0.95
+  brightness: 1.15
+  patternScale: 0.6667
+  detail: 3
+  flatten: 0.5
+  inhandColor: "#C040D0"
+
+- type: weaponWrap
+  id: NightInk
+  name: weapon-wrap-night-ink
+  pattern: Ink
+  primary: "#08060C"
+  secondary: "#E030F0"
+  tertiary: "#3040FF"
+  strength: 0.95
+  patternScale: 0.6
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#301040"
+
+- type: weaponWrap
+  id: CrimsonGrid
+  name: weapon-wrap-crimson-grid
+  pattern: Tiles
+  primary: "#7A0808"
+  secondary: "#300202"
+  tertiary: "#FF2020"
+  strength: 0.95
+  metallic: true
+  patternScale: 0.5
+  detail: 2
+  flatten: 0.6
+  inhandColor: "#900A0A"
 
 # Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
 

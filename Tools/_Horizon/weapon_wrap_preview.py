@@ -35,6 +35,7 @@ PATTERNS = {
     "Frost": 39, "NeonGrid": 40, "Scanlines": 41,
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
     "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
+    "Halftone": 53, "Ink": 54,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
@@ -112,14 +113,29 @@ def sel(cond, a, b):
     return np.where(cond[..., None], a, b)
 
 
-def wrap_shader(rgba, wrap, time=0.0):
-    """rgba: float32 HxWx4 в [0,1]. Возвращает перекрашенный HxWx4."""
+def preview_up(wrap):
+    """Во сколько раз считать превью: при detail > 1 узор мельче пикселя спрайта (в игре мир рисуется примерно ×3)."""
+    return 3 if wrap is not None and wrap.get("detail", 1.0) > 1.0 else 1
+
+
+def upscale(arr, up):
+    return arr if up == 1 else np.repeat(np.repeat(arr, up, 0), up, 1)
+
+
+def wrap_shader(rgba, wrap, time=0.0, up=1):
+    """rgba: float32 HxWx4 в [0,1]. Возвращает перекрашенный HxWx4 (в up раз больше)."""
+    src = rgba
+    rgba = upscale(rgba, up)
     h, w = rgba.shape[:2]
     rgb = rgba[..., :3]
-    # pix = floor(UV / TEXTURE_PIXEL_SIZE); uv2 = UV2 (локальные координаты кадра)
-    py, px = np.mgrid[0:h, 0:w].astype(np.float64)
-    uvx = (px + 0.5) / w
-    uvy = (py + 0.5) / h
+    # texel = UV / TEXTURE_PIXEL_SIZE; uv2 = UV2 (локальные координаты кадра)
+    ty, tx = (np.mgrid[0:h, 0:w].astype(np.float64) + 0.5) / up
+    uvx = tx / (w / up)
+    uvy = ty / (h / up)
+    det = max(wrap.get("detail", 1.0), 0.25)
+    scl = max(wrap.get("scale", 1.0), 0.05)
+    px = np.floor(tx * det) / det / scl
+    py = np.floor(ty * det) / det / scl
 
     primary, secondary, tertiary = wrap["primary"], wrap["secondary"], wrap["tertiary"]
     pattern = wrap["pattern"]
@@ -358,7 +374,7 @@ def wrap_shader(rgba, wrap, time=0.0):
         c = sel(star, tertiary, c)
         glow = np.where(star, 0.9, glow)
     elif pattern == 37:  # чёрная дыра
-        bx, by = (uvx - 0.5) * 32.0, (uvy - 0.5) * 32.0
+        bx, by = (uvx - 0.5) * 32.0 / scl, (uvy - 0.5) * 32.0 / scl
         br = np.hypot(bx, by)
         barm = fract((np.arctan2(by, bx) / 6.2831853) * 3.0 + np.log(br + 1.0) * 1.3 - time * 0.35) < 0.28
         c = sel(barm, secondary, primary)
@@ -470,6 +486,20 @@ def wrap_shader(rgba, wrap, time=0.0):
         glow = hi * 0.7
     elif pattern == 52:  # сетка
         c = sel(np.mod(px + py, 2.0) < 1.0, secondary, primary)
+    elif pattern == 53:  # полутон
+        hd = np.hypot(np.mod(px, 3.0) - 1.0, np.mod(py, 3.0) - 1.0)
+        hr = smoothstep(0.3, 0.75, fbm(px / 6.0 + 2.3, py / 6.0 + 8.1)) * 1.8
+        c = mix(secondary, tertiary, smoothstep(0.55, 0.95, uvy + (vnoise(px / 5.0, py / 5.0) - 0.5) * 0.4)[..., None])
+        dot = hd < hr
+        c = sel(dot, primary, c)
+        glow = np.where(dot, 0.0, 0.45)
+    elif pattern == 54:  # чернила
+        ia = fbm(px / 3.0 + 6.1, py / 3.0 + 2.7)
+        ib = vnoise(px / 7.0 + 31.0, py / 7.0 + 4.0)
+        red = np.array([secondary[0], secondary[1] * 0.4, secondary[2] * 0.3]) * 0.75
+        blot = ia > 0.58
+        c = sel(blot, sel(ib < 0.4, secondary, sel(ib < 0.72, tertiary, red)), primary)
+        glow = blot * 0.55
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
@@ -482,18 +512,19 @@ def wrap_shader(rgba, wrap, time=0.0):
         spec = (l ** 3.0) * 0.75
         res = res * (0.75 + 0.35 * l[..., None]) + spec[..., None] * mix(np.ones(3), c, 0.35)
 
+    res = mix(res, c * (0.6 + 0.55 * l[..., None]), wrap.get("flatten", 0.0))
     res = mix(res, c * (0.75 + 0.45 * l[..., None]), glow[..., None])
 
     edge = np.zeros_like(lum)
     if wrap.get("trim") is not None and wrap["strength"] > 0:
         # кант: пиксели заметно ярче непрозрачных соседей
-        a = rgba[..., 3]
-        lw = lum * a
+        a = src[..., 3]
+        lw = (src[..., :3] @ LUMA) * a
         pad_l = np.pad(lw, 1)
         pad_a = np.pad(a, 1)
         nsum = pad_l[1:-1, 2:] + pad_l[1:-1, :-2] + pad_l[2:, 1:-1] + pad_l[:-2, 1:-1]
         ncnt = pad_a[1:-1, 2:] + pad_a[1:-1, :-2] + pad_a[2:, 1:-1] + pad_a[:-2, 1:-1]
-        edge = smoothstep(0.1, 0.2, lum - nsum / np.maximum(ncnt, 1.0)) * smoothstep(0.45, 0.65, l)
+        edge = upscale(smoothstep(0.1, 0.2, (src[..., :3] @ LUMA) - nsum / np.maximum(ncnt, 1.0)), up) * smoothstep(0.45, 0.65, l)
         glow_trim = np.clip(wrap["trim"] * (0.85 + 0.4 * l[..., None]) + np.maximum(l - 0.85, 0.0)[..., None], 0.0, 1.0)
         res = mix(res, glow_trim, (edge * 0.9)[..., None])
 
@@ -649,6 +680,9 @@ def load_wraps():
             "music": bool(p.get("wieldMusic")),
             "shot_sound": bool(p.get("shotSound")),
             "alpha": float(p.get("alpha", 1.0)),
+            "scale": float(p.get("patternScale", 1.0)),
+            "detail": float(p.get("detail", 1.0)),
+            "flatten": float(p.get("flatten", 0.0)),
             "trail_colors": bool(p.get("trailColors")),
             "special_every": int(p.get("specialEvery", 0)),
             "hit_glitch": bool(p.get("hitGlitch")),
@@ -706,25 +740,27 @@ def render_gun(gun, wrap, time=0.0, skins=True):
     rsi, base, mag = gun[1], gun[2], gun[3]
     if wrap is not None and wrap.get("transform"):
         return transform_frame(wrap, time)
+    up = preview_up(wrap)
     custom = skin_state(gun, wrap, base) if skins else None
     if custom is not None:
-        arr = custom
+        arr = upscale(custom, up)
     else:
         arr = load_state(rsi, base)
-        if wrap is not None:
-            arr = wrap_shader(arr, wrap, time)
+        arr = wrap_shader(arr, wrap, time, up) if wrap is not None else upscale(arr, up)
     img = to_img(arr)
     if mag:
         custom = skin_state(gun, wrap, mag) if skins else None
         m = load_state(rsi, mag)
         if custom is not None:
-            m = custom
+            m = upscale(custom, up)
         elif wrap is not None and wrap.get("palette_body") is not None:
             # палитровый режим: магазин и свечение красятся целиком
-            m = wrap_shader(m, wrap, time)
+            m = wrap_shader(m, wrap, time, up)
         elif wrap is not None and (wrap.get("accent") is not None or wrap.get("remap")):
             # слой магазина/свечения: только диоды и заменяемые цвета (strength = 0, без канта)
-            m = wrap_shader(m, dict(wrap, strength=0.0, trim=None), time)
+            m = wrap_shader(m, dict(wrap, strength=0.0, trim=None), time, up)
+        else:
+            m = upscale(m, up)
         img.alpha_composite(to_img(m))
     return img
 
@@ -812,9 +848,10 @@ def build_rolls(wraps, out, per_row=12):
     d = ImageDraw.Draw(sheet)
     for i, wrap in enumerate(wraps):
         x, y = (i % per_row) * s, (i // per_row) * (s + 30)
-        img = to_img(load_state(rsi, "roll"))
-        img.alpha_composite(to_img(wrap_shader(load_state(rsi, "film"), wrap)))
-        img.alpha_composite(to_img(load_state(rsi, "shine")))
+        up = preview_up(wrap)
+        img = to_img(upscale(load_state(rsi, "roll"), up))
+        img.alpha_composite(to_img(wrap_shader(load_state(rsi, "film"), wrap, 0.0, up)))
+        img.alpha_composite(to_img(upscale(load_state(rsi, "shine"), up)))
         sheet.alpha_composite(img.resize((s, s), Image.NEAREST), (x, y))
         d.text((x + s // 2, y + s + 10), wrap["label"], fill=FG, font=font(12), anchor="mm")
     sheet.save(out)

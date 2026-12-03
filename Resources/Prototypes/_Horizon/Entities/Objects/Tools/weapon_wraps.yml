@@ -1457,6 +1457,39 @@
   - type: StaticPrice
     price: 700
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPopHalftone
+  name: "рулон плёнки «Поп-арт полутон»"
+  description: "Розовый полутон из чёрных точек с бирюзовым переливом снизу."
+  components:
+  - type: WeaponWrapItem
+    wrap: PopHalftone
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNightInk
+  name: "рулон плёнки «Ночные чернила»"
+  description: "Пурпурные, синие и багровые кляксы на чёрном."
+  components:
+  - type: WeaponWrapItem
+    wrap: NightInk
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCrimsonGrid
+  name: "рулон плёнки «Багровая клетка»"
+  description: "Тёмно-красная плитка со светящимися алыми крестиками на стыках."
+  components:
+  - type: WeaponWrapItem
+    wrap: CrimsonGrid
+  - type: StaticPrice
+    price: 500
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1541,6 +1574,9 @@
       - id: WeaponWrapRollToxicScales
       - id: WeaponWrapRollVioletFlame
       - id: WeaponWrapRollMagentaRift
+      - id: WeaponWrapRollPopHalftone
+      - id: WeaponWrapRollNightInk
+      - id: WeaponWrapRollCrimsonGrid
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit

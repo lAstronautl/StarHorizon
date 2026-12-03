@@ -24,7 +24,7 @@ ROLLS = wp.ROOT / "Resources" / "Prototypes" / "_Horizon" / "Entities" / "Object
 GROUPS = [
     ("solid", "Однотонные", "Сплошной цвет и градиенты, в том числе металлик.", {0, 4}),
     ("camo", "Камуфляж", "Пятнистый и цифровой камуфляж.", {1, 6}),
-    ("pattern", "Узоры", "Полосы, мрамор, пятна, соты, ромбы и другие рисунки.", {2, 3, 7, 9, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23, 27, 28, 30, 32, 42, 43, 44, 46, 47, 48, 49, 51, 52}),
+    ("pattern", "Узоры", "Полосы, мрамор, пятна, соты, ромбы и другие рисунки.", {2, 3, 7, 9, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23, 27, 28, 30, 32, 42, 43, 44, 46, 47, 48, 49, 51, 52, 53, 54}),
     ("animated", "Анимированные", "Узор движется прямо на оружии.", wp.ANIMATED),
 ]
 
@@ -39,7 +39,7 @@ PATTERN_RU = {
     "Zigzag": "зигзаг", "Ripple": "рябь", "Tartan": "шотландка", "Sparkle": "искры", "Starfall": "звездопад", "Garland": "гирлянда", "Cosmos": "космос", "BlackHole": "чёрная дыра", "Confetti": "конфетти",
     "Frost": "иней", "NeonGrid": "неон-сетка", "Scanlines": "развёртка",
     "Cups": "кубки", "Speckle": "крапинки", "Tiles": "плитка", "Equalizer": "эквалайзер", "ColorBars": "настроечная таблица",
-    "Opal": "опал", "Bubbles": "пузыри", "Swirl": "завихрения", "Psychedelic": "психоделия", "Facets": "грани", "Mesh": "сетка",
+    "Opal": "опал", "Bubbles": "пузыри", "Swirl": "завихрения", "Psychedelic": "психоделия", "Facets": "грани", "Mesh": "сетка", "Halftone": "полутон", "Ink": "чернила",
 }
 
 
@@ -75,9 +75,10 @@ def roll_image(wrap, animated):
     rsi = "_Horizon/Objects/Tools/weapon_wrap.rsi"
 
     def frame(t):
-        img = wp.to_img(wp.load_state(rsi, "roll"))
-        img.alpha_composite(wp.to_img(wp.wrap_shader(wp.load_state(rsi, "film"), wrap, t)))
-        img.alpha_composite(wp.to_img(wp.load_state(rsi, "shine")))
+        up = wp.preview_up(wrap)
+        img = wp.to_img(wp.upscale(wp.load_state(rsi, "roll"), up))
+        img.alpha_composite(wp.to_img(wp.wrap_shader(wp.load_state(rsi, "film"), wrap, t, up)))
+        img.alpha_composite(wp.to_img(wp.upscale(wp.load_state(rsi, "shine"), up)))
         return img
 
     if not animated:

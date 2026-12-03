@@ -44,6 +44,9 @@
     accentMode: 0
     brightness: 1
     alpha: 1
+    patternScale: 1
+    detail: 1
+    flatten: 0
     trim: 1, 1, 1
     trimMode: 0
     remapGray: 1, 1, 1, 0
@@ -78,6 +81,9 @@
     accentMode: 0
     brightness: 1
     alpha: 1
+    patternScale: 1
+    detail: 1
+    flatten: 0
     trim: 1, 1, 1
     trimMode: 0
     remapGray: 1, 1, 1, 0

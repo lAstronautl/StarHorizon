@@ -196,6 +196,27 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public float Alpha = 1f;
 
     /// <summary>
+    /// Размер рисунка узора: 1 — как задумано, 0.5 — вдвое мельче, 2 — вдвое крупнее.
+    /// </summary>
+    [DataField]
+    public float PatternScale = 1f;
+
+    /// <summary>
+    /// Пикселизация узора: сколько ячеек узора приходится на один пиксель спрайта.
+    /// 1 — ровно по пикселям спрайта, 2–3 — тоньше пикселя (в игре мир рисуется в повышенном разрешении),
+    /// 0.5 — крупные блоки 2×2.
+    /// </summary>
+    [DataField]
+    public float Detail = 1f;
+
+    /// <summary>
+    /// Ровность покраски: 0 — цвет ложится поверх объёма спрайта (тёмные детали остаются тёмными),
+    /// 1 — плёнка почти одного тона по всему корпусу, от спрайта остаётся лёгкая светотень.
+    /// </summary>
+    [DataField]
+    public float Flatten;
+
+    /// <summary>
     /// Снаряд вызывает у цели глитч-помехи на <see cref="HitGlitchTime"/> секунд.
     /// </summary>
     [DataField]
@@ -311,6 +332,8 @@ public enum WeaponWrapPattern : byte
     Psychedelic = 50,
     Facets = 51,
     Mesh = 52,
+    Halftone = 53,
+    Ink = 54,
 }
 
 /// <summary>
