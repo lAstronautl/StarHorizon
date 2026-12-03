@@ -22,6 +22,13 @@ uniform highp float accentMode;
 // Светящийся кант по светлым граням корпуса (стиль АнКо). trimMode = 0 — нет канта.
 uniform highp vec3 trim;
 uniform highp float trimMode;
+// Замена цветов исходного спрайта: rgb — новый цвет, a > 0.5 — правило включено.
+uniform highp vec4 remapGray;
+uniform highp vec4 remapWhite;
+uniform highp vec4 remapRed;
+uniform highp vec4 remapYellow;
+uniform highp vec4 remapGreen;
+uniform highp vec4 remapBlue;
 
 highp float wrapHash(highp vec2 p)
 {
@@ -49,6 +56,30 @@ highp vec3 wrapHsv2Rgb(highp float h, highp float s, highp float v)
 {
     highp vec3 p = abs(fract(vec3(h) + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
     return v * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), s);
+}
+
+highp float wrapHue(highp vec3 c, highp float mx, highp float d)
+{
+    if (d < 0.0001)
+        return 0.0;
+    if (mx == c.r)
+        return fract((c.g - c.b) / d / 6.0);
+    if (mx == c.g)
+        return ((c.b - c.r) / d + 2.0) / 6.0;
+    return ((c.r - c.g) / d + 4.0) / 6.0;
+}
+
+// Вес попадания оттенка h в окно center ± width (с мягким краем).
+highp float wrapHueWeight(highp float h, highp float center, highp float width)
+{
+    highp float dh = abs(fract(h - center + 0.5) - 0.5);
+    return 1.0 - smoothstep(width, width + 0.04, dh);
+}
+
+// Цвет правила замены с сохранением объёма исходного пикселя (v — его яркость).
+highp vec3 wrapRemapShade(highp vec3 t, highp float v)
+{
+    return clamp(t * (0.35 + 1.1 * v) + vec3(0.3 * v * v), 0.0, 1.0);
 }
 
 void fragment()
@@ -320,6 +351,32 @@ void fragment()
     // Очень тёмные пиксели (контур) не трогаем.
     highp float k = smoothstep(0.05, 0.13, lum) * strength;
     highp vec3 body = mix(base.rgb, clamp(res, 0.0, 1.0), k);
+
+    if (remapGray.a + remapWhite.a + remapRed.a + remapYellow.a + remapGreen.a + remapBlue.a > 0.5)
+    {
+        // Замена цветов: серые, белые и цветные (по оттенку) пиксели исходного спрайта.
+        highp float rmx = max(base.r, max(base.g, base.b));
+        highp float rmn = min(base.r, min(base.g, base.b));
+        highp float rsat = (rmx - rmn) / max(rmx, 0.001);
+        highp float hue = wrapHue(base.rgb, rmx, rmx - rmn);
+        highp float visible = smoothstep(0.08, 0.14, rmx);
+        highp float neutral = 1.0 - smoothstep(0.15, 0.28, rsat);
+        highp float white = neutral * smoothstep(0.62, 0.78, rmx);
+        highp float gray = neutral * visible * (1.0 - white);
+        highp float chroma = smoothstep(0.25, 0.4, rsat) * visible;
+        if (remapGray.a > 0.5)
+            body = mix(body, wrapRemapShade(remapGray.rgb, rmx), gray);
+        if (remapWhite.a > 0.5)
+            body = mix(body, wrapRemapShade(remapWhite.rgb, rmx), white);
+        if (remapRed.a > 0.5)
+            body = mix(body, wrapRemapShade(remapRed.rgb, rmx), chroma * wrapHueWeight(hue, 0.0, 0.05));
+        if (remapYellow.a > 0.5)
+            body = mix(body, wrapRemapShade(remapYellow.rgb, rmx), chroma * wrapHueWeight(hue, 0.14, 0.05));
+        if (remapGreen.a > 0.5)
+            body = mix(body, wrapRemapShade(remapGreen.rgb, rmx), chroma * wrapHueWeight(hue, 0.33, 0.12));
+        if (remapBlue.a > 0.5)
+            body = mix(body, wrapRemapShade(remapBlue.rgb, rmx), chroma * wrapHueWeight(hue, 0.6, 0.12));
+    }
 
     if (accentMode > 0.5)
     {

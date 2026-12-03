@@ -622,7 +622,17 @@
   - type: StaticPrice
     price: 900
 
-# Ящик линейки АнКо — для проверки в игре.
+# Перекраска АнКо
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRecolorAnCo
+  name: "рулон плёнки «Перекраска: АнКо»"
+  components:
+  - type: WeaponWrapItem
+    wrap: RecolorAnCo
+  - type: StaticPrice
+    price: 600
+
 - type: entity
   parent: CratePlastic
   id: CrateWeaponWrapsAnCo
@@ -713,6 +723,7 @@
       - id: WeaponWrapRollAnCoStyleScanner
       - id: WeaponWrapRollAnCoStylePulse
       - id: WeaponWrapRollAnCoStyleGlitch
+      - id: WeaponWrapRollRecolorAnCo
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

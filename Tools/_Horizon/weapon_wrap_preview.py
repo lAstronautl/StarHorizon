@@ -295,6 +295,35 @@ def wrap_shader(rgba, wrap, time=0.0):
     k = smoothstep(0.05, 0.13, lum) * wrap["strength"]
     out = mix(rgb, np.clip(res, 0.0, 1.0), k[..., None])
 
+    remap = wrap.get("remap") or {}
+    if remap:
+        # замена цветов: серые, белые и цветные (по оттенку) пиксели исходного спрайта
+        rmx, rmn = rgb.max(-1), rgb.min(-1)
+        d = rmx - rmn
+        rsat = d / np.maximum(rmx, 0.001)
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        dd = np.maximum(d, 1e-9)
+        hue = np.where(d < 0.0001, 0.0,
+                       np.where(rmx == r, fract((g - b) / dd / 6.0),
+                                np.where(rmx == g, ((b - r) / dd + 2.0) / 6.0, ((r - g) / dd + 4.0) / 6.0)))
+        visible = smoothstep(0.08, 0.14, rmx)
+        neutral = 1.0 - smoothstep(0.15, 0.28, rsat)
+        white = neutral * smoothstep(0.62, 0.78, rmx)
+        gray = neutral * visible * (1.0 - white)
+        chroma = smoothstep(0.25, 0.4, rsat) * visible
+
+        def hue_w(center, width):
+            dh = np.abs(fract(hue - center + 0.5) - 0.5)
+            return 1.0 - smoothstep(width, width + 0.04, dh)
+
+        weights = {"Gray": gray, "White": white, "Red": chroma * hue_w(0.0, 0.05),
+                   "Yellow": chroma * hue_w(0.14, 0.05), "Green": chroma * hue_w(0.33, 0.12),
+                   "Blue": chroma * hue_w(0.6, 0.12)}
+        for src in ("Gray", "White", "Red", "Yellow", "Green", "Blue"):
+            if src in remap:
+                shade = np.clip(remap[src] * (0.35 + 1.1 * rmx[..., None]) + (0.3 * rmx * rmx)[..., None], 0.0, 1.0)
+                out = mix(out, shade, weights[src][..., None])
+
     if wrap.get("accent") is not None:
         # диоды и стекло: яркие насыщенные пиксели получают свой цвет
         mx = rgb.max(-1)
@@ -341,6 +370,8 @@ def load_wraps():
             "anco": "accent" in p,
             "style": p["id"].startswith("AnCoStyle"),
             "trim": hex_color(p["trim"]) if "trim" in p else None,
+            "remap": {k: hex_color(v) for k, v in (p.get("remap") or {}).items()},
+            "recolor": bool(p.get("remap")),
         })
     return wraps
 
@@ -366,9 +397,9 @@ def render_gun(gun, wrap, time=0.0):
     img = to_img(arr)
     if mag:
         m = load_state(rsi, mag)
-        if wrap is not None and wrap.get("accent") is not None:
-            # слой магазина/свечения: только диоды (strength = 0)
-            m = wrap_shader(m, dict(wrap, strength=0.0), time)
+        if wrap is not None and (wrap.get("accent") is not None or wrap.get("remap")):
+            # слой магазина/свечения: только диоды и заменяемые цвета (strength = 0, без канта)
+            m = wrap_shader(m, dict(wrap, strength=0.0, trim=None), time)
         img.alpha_composite(to_img(m))
     return img
 
@@ -377,7 +408,7 @@ def render_gun(gun, wrap, time=0.0):
 
 SCALE = 4
 CELL = 32 * SCALE
-LABEL_W = 290
+LABEL_W = 370
 HEAD_H = 40
 BG = (34, 36, 42, 255)
 BG_ALT = (40, 43, 50, 255)
@@ -470,7 +501,11 @@ def main():
     # Сетка разбита на части, чтобы картинки оставались читаемыми.
     anco = [w for w in wraps if w["anco"]]
     style = [w for w in wraps if w["style"]]
-    rest = [w for w in wraps if not w["anco"] and not w["style"]]
+    recolor = [w for w in wraps if w["recolor"]]
+    rest = [w for w in wraps if not w["anco"] and not w["style"] and not w["recolor"]]
+    if recolor:
+        build_grid(recolor).save(out.with_name(out.stem + "_recolor.png"))
+        build_grid(recolor, GUNS_ANCO).save(out.with_name(out.stem + "_recolor_anco.png"))
     if style:
         build_grid(style).save(out.with_name(out.stem + "_anco_style.png"))
     classic = [w for w in rest if w["pattern"] <= 5]

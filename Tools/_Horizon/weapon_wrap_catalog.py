@@ -97,6 +97,9 @@ def hexcol(arr):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+RECOLOR_DESC = ("Перекраска в цвета АнКо: серый корпус становится чёрным, белые детали и зелёные диоды — красными. "
+                "Остальные цвета не меняются, объём и блики сохраняются.")
+REMAP_RU = {"Gray": "серый", "White": "белый", "Red": "красный", "Yellow": "жёлтый", "Green": "зелёный", "Blue": "синий"}
 STYLE_DESC = ("Чёрно-красная гамма АнКо для обычного оружия: у каждой обёртки свой рисунок — раскол, рёбра, соты, "
               "разлом, ромбы, дым, сканер, глитч. Квадратик со свечением — светящийся кант по граням.")
 ANCO_DESC = ("Линейка для оружия АнКо: корпус получает узор, а диоды и стекло светятся своим цветом "
@@ -210,8 +213,12 @@ def main():
     plan = [(k, t, d, pats, wp.GUNS, "base") for k, t, d, pats in GROUPS]
     plan += [("anco-style", f"Стиль АнКо · {t}", STYLE_DESC, pats, wp.GUNS, "style") for _, t, _, pats in GROUPS]
     plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, "anco") for _, t, _, pats in GROUPS]
+    plan.insert(len(GROUPS), ("recolor", "Перекраска · обычное оружие", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS, "recolor"))
+    plan.insert(len(GROUPS) + 1, ("recolor", "Перекраска · оружие АнКо", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS_ANCO, "recolor"))
 
     def line(w):
+        if w["recolor"]:
+            return "recolor"
         return "anco" if w["anco"] else ("style" if w["style"] else "base")
 
     sections = []
@@ -232,11 +239,16 @@ def main():
             if w.get("trim") is not None:
                 a = hexcol(w["trim"])
                 sw += f'<i class="led" style="background:{a};color:{a}" title="кант {a}"></i>'
+            for src, col in (w.get("remap") or {}).items():
+                a = hexcol(col)
+                sw += f'<i class="led" style="background:{a};color:{a}" title="{REMAP_RU[src]} → {a}"></i>'
             if w.get("accent") is not None:
                 a = hexcol(w["accent"])
                 sw += f'<i class="led" style="background:{a};color:{a}" title="диоды {a}"></i>'
 
             tags = []
+            if w.get("remap"):
+                tags.append('<span class="tag">' + ", ".join(REMAP_RU[k] + " → " + hexcol(v) for k, v in w["remap"].items()) + '</span>')
             if w["metallic"]:
                 tags.append('<span class="tag">металлик</span>')
             if animated:
@@ -261,6 +273,7 @@ def main():
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
         f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
+        '<button class="chip" type="button" data-group="recolor" aria-pressed="false">Перекраска</button>' + \
         '<button class="chip" type="button" data-group="anco-style" aria-pressed="false">Стиль АнКо</button>' + \
         '<button class="chip" type="button" data-group="anco" aria-pressed="false">Оружие АнКо</button>'
     n_anim = sum(1 for w in wraps if w["pattern"] in wp.ANIMATED)

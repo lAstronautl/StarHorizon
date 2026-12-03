@@ -607,3 +607,16 @@
   secondary: "#E8161E"
   tertiary: "#F2F2F2"
   inhandColor: "#3E2A2E"
+
+# Перекраска АнКо: серый → чёрный, белый → красный, зелёный → красный. strength: 0 — остальное как было.
+
+- type: weaponWrap
+  id: RecolorAnCo
+  name: weapon-wrap-recolor-anco
+  strength: 0
+  remap:
+    Gray: "#1C1D21"
+    White: "#E8161E"
+    Green: "#E8161E"
+  inhandColor: "#3A2A2C"
+

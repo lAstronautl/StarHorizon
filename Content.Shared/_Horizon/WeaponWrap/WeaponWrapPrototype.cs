@@ -57,7 +57,7 @@ public sealed partial class WeaponWrapPrototype : IPrototype
     public float Brightness = 1f;
 
     /// <summary>
-    /// Светящийся кант по светлым граням корпуса и редкие точки-диоды — стиль АнКо для обычного оружия.
+    /// Светящийся кант по светлым граням корпуса — стиль АнКо для обычного оружия.
     /// </summary>
     [DataField]
     public Color? Trim;
@@ -68,6 +68,14 @@ public sealed partial class WeaponWrapPrototype : IPrototype
     /// </summary>
     [DataField]
     public Color? Accent;
+
+    /// <summary>
+    /// Замена цветов исходного спрайта, например серый → чёрный, зелёный → красный.
+    /// Работает на всех слоях оружия, в том числе на диодах и свечении. Объём пикселя сохраняется.
+    /// Чтобы менялись только эти цвета, а остальное оставалось как есть, задайте strength: 0.
+    /// </summary>
+    [DataField]
+    public Dictionary<WeaponWrapColorSource, Color> Remap = new();
 
     /// <summary>
     /// Цвет, которым тонируются спрайты в руках и на теле (туда параметризованный шейдер не передать).
@@ -108,4 +116,21 @@ public enum WeaponWrapPattern : byte
     Scanner = 24,
     Pulse = 25,
     Glitch = 26,
+}
+
+/// <summary>
+/// Какие пиксели исходного спрайта заменяет правило <see cref="WeaponWrapPrototype.Remap"/>.
+/// </summary>
+public enum WeaponWrapColorSource : byte
+{
+    /// <summary>Ненасыщенные пиксели средней яркости (корпус, металл), кроме контура.</summary>
+    Gray,
+    /// <summary>Ненасыщенные очень светлые пиксели (белые детали, блики).</summary>
+    White,
+    Red,
+    Yellow,
+    /// <summary>Зелёные и салатовые пиксели (диоды, стекло, индикаторы).</summary>
+    Green,
+    /// <summary>Синие и голубые пиксели.</summary>
+    Blue,
 }

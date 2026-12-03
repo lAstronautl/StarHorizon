@@ -64,6 +64,7 @@ weapon-wrap-anco-style-circuit = Стиль АнКо: Сеть
 weapon-wrap-anco-style-scanner = Стиль АнКо: Сканер
 weapon-wrap-anco-style-pulse = Стиль АнКо: Пульс
 weapon-wrap-anco-style-glitch = Стиль АнКо: Глитч
+weapon-wrap-recolor-anco = Перекраска: АнКо
 
 weapon-wrap-popup-start = Вы начинаете оборачивать { THE($target) } плёнкой...
 weapon-wrap-popup-applied = Вы обернули { THE($target) } плёнкой.

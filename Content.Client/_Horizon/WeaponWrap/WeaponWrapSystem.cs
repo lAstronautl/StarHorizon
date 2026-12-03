@@ -106,13 +106,18 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         shader.SetParameter("tertiary", ToVec3(wrap.TertiaryColor));
         shader.SetParameter("pattern", (float) wrap.Pattern);
         shader.SetParameter("metallic", wrap.Metallic ? 1f : 0f);
-        // accentOnly: корпус не трогаем, перекрашиваются только диоды (слои магазина и свечения).
+        // accentOnly: корпус не трогаем, меняются только диоды и заменяемые цвета (слои магазина и свечения).
         shader.SetParameter("strength", accentOnly ? 0f : wrap.Strength);
         shader.SetParameter("brightness", wrap.Brightness);
         shader.SetParameter("trim", ToVec3(wrap.Trim ?? Color.White));
         shader.SetParameter("trimMode", wrap.Trim != null && !accentOnly ? 1f : 0f);
         shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));
         shader.SetParameter("accentMode", wrap.Accent != null ? 1f : 0f);
+        foreach (var source in Enum.GetValues<WeaponWrapColorSource>())
+        {
+            var on = wrap.Remap.TryGetValue(source, out var color);
+            shader.SetParameter($"remap{source}", new Vector4(color.R, color.G, color.B, on ? 1f : 0f));
+        }
         return shader;
     }
 
@@ -124,17 +129,17 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         _proto.Resolve(ent.Comp.Wrap, out var wrap);
         sprite.LayerSetShader(layer, wrap == null ? (ShaderInstance?) null : CreateShader(wrap));
 
-        // Диоды на слоях магазина и свечения перекрашиваются, только если у обёртки задан accent.
-        var accent = wrap?.Accent != null ? wrap : null;
+        // Слои магазина и свечения: при accent или замене цветов меняются только диоды и заменяемые цвета.
+        var extra = wrap != null && (wrap.Accent != null || wrap.Remap.Count > 0) ? wrap : null;
         if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.Mag, out var mag, false))
-            sprite.LayerSetShader(mag, accent == null ? (ShaderInstance?) null : CreateShader(accent, accentOnly: true));
+            sprite.LayerSetShader(mag, extra == null ? (ShaderInstance?) null : CreateShader(extra, accentOnly: true));
 
         if (_sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.MagUnshaded, out var magUnshaded, false))
         {
-            if (accent == null)
+            if (extra == null)
                 sprite.LayerSetShader(magUnshaded, SpriteSystem.UnshadedId.Id);
             else
-                sprite.LayerSetShader(magUnshaded, CreateShader(accent, accentOnly: true, unshaded: true));
+                sprite.LayerSetShader(magUnshaded, CreateShader(extra, accentOnly: true, unshaded: true));
         }
     }
 

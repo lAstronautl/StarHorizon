@@ -64,6 +64,7 @@ weapon-wrap-anco-style-circuit = AnCo style: Network
 weapon-wrap-anco-style-scanner = AnCo style: Scanner
 weapon-wrap-anco-style-pulse = AnCo style: Pulse
 weapon-wrap-anco-style-glitch = AnCo style: Glitch
+weapon-wrap-recolor-anco = Recolor: AnCo
 
 weapon-wrap-popup-start = You start wrapping { THE($target) }...
 weapon-wrap-popup-applied = You wrap { THE($target) }.

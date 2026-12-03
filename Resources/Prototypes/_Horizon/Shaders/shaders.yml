@@ -45,6 +45,12 @@
     brightness: 1
     trim: 1, 1, 1
     trimMode: 0
+    remapGray: 1, 1, 1, 0
+    remapWhite: 1, 1, 1, 0
+    remapRed: 1, 1, 1, 0
+    remapYellow: 1, 1, 1, 0
+    remapGreen: 1, 1, 1, 0
+    remapBlue: 1, 1, 1, 0
 
 # То же, но для неосвещаемых слоёв (свечение диодов на слое MagUnshaded).
 - type: shader
@@ -63,3 +69,9 @@
     brightness: 1
     trim: 1, 1, 1
     trimMode: 0
+    remapGray: 1, 1, 1, 0
+    remapWhite: 1, 1, 1, 0
+    remapRed: 1, 1, 1, 0
+    remapYellow: 1, 1, 1, 0
+    remapGreen: 1, 1, 1, 0
+    remapBlue: 1, 1, 1, 0
