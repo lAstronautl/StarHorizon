@@ -76,7 +76,6 @@ weapon-wrap-pixel-magma = Magma
 weapon-wrap-pixel-royal = Royal
 weapon-wrap-pixel-serpent = Serpent
 weapon-wrap-pixel-phantom = Phantom
-weapon-wrap-pixel-phantom-anco = Phantom: AnCo
 weapon-wrap-pixel-polar = Polar
 
 weapon-wrap-popup-start = You start wrapping { THE($target) }...
