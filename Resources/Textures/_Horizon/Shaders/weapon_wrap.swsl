@@ -5,7 +5,8 @@
 // pattern:
 // 0 = сплошной, 1 = камуфляж, 2 = полосы (тигр), 3 = карбон, 4 = градиент, 5 = голограмма,
 // 6 = цифровой камуфляж, 7 = волны, 8 = пламя, 9 = мрамор, 10 = леопард, 11 = брызги,
-// 12 = предупреждающие полосы, 13 = дамаск, 14 = галактика, 15 = микросхема, 16 = шахматка, 17 = лава
+// 12 = предупреждающие полосы, 13 = дамаск, 14 = галактика, 15 = микросхема, 16 = шахматка, 17 = лава,
+// 18 = раскол, 19 = соты, 20 = разлом, 21 = рёбра, 22 = ромбы, 23 = дым, 24 = сканер, 25 = пульс, 26 = глитч
 
 uniform highp vec3 primary;
 uniform highp vec3 secondary;
@@ -18,7 +19,7 @@ uniform highp float brightness;
 // Цвет диодов/стекла (ярко-насыщенные пиксели). accentMode = 0 — диоды красятся как корпус.
 uniform highp vec3 accent;
 uniform highp float accentMode;
-// Светящийся кант по светлым граням корпуса + редкие точки-диоды (стиль АнКо). trimMode = 0 — нет канта.
+// Светящийся кант по светлым граням корпуса (стиль АнКо). trimMode = 0 — нет канта.
 uniform highp vec3 trim;
 uniform highp float trimMode;
 
@@ -169,12 +170,122 @@ void fragment()
     {
         c = mod(floor(pix.x / 3.0) + floor(pix.y / 3.0), 2.0) < 0.5 ? primary : secondary;
     }
-    else if (pattern > 16.5)
+    else if (pattern < 17.5 && pattern > 16.5)
     {
         highp float n = wrapFbm(vec2(pix.x / 4.0 + TIME * 0.3, pix.y / 4.0 - TIME * 0.5));
         highp float v = abs(n - 0.5);
         c = v < 0.05 ? tertiary : (v < 0.12 ? secondary : primary);
         glow = v < 0.05 ? 0.9 : (v < 0.12 ? 0.6 : 0.0);
+    }
+
+    else if (pattern < 18.5 && pattern > 17.5)
+    {
+        highp float t = local.x * 0.8 + local.y * 0.4;
+        c = t < 0.62 ? primary : secondary;
+        if (abs(t - 0.62) < 0.03)
+        {
+            c = tertiary;
+            glow = 0.85;
+        }
+    }
+    else if (pattern < 19.5 && pattern > 18.5)
+    {
+        highp vec2 q = pix / 3.5;
+        highp vec2 a = mod(q, vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+        highp vec2 b = mod(q - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+        highp vec2 g = dot(a, a) < dot(b, b) ? a : b;
+        highp float hd = max(abs(g.x) * 0.5 + abs(g.y) * 0.866, abs(g.x));
+        if (hd > 0.4)
+        {
+            c = secondary;
+            glow = 0.75;
+        }
+    }
+    else if (pattern < 20.5 && pattern > 19.5)
+    {
+        highp vec2 q = pix / 5.0;
+        highp vec2 iq = floor(q);
+        highp vec2 fq = q - iq;
+        highp float d1 = 9.0;
+        highp float d2 = 9.0;
+        highp float hn = 0.0;
+        for (int oy = -1; oy <= 1; oy++)
+        {
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                highp vec2 o = vec2(float(ox), float(oy));
+                highp vec2 cc = iq + o;
+                highp vec2 pt = o + vec2(wrapHash(cc), wrapHash(cc + vec2(7.3, 1.7))) * 0.8 + 0.1;
+                highp float d = length(fq - pt);
+                if (d < d1)
+                {
+                    d2 = d1;
+                    d1 = d;
+                    hn = wrapHash(cc + vec2(3.7, 9.2));
+                }
+                else
+                {
+                    d2 = min(d2, d);
+                }
+            }
+        }
+        c = mix(primary, tertiary, hn * 0.6);
+        if (d2 - d1 < 0.1)
+        {
+            c = secondary;
+            glow = 0.85;
+        }
+    }
+    else if (pattern < 21.5 && pattern > 20.5)
+    {
+        if (mod(pix.x, 5.0) < 1.0)
+        {
+            c = secondary;
+            glow = 0.8;
+        }
+    }
+    else if (pattern < 22.5 && pattern > 21.5)
+    {
+        highp float q = (pix.x + pix.y) / 4.0;
+        highp float r = (pix.x - pix.y) / 4.0;
+        c = mod(floor(q) + floor(r), 2.0) < 0.5 ? primary : tertiary;
+        if (fract(q) < 0.13 || fract(r) < 0.13)
+        {
+            c = secondary;
+            glow = 0.6;
+        }
+    }
+    else if (pattern < 23.5 && pattern > 22.5)
+    {
+        highp float n = wrapFbm(pix / 6.0);
+        c = mix(mix(primary, secondary, smoothstep(0.35, 0.6, n)), tertiary, smoothstep(0.65, 0.85, n));
+    }
+    else if (pattern < 24.5 && pattern > 23.5)
+    {
+        highp float d = local.x - (fract(TIME * 0.35 + 0.45) * 1.6 - 0.3);
+        highp float band = 1.0 - smoothstep(0.0, 0.07, abs(d));
+        highp float trail = d < 0.0 ? exp(d * 8.0) * 0.35 : 0.0;
+        c = mix(primary, secondary, max(band, trail));
+        glow = band * 0.9 + trail * 0.5;
+    }
+    else if (pattern < 25.5 && pattern > 24.5)
+    {
+        highp float beat = pow(0.5 + 0.5 * sin(TIME * 3.0 + 1.2), 3.0);
+        c = mix(primary, secondary, beat * 0.7 * smoothstep(0.3, 0.7, l));
+        glow = beat * 0.6 * smoothstep(0.4, 0.8, l);
+    }
+    else if (pattern > 25.5)
+    {
+        highp float tick = floor(TIME * 6.0);
+        bool rowon = wrapHash(vec2(pix.y, tick + 3.0)) > 0.55;
+        highp float segw = 2.0 + floor(wrapHash(vec2(pix.y, 7.0)) * 5.0);
+        highp float seg = floor((pix.x + floor(wrapHash(vec2(pix.y, tick)) * 8.0)) / segw);
+        highp float h = wrapHash(vec2(seg + pix.y * 13.0, tick));
+        if (rowon && h > 0.72)
+        {
+            c = h > 0.8 ? secondary : tertiary;
+            glow = 0.85;
+        }
     }
 
     // overlay
@@ -202,9 +313,8 @@ void fragment()
         highp float nsum = dot(n0.rgb, w) * n0.a + dot(n1.rgb, w) * n1.a + dot(n2.rgb, w) * n2.a + dot(n3.rgb, w) * n3.a;
         highp float ncnt = n0.a + n1.a + n2.a + n3.a;
         highp float edge = smoothstep(0.1, 0.2, lum - nsum / max(ncnt, 1.0)) * smoothstep(0.45, 0.65, l);
-        highp float led = (wrapHash(pix + vec2(5.3, 9.1)) > 0.965 && l > 0.25) ? 1.0 : 0.0;
         highp vec3 glowTrim = clamp(trim * (0.85 + 0.4 * l) + vec3(max(l - 0.85, 0.0)), 0.0, 1.0);
-        res = mix(res, glowTrim, max(edge * 0.9, led));
+        res = mix(res, glowTrim, edge * 0.9);
     }
 
     // Очень тёмные пиксели (контур) не трогаем.

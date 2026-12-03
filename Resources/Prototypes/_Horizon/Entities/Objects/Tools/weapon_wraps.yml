@@ -514,43 +514,63 @@
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleCrimson
-  name: "рулон плёнки «Стиль АнКо: Багровый корпус»"
+  id: WeaponWrapRollAnCoStyleSplit
+  name: "рулон плёнки «Стиль АнКо: Раскол»"
   components:
   - type: WeaponWrapItem
-    wrap: AnCoStyleCrimson
+    wrap: AnCoStyleSplit
   - type: StaticPrice
-    price: 400
+    price: 450
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleDigital
-  name: "рулон плёнки «Стиль АнКо: Цифра»"
+  id: WeaponWrapRollAnCoStyleRibs
+  name: "рулон плёнки «Стиль АнКо: Рёбра»"
   components:
   - type: WeaponWrapItem
-    wrap: AnCoStyleDigital
+    wrap: AnCoStyleRibs
   - type: StaticPrice
-    price: 400
+    price: 450
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleCamo
-  name: "рулон плёнки «Стиль АнКо: Тёмный камуфляж»"
+  id: WeaponWrapRollAnCoStyleHex
+  name: "рулон плёнки «Стиль АнКо: Соты»"
   components:
   - type: WeaponWrapItem
-    wrap: AnCoStyleCamo
-  - type: StaticPrice
-    price: 400
-
-- type: entity
-  parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleCarbon
-  name: "рулон плёнки «Стиль АнКо: Карбон»"
-  components:
-  - type: WeaponWrapItem
-    wrap: AnCoStyleCarbon
+    wrap: AnCoStyleHex
   - type: StaticPrice
     price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleRift
+  name: "рулон плёнки «Стиль АнКо: Разлом»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleRift
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleDiamond
+  name: "рулон плёнки «Стиль АнКо: Ромбы»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleDiamond
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleSmoke
+  name: "рулон плёнки «Стиль АнКо: Дым»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleSmoke
+  - type: StaticPrice
+    price: 450
 
 - type: entity
   parent: BaseWeaponWrapRoll
@@ -559,26 +579,6 @@
   components:
   - type: WeaponWrapItem
     wrap: AnCoStyleHazard
-  - type: StaticPrice
-    price: 450
-
-- type: entity
-  parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleMarble
-  name: "рулон плёнки «Стиль АнКо: Кровавый мрамор»"
-  components:
-  - type: WeaponWrapItem
-    wrap: AnCoStyleMarble
-  - type: StaticPrice
-    price: 600
-
-- type: entity
-  parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleClaws
-  name: "рулон плёнки «Стиль АнКо: Когти»"
-  components:
-  - type: WeaponWrapItem
-    wrap: AnCoStyleClaws
   - type: StaticPrice
     price: 450
 
@@ -594,21 +594,31 @@
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleLava
-  name: "рулон плёнки «Стиль АнКо: Расплав»"
+  id: WeaponWrapRollAnCoStyleScanner
+  name: "рулон плёнки «Стиль АнКо: Сканер»"
   components:
   - type: WeaponWrapItem
-    wrap: AnCoStyleLava
+    wrap: AnCoStyleScanner
   - type: StaticPrice
-    price: 900
+    price: 800
 
 - type: entity
   parent: BaseWeaponWrapRoll
-  id: WeaponWrapRollAnCoStyleVoid
-  name: "рулон плёнки «Стиль АнКо: Пустота»"
+  id: WeaponWrapRollAnCoStylePulse
+  name: "рулон плёнки «Стиль АнКо: Пульс»"
   components:
   - type: WeaponWrapItem
-    wrap: AnCoStyleVoid
+    wrap: AnCoStylePulse
+  - type: StaticPrice
+    price: 800
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleGlitch
+  name: "рулон плёнки «Стиль АнКо: Глитч»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleGlitch
   - type: StaticPrice
     price: 900
 
@@ -692,16 +702,17 @@
       - id: WeaponWrapRollLava
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
-      - id: WeaponWrapRollAnCoStyleCrimson
-      - id: WeaponWrapRollAnCoStyleDigital
-      - id: WeaponWrapRollAnCoStyleCamo
-      - id: WeaponWrapRollAnCoStyleCarbon
+      - id: WeaponWrapRollAnCoStyleSplit
+      - id: WeaponWrapRollAnCoStyleRibs
+      - id: WeaponWrapRollAnCoStyleHex
+      - id: WeaponWrapRollAnCoStyleRift
+      - id: WeaponWrapRollAnCoStyleDiamond
+      - id: WeaponWrapRollAnCoStyleSmoke
       - id: WeaponWrapRollAnCoStyleHazard
-      - id: WeaponWrapRollAnCoStyleMarble
-      - id: WeaponWrapRollAnCoStyleClaws
       - id: WeaponWrapRollAnCoStyleCircuit
-      - id: WeaponWrapRollAnCoStyleLava
-      - id: WeaponWrapRollAnCoStyleVoid
+      - id: WeaponWrapRollAnCoStyleScanner
+      - id: WeaponWrapRollAnCoStylePulse
+      - id: WeaponWrapRollAnCoStyleGlitch
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

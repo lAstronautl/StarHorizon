@@ -27,10 +27,12 @@ PATTERNS = {
     "Solid": 0, "Camo": 1, "Stripes": 2, "Carbon": 3, "Gradient": 4, "Hologram": 5,
     "Digital": 6, "Waves": 7, "Flames": 8, "Marble": 9, "Leopard": 10, "Splatter": 11,
     "Hazard": 12, "Damascus": 13, "Galaxy": 14, "Circuit": 15, "Checker": 16, "Lava": 17,
+    "Split": 18, "Hex": 19, "Voronoi": 20, "Ribs": 21, "Diamond": 22, "Smoke": 23,
+    "Scanner": 24, "Pulse": 25, "Glitch": 26,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -193,6 +195,76 @@ def wrap_shader(rgba, wrap, time=0.0):
         v = np.abs(n - 0.5)
         c = sel(v < 0.05, tertiary, sel(v < 0.12, secondary, primary))
         glow = np.where(v < 0.05, 0.9, np.where(v < 0.12, 0.6, 0.0))
+    elif pattern == 18:  # раскол: корпус разделён по диагонали, на стыке светящаяся линия
+        t = uvx * 0.8 + uvy * 0.4
+        c = sel(t < 0.62, primary, secondary)
+        seam = np.abs(t - 0.62) < 0.03
+        c = sel(seam, tertiary, c)
+        glow = seam * 0.85
+    elif pattern == 19:  # соты
+        qx, qy = px / 3.5, py / 3.5
+        ax, ay = np.mod(qx, 1.0) - 0.5, np.mod(qy, 1.732) - 0.866
+        bx, by = np.mod(qx - 0.5, 1.0) - 0.5, np.mod(qy - 0.866, 1.732) - 0.866
+        near = ax * ax + ay * ay < bx * bx + by * by
+        gx, gy = np.where(near, ax, bx), np.where(near, ay, by)
+        hd = np.maximum(np.abs(gx) * 0.5 + np.abs(gy) * 0.866, np.abs(gx))
+        line = hd > 0.4
+        c = sel(line, secondary, primary)
+        glow = line * 0.75
+    elif pattern == 20:  # разлом (ячейки Вороного с трещинами)
+        qx, qy = px / 5.0, py / 5.0
+        ix, iy = np.floor(qx), np.floor(qy)
+        fx, fy = qx - ix, qy - iy
+        d1 = np.full_like(qx, 9.0)
+        d2 = np.full_like(qx, 9.0)
+        hn = np.zeros_like(qx)
+        for oy in (-1.0, 0.0, 1.0):
+            for ox in (-1.0, 0.0, 1.0):
+                cx, cy = ix + ox, iy + oy
+                ptx = ox + hash2(cx, cy) * 0.8 + 0.1
+                pty = oy + hash2(cx + 7.3, cy + 1.7) * 0.8 + 0.1
+                d = np.hypot(fx - ptx, fy - pty)
+                closer = d < d1
+                d2 = np.where(closer, d1, np.minimum(d2, d))
+                hn = np.where(closer, hash2(cx + 3.7, cy + 9.2), hn)
+                d1 = np.where(closer, d, d1)
+        crack = (d2 - d1) < 0.1
+        c = sel(crack, secondary, mix(primary, tertiary, (hn * 0.6)[..., None]))
+        glow = crack * 0.85
+    elif pattern == 21:  # рёбра: вертикальные светящиеся полосы
+        rib = np.mod(px, 5.0) < 1.0
+        c = sel(rib, secondary, primary)
+        glow = rib * 0.8
+    elif pattern == 22:  # ромбы
+        q, r = (px + py) / 4.0, (px - py) / 4.0
+        line = (fract(q) < 0.13) | (fract(r) < 0.13)
+        parity = np.mod(np.floor(q) + np.floor(r), 2.0) < 0.5
+        c = sel(line, secondary, sel(parity, primary, tertiary))
+        glow = line * 0.6
+    elif pattern == 23:  # дым
+        n = fbm(px / 6.0, py / 6.0)
+        c = mix(mix(primary, secondary, smoothstep(0.35, 0.6, n)[..., None]), tertiary,
+                smoothstep(0.65, 0.85, n)[..., None])
+    elif pattern == 24:  # сканер: светящаяся полоса бежит вдоль оружия
+        pos = fract(time * 0.35 + 0.45) * 1.6 - 0.3
+        d = uvx - pos
+        band = smoothstep(0.07, 0.0, np.abs(d))
+        trail = np.where(d < 0.0, np.exp(d * 8.0) * 0.35, 0.0)
+        m = np.maximum(band, trail)
+        c = mix(primary, secondary, m[..., None])
+        glow = band * 0.9 + trail * 0.5
+    elif pattern == 25:  # пульс: корпус «дышит» цветом
+        beat = (0.5 + 0.5 * np.sin(time * 3.0 + 1.2)) ** 3
+        c = mix(primary, secondary, (beat * 0.7 * smoothstep(0.3, 0.7, l))[..., None])
+        glow = beat * 0.6 * smoothstep(0.4, 0.8, l)
+    elif pattern == 26:  # глитч: мерцающие обрывки строк
+        tick = np.floor(time * 6.0)
+        rowon = hash2(py, tick + 3.0) > 0.55
+        segw = 2.0 + np.floor(hash2(py, 7.0) * 5.0)
+        seg = np.floor((px + np.floor(hash2(py, tick) * 8.0)) / segw)
+        h = hash2(seg + py * 13.0, tick)
+        c = sel(rowon & (h > 0.8), secondary, sel(rowon & (h > 0.72), tertiary, primary))
+        glow = (rowon & (h > 0.72)) * 0.85
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
@@ -216,9 +288,8 @@ def wrap_shader(rgba, wrap, time=0.0):
         nsum = pad_l[1:-1, 2:] + pad_l[1:-1, :-2] + pad_l[2:, 1:-1] + pad_l[:-2, 1:-1]
         ncnt = pad_a[1:-1, 2:] + pad_a[1:-1, :-2] + pad_a[2:, 1:-1] + pad_a[:-2, 1:-1]
         edge = smoothstep(0.1, 0.2, lum - nsum / np.maximum(ncnt, 1.0)) * smoothstep(0.45, 0.65, l)
-        led = ((hash2(px + 5.3, py + 9.1) > 0.965) & (l > 0.25)) * 1.0
         glow_trim = np.clip(wrap["trim"] * (0.85 + 0.4 * l[..., None]) + np.maximum(l - 0.85, 0.0)[..., None], 0.0, 1.0)
-        res = mix(res, glow_trim, np.maximum(edge * 0.9, led)[..., None])
+        res = mix(res, glow_trim, (edge * 0.9)[..., None])
 
     # контур (очень тёмные пиксели) не трогаем
     k = smoothstep(0.05, 0.13, lum) * wrap["strength"]
@@ -268,6 +339,7 @@ def load_wraps():
             "brightness": float(p.get("brightness", 1.0)),
             "accent": hex_color(p["accent"]) if "accent" in p else None,
             "anco": "accent" in p,
+            "style": p["id"].startswith("AnCoStyle"),
             "trim": hex_color(p["trim"]) if "trim" in p else None,
         })
     return wraps
@@ -397,8 +469,8 @@ def main():
     wraps = load_wraps()
     # Сетка разбита на части, чтобы картинки оставались читаемыми.
     anco = [w for w in wraps if w["anco"]]
-    style = [w for w in wraps if w.get("trim") is not None]
-    rest = [w for w in wraps if not w["anco"] and w.get("trim") is None]
+    style = [w for w in wraps if w["style"]]
+    rest = [w for w in wraps if not w["anco"] and not w["style"]]
     if style:
         build_grid(style).save(out.with_name(out.stem + "_anco_style.png"))
     classic = [w for w in rest if w["pattern"] <= 5]

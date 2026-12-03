@@ -99,4 +99,13 @@ public enum WeaponWrapPattern : byte
     Circuit = 15,
     Checker = 16,
     Lava = 17,
+    Split = 18,
+    Hex = 19,
+    Voronoi = 20,
+    Ribs = 21,
+    Diamond = 22,
+    Smoke = 23,
+    Scanner = 24,
+    Pulse = 25,
+    Glitch = 26,
 }

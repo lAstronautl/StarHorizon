@@ -489,7 +489,7 @@
   accent: "#3FE8FF"
   inhandColor: "#B8E8FF"
 
-# Стиль АнКо для обычного оружия: чёрно-красная гамма, светящийся кант (trim) по граням и точки-диоды.
+# Стиль АнКо для обычного оружия: чёрно-красная гамма, у каждой обёртки свой рисунок.
 
 - type: weaponWrap
   id: AnCoStyleClassic
@@ -509,43 +509,59 @@
   inhandColor: "#E0C8CA"
 
 - type: weaponWrap
-  id: AnCoStyleCrimson
-  name: weapon-wrap-anco-style-crimson
-  pattern: Gradient
+  id: AnCoStyleSplit
+  name: weapon-wrap-anco-style-split
+  pattern: Split
   primary: "#2A2D33"
-  secondary: "#7A0E14"
-  trim: "#FF3030"
-  inhandColor: "#4A2228"
-
-- type: weaponWrap
-  id: AnCoStyleDigital
-  name: weapon-wrap-anco-style-digital
-  pattern: Digital
-  primary: "#34373E"
-  secondary: "#1A1C20"
-  tertiary: "#5A1015"
-  trim: "#E8161E"
-  inhandColor: "#3A3236"
-
-- type: weaponWrap
-  id: AnCoStyleCamo
-  name: weapon-wrap-anco-style-camo
-  pattern: Camo
-  primary: "#3A3D44"
-  secondary: "#1C1E22"
-  tertiary: "#6A1218"
-  trim: "#E8161E"
-  inhandColor: "#3E3438"
-
-- type: weaponWrap
-  id: AnCoStyleCarbon
-  name: weapon-wrap-anco-style-carbon
-  pattern: Carbon
-  primary: "#3A3D44"
-  secondary: "#15161A"
+  secondary: "#9A1018"
+  tertiary: "#FF5A5A"
   metallic: true
-  trim: "#E8161E"
-  inhandColor: "#3A3438"
+  inhandColor: "#5A2228"
+
+- type: weaponWrap
+  id: AnCoStyleRibs
+  name: weapon-wrap-anco-style-ribs
+  pattern: Ribs
+  primary: "#2A2D33"
+  secondary: "#E8161E"
+  metallic: true
+  inhandColor: "#4A2A2E"
+
+- type: weaponWrap
+  id: AnCoStyleHex
+  name: weapon-wrap-anco-style-hex
+  pattern: Hex
+  primary: "#24262C"
+  secondary: "#D0141C"
+  inhandColor: "#3E2A2E"
+
+- type: weaponWrap
+  id: AnCoStyleRift
+  name: weapon-wrap-anco-style-rift
+  pattern: Voronoi
+  primary: "#1E1F24"
+  secondary: "#FF2A1E"
+  tertiary: "#3A3D46"
+  inhandColor: "#3A2224"
+
+- type: weaponWrap
+  id: AnCoStyleDiamond
+  name: weapon-wrap-anco-style-diamond
+  pattern: Diamond
+  primary: "#2A2C32"
+  secondary: "#C8141C"
+  tertiary: "#46484F"
+  metallic: true
+  inhandColor: "#3E3034"
+
+- type: weaponWrap
+  id: AnCoStyleSmoke
+  name: weapon-wrap-anco-style-smoke
+  pattern: Smoke
+  primary: "#1C1D21"
+  secondary: "#5A0C12"
+  tertiary: "#C8161E"
+  inhandColor: "#3A1A1E"
 
 - type: weaponWrap
   id: AnCoStyleHazard
@@ -553,28 +569,7 @@
   pattern: Hazard
   primary: "#1C1D21"
   secondary: "#A8141C"
-  trim: "#FF3030"
   inhandColor: "#5A1E22"
-
-- type: weaponWrap
-  id: AnCoStyleMarble
-  name: weapon-wrap-anco-style-marble
-  pattern: Marble
-  primary: "#26262C"
-  secondary: "#B01822"
-  tertiary: "#4A4A52"
-  metallic: true
-  trim: "#E8161E"
-  inhandColor: "#3E2A2E"
-
-- type: weaponWrap
-  id: AnCoStyleClaws
-  name: weapon-wrap-anco-style-claws
-  pattern: Stripes
-  primary: "#2E3138"
-  secondary: "#B01822"
-  trim: "#E8161E"
-  inhandColor: "#4A2A2E"
 
 - type: weaponWrap
   id: AnCoStyleCircuit
@@ -583,25 +578,32 @@
   primary: "#1A1C20"
   secondary: "#8A1018"
   tertiary: "#FF3A3A"
-  trim: "#E8161E"
   inhandColor: "#3A1E22"
 
 - type: weaponWrap
-  id: AnCoStyleLava
-  name: weapon-wrap-anco-style-lava
-  pattern: Lava
-  primary: "#1C1A1C"
-  secondary: "#B0141C"
-  tertiary: "#FF5A3A"
+  id: AnCoStyleScanner
+  name: weapon-wrap-anco-style-scanner
+  pattern: Scanner
+  primary: "#2A2D33"
+  secondary: "#FF2A2A"
+  metallic: true
   trim: "#E8161E"
-  inhandColor: "#4A1E1E"
+  inhandColor: "#4A2A2E"
 
 - type: weaponWrap
-  id: AnCoStyleVoid
-  name: weapon-wrap-anco-style-void
-  pattern: Galaxy
-  primary: "#121216"
-  secondary: "#4A0E14"
-  tertiary: "#FF4A4A"
-  trim: "#E8161E"
-  inhandColor: "#2A1A1E"
+  id: AnCoStylePulse
+  name: weapon-wrap-anco-style-pulse
+  pattern: Pulse
+  primary: "#26282E"
+  secondary: "#E8161E"
+  metallic: true
+  inhandColor: "#4A2A2E"
+
+- type: weaponWrap
+  id: AnCoStyleGlitch
+  name: weapon-wrap-anco-style-glitch
+  pattern: Glitch
+  primary: "#26282E"
+  secondary: "#E8161E"
+  tertiary: "#F2F2F2"
+  inhandColor: "#3E2A2E"
