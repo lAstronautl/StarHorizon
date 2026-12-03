@@ -1,0 +1,57 @@
+# Ключ музыки экспедиции: вставляется в отдельный слот гарнитуры, пока он там - на экспедиции играет музыка.
+# Свой ключ: унаследуйтесь от этого и подмените музыку (файл через !type:SoundPathSpecifier или коллекцию).
+- type: entity
+  parent: BaseItem
+  id: HorizonExpeditionMusicKey
+  name: expedition music key
+  description: Encryption key tuned to expedition music. Insert into a headset to hear the expedition soundtrack, take it out to switch it off.
+  components:
+  - type: ExpeditionMusicKey
+    ambiance: !type:SoundCollectionSpecifier
+      collection: HorizonExpeditionAmbiance
+    extraction: !type:SoundCollectionSpecifier
+      collection: HorizonExpeditionExtraction
+    loss: !type:SoundCollectionSpecifier
+      collection: HorizonExpeditionLoss
+  - type: Item
+    size: Tiny
+  - type: Sprite
+    sprite: _NF/Objects/Devices/encryption_keys.rsi
+    layers:
+    - state: crypt_gray
+    - state: stc_label
+
+- type: soundCollection
+  id: HorizonExpeditionAmbiance
+  files:
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Bite_The_Crust.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Delivery_for_the_City__Unused_.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Don_t_Preheat_Your_Oven_Because_If_You_Do_The_Song_Won_t_Play.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Fridays.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Good_Eatin_.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Mondays.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Oregano_UFO.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Put_On_A_Show__.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_The_Tower_s_Ultimatum.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Theatrical_Shenanigans.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Thursdays.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Tuesdays.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Tunnely_Shimbers.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_Unearthly_Blues.ogg
+  - /Audio/_Horizon/PizzaTower/_Ambiance_Pizza_Tower_OST_-_mmm_yess_put_the_tree_on_my_pizzA.ogg
+
+- type: soundCollection
+  id: HorizonExpeditionExtraction
+  files:
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_ClascyJitto_-_Distasteful_Anchovi__JC_RE-EDIT___Pizza_Tower_OST_.ogg
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_Pizza_Tower_OST_-_Bye_Bye_There_.ogg
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_Pizza_Tower_OST_-_I_Need_A_Noise.ogg
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_Pizza_Tower_OST_-_It_s_Pizza_Time_.ogg
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_Pizza_Tower_OST_-_The_Death_That_I_Deservioli.ogg
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_Pizza_Tower_OST_-_Thousand_March__WAR_.ogg
+  - /Audio/_Horizon/PizzaTower/_EXTRACTION_Pizza_Tower_OST_-_Tombstone_Arizona.ogg
+
+- type: soundCollection
+  id: HorizonExpeditionLoss
+  files:
+  - /Audio/_Horizon/PizzaTower/_LOSSSCREEN_Pizza_Tower_OST_-_Your_Fat_Ass_Slows_You_Down.ogg
