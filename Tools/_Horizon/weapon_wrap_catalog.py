@@ -104,6 +104,8 @@ PIXEL_DESC = ("Тематические скины в пиксельном ст�
 RECOLOR_DESC = ("Перекраска в цвета АнКо: серый корпус становится чёрным, белые детали и зелёные диоды — красными. "
                 "Остальные цвета не меняются, объём и блики сохраняются.")
 REMAP_RU = {"Gray": "серый", "White": "белый", "Red": "красный", "Yellow": "жёлтый", "Green": "зелёный", "Blue": "синий"}
+SPECIAL_DESC = ("Особые обёртки превращают оружие целиком: свой спрайт в руках и на спине, свои снаряды и звуки. "
+                "Не выпадают случайно — только рулоном (админ-спавн).")
 STYLE_DESC = ("Стиль АнКо для обычного оружия: палитра из 8 цветов — 4 тёмных тона корпуса и 4 красных для диодов, "
               "узора. «Классика» — основа всего стиля: без узора, с насыщенно-красными диодами. "
               "Остальные стили наследуют её (parent) и добавляют свой узор красным поверх, "
@@ -220,10 +222,13 @@ def main():
     plan += [("pixel", f"Пиксельные · {t}", PIXEL_DESC, pats, wp.GUNS, "pixel") for _, t, _, pats in GROUPS]
     plan += [("anco-style", f"Стиль АнКо · {t}", STYLE_DESC, pats, wp.GUNS, "style") for _, t, _, pats in GROUPS]
     plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, "anco") for _, t, _, pats in GROUPS]
-    plan.insert(len(GROUPS), ("recolor", "Перекраска · обычное оружие", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS, "recolor"))
-    plan.insert(len(GROUPS) + 1, ("recolor", "Перекраска · оружие АнКо", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS_ANCO, "recolor"))
+    plan.insert(0, ("special", "Особые", SPECIAL_DESC, set(wp.PATTERNS.values()), wp.GUNS, "special"))
+    plan.insert(len(GROUPS) + 1, ("recolor", "Перекраска · обычное оружие", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS, "recolor"))
+    plan.insert(len(GROUPS) + 2, ("recolor", "Перекраска · оружие АнКо", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS_ANCO, "recolor"))
 
     def line(w):
+        if w.get("transform"):
+            return "special"
         if w["recolor"]:
             return "recolor"
         if w["pixel"]:
@@ -236,7 +241,7 @@ def main():
         ref = "".join(f'<div><img class="gun" src="{data_uri(wp.render_gun(g, None))}" alt="{html.escape(g[0])} без обёртки"></div>' for g in guns)
         rows = []
         for w in (w for w in wraps if w["pattern"] in pats and line(w) == anco):
-            animated = w["pattern"] in wp.ANIMATED
+            animated = w["pattern"] in wp.ANIMATED or bool(w.get("transform"))
             pat = names[w["pattern"]]
             cols = (w["palette_body"] + w["palette_accent"]) if w.get("palette_body") is not None \
                 else [w["primary"], w["secondary"], w["tertiary"]]
@@ -263,6 +268,14 @@ def main():
                 tags.append('<span class="tag">палитра 8 цветов</span>')
             if w.get("sprites"):
                 tags.append(f'<span class="tag">рисованные спрайты: {len(w["sprites"])}</span>')
+            if w.get("transform"):
+                tags.append('<span class="tag">превращение</span>')
+            if w.get("rainbow"):
+                tags.append('<span class="tag live">звёзды с радужным следом</span>')
+            if w.get("music"):
+                tags.append('<span class="tag live">музыка в двух руках</span>')
+            if w.get("shot_sound"):
+                tags.append('<span class="tag">свой звук выстрела</span>')
             if w["metallic"]:
                 tags.append('<span class="tag">металлик</span>')
             if animated:
@@ -287,6 +300,7 @@ def main():
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
         f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
+        '<button class="chip" type="button" data-group="special" aria-pressed="false">Особые</button>' + \
         '<button class="chip" type="button" data-group="pixel" aria-pressed="false">Пиксельные</button>' + \
         '<button class="chip" type="button" data-group="anco-style" aria-pressed="false">Стиль АнКо</button>' + \
         '<button class="chip" type="button" data-group="anco" aria-pressed="false">Оружие АнКо</button>'

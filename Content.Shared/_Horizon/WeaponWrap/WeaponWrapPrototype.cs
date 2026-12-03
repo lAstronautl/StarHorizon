@@ -1,3 +1,4 @@
+using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array;
 using Robust.Shared.Utility;
@@ -109,6 +110,51 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     /// </summary>
     [DataField]
     public Dictionary<EntProtoId, ResPath> Sprites = new();
+
+    /// <summary>
+    /// Превращение: RSI (путь от /Textures), который заменяет вид любого оружия целиком.
+    /// Основной слой рисуется состоянием <see cref="TransformState"/>, остальные слои оружия скрываются;
+    /// в руках и на теле берутся одноимённые состояния (inhand-left, wielded-inhand-right, equipped-BACKPACK…).
+    /// </summary>
+    [DataField]
+    public ResPath? TransformSprite;
+
+    [DataField]
+    public string TransformState = "icon";
+
+    /// <summary>
+    /// Звук выстрела вместо родного звука оружия.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? ShotSound;
+
+    /// <summary>
+    /// Музыка, которая играет по кругу, пока оружие держат двумя руками.
+    /// Оружию без двуручного хвата он добавляется вместе с обёрткой.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? WieldMusic;
+
+    /// <summary>
+    /// RSI снарядов (путь от /Textures): пули и прочие снаряды оружия рисуются этим спрайтом.
+    /// </summary>
+    [DataField]
+    public ResPath? ProjectileSprite;
+
+    [DataField]
+    public string ProjectileState = "star";
+
+    /// <summary>
+    /// За снарядами тянется радужный след.
+    /// </summary>
+    [DataField]
+    public bool RainbowTrail;
+
+    /// <summary>
+    /// Может ли обёртка выпасть случайной заводской (RandomWeaponWrap). Особые обёртки — только вручную.
+    /// </summary>
+    [DataField]
+    public bool RandomPick = true;
 
     /// <summary>
     /// Цвет, которым тонируются спрайты в руках и на теле (туда параметризованный шейдер не передать).

@@ -983,6 +983,18 @@
   - type: StaticPrice
     price: 900
 
+# Особые обёртки — только админ-спавн (и тестовый ящик)
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRainbowCat
+  name: "рулон плёнки «Радужный кот»"
+  description: Превращает любое оружие в кота-бластер со звёздочками, радугой и музыкой.
+  components:
+  - type: WeaponWrapItem
+    wrap: RainbowCat
+  - type: StaticPrice
+    price: 5000
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1077,6 +1089,7 @@
       - id: WeaponWrapRollNewYearSnowfall
       - id: WeaponWrapRollNewYearSpruce
       - id: WeaponWrapRollNewYearFrost
+      - id: WeaponWrapRollRainbowCat
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

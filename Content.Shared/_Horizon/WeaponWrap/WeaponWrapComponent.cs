@@ -21,4 +21,10 @@ public sealed partial class WeaponWrapComponent : Component
 
     [DataField]
     public TimeSpan RemoveTime = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// Двуручный хват добавлен обёрткой (для музыки) — снимается вместе с ней.
+    /// </summary>
+    [DataField]
+    public bool AddedWieldable;
 }

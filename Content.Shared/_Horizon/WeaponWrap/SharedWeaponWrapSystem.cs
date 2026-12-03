@@ -5,6 +5,8 @@ using Content.Shared.Item;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -22,6 +24,7 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
     [Dependency] private readonly SharedDoAfterSystem _doAfter = default!;
     [Dependency] private readonly SharedItemSystem _item = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
+    [Dependency] private readonly SharedGunSystem _gun = default!;
 
     public override void Initialize()
     {
@@ -34,6 +37,7 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
         SubscribeLocalEvent<WeaponWrapComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<WeaponWrapComponent, GetVerbsEvent<Verb>>(OnGetVerbs);
         SubscribeLocalEvent<WeaponWrapComponent, WeaponWrapRemoveDoAfterEvent>(OnRemoveDoAfter);
+        SubscribeLocalEvent<WeaponWrapComponent, GunRefreshModifiersEvent>(OnRefreshModifiers);
     }
 
     /// <summary>
@@ -54,6 +58,24 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
         comp.Removable = removable;
         Dirty(uid, comp);
         _item.VisualsChanged(uid);
+        _gun.RefreshModifiers(uid);
+        OnWrapChanged((uid, comp));
+    }
+
+    /// <summary>
+    /// Вызывается после смены обёртки (на сервере — музыка и двуручный хват).
+    /// </summary>
+    protected virtual void OnWrapChanged(Entity<WeaponWrapComponent> ent)
+    {
+    }
+
+    /// <summary>
+    /// Особая обёртка может заменить звук выстрела.
+    /// </summary>
+    private void OnRefreshModifiers(Entity<WeaponWrapComponent> ent, ref GunRefreshModifiersEvent args)
+    {
+        if (ent.Comp.Wrap is { } id && _proto.Resolve(id, out var wrap) && wrap.ShotSound != null)
+            args.SoundGunshot = wrap.ShotSound;
     }
 
     private void OnAfterInteract(Entity<WeaponWrapItemComponent> ent, ref AfterInteractEvent args)

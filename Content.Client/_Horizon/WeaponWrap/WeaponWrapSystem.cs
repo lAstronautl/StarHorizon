@@ -124,6 +124,21 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     {
         rsi = default!;
         path = default;
+
+        // Превращение: один RSI для любого оружия.
+        if (wrap.TransformSprite is { } transform)
+        {
+            path = transform;
+            if (!_resourceCache.TryGetResource<RSIResource>(SpriteSpecifierSerializer.TextureRoot / transform, out var t))
+            {
+                Log.Error($"Weapon wrap {wrap.ID}: unable to load transform RSI '{transform}'");
+                return false;
+            }
+
+            rsi = t.RSI;
+            return true;
+        }
+
         if (wrap.Sprites.Count == 0 || MetaData(uid).EntityPrototype is not { } proto)
             return false;
 
@@ -156,8 +171,13 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 
         foreach (var (index, original) in skin.Swapped)
         {
-            if (_sprite.TryGetLayer(ent.AsNullable(), index, out var layer, false))
-                _sprite.LayerSetRsi(layer, original);
+            if (!_sprite.TryGetLayer(ent.AsNullable(), index, out var layer, false))
+                continue;
+
+            _sprite.LayerSetRsi(layer, original.Rsi);
+            if (original.State is { } state)
+                _sprite.LayerSetRsiState(layer, state);
+            _sprite.LayerSetVisible(layer, original.Visible);
         }
 
         skin.Swapped.Clear();
@@ -215,6 +235,14 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         }
 
         var baseIndex = TryGetWrapLayer(spriteEnt, out var b) ? b : -1;
+
+        if (wrap?.TransformSprite != null)
+        {
+            if (hasSkin)
+                TransformLayers(spriteEnt, baseIndex, wrap, skin!);
+            return;
+        }
+
         var magIndex = _sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.Mag, out var m, false) ? m : -1;
         var magUnshadedIndex = _sprite.LayerMapTryGet((ent, sprite), GunVisualLayers.MagUnshaded, out var mu, false) ? mu : -1;
 
@@ -247,6 +275,33 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     }
 
     /// <summary>
+    /// Превращение: основной слой рисуется состоянием из RSI обёртки, остальные слои скрываются.
+    /// </summary>
+    private void TransformLayers(Entity<SpriteComponent> ent, int baseIndex, WeaponWrapPrototype wrap, RSI skin)
+    {
+        var swapped = EnsureComp<WeaponWrapSkinComponent>(ent).Swapped;
+        var count = ent.Comp.AllLayers.Count();
+        for (var i = 0; i < count; i++)
+        {
+            if (!_sprite.TryGetLayer(ent.AsNullable(), i, out var layer, false))
+                continue;
+
+            if (i == baseIndex)
+            {
+                ent.Comp.LayerSetShader(i, (ShaderInstance?) null);
+                swapped.TryAdd(i, new SwappedLayer(layer.RSI, layer.State, layer.Visible));
+                _sprite.LayerSetRsi(layer, skin, wrap.TransformState);
+                _sprite.LayerSetVisible(layer, true);
+            }
+            else
+            {
+                swapped.TryAdd(i, new SwappedLayer(layer.RSI, null, layer.Visible));
+                _sprite.LayerSetVisible(layer, false);
+            }
+        }
+    }
+
+    /// <summary>
     /// Слой рисуется из RSI самого оружия (а не, например, из RSI насадки).
     /// </summary>
     private static bool UsesGunRsi(Layer layer, RSI? baseRsi)
@@ -262,7 +317,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         if (!layer.State.IsValid || !skin.TryGetState(layer.State, out _))
             return false;
 
-        EnsureComp<WeaponWrapSkinComponent>(uid).Swapped.TryAdd(index, layer.RSI);
+        EnsureComp<WeaponWrapSkinComponent>(uid).Swapped.TryAdd(index, new SwappedLayer(layer.RSI, null, layer.Visible));
         _sprite.LayerSetRsi(layer, skin);
         return true;
     }
@@ -332,8 +387,13 @@ public sealed class WeaponWrapSpriteRestoreSystem : EntitySystem
 public sealed partial class WeaponWrapSkinComponent : Component
 {
     /// <summary>
-    /// Индекс слоя → его собственный RSI до подмены (null — RSI спрайта).
+    /// Индекс слоя → его вид до подмены.
     /// </summary>
     [ViewVariables]
-    public Dictionary<int, RSI?> Swapped = new();
+    public Dictionary<int, SwappedLayer> Swapped = new();
 }
+
+/// <summary>
+/// Вид слоя до подмены: свой RSI (null — RSI спрайта), состояние (null — не менялось) и видимость.
+/// </summary>
+public readonly record struct SwappedLayer(RSI? Rsi, RSI.StateId? State, bool Visible);

@@ -514,6 +514,11 @@ def load_wraps():
             "palette_body": [hex_color(x) for x in p["paletteBody"]] if "paletteBody" in p else None,
             "palette_accent": [hex_color(x) for x in p["paletteAccent"]] if "paletteAccent" in p else None,
             "sprites": dict(p.get("sprites") or {}),
+            "transform": p.get("transformSprite"),
+            "transform_state": p.get("transformState", "icon"),
+            "rainbow": bool(p.get("rainbowTrail")),
+            "music": bool(p.get("wieldMusic")),
+            "shot_sound": bool(p.get("shotSound")),
         })
     return wraps
 
@@ -544,8 +549,27 @@ def skin_state(gun, wrap, state):
     return load_state(str(rsi.relative_to(TEX)), state)
 
 
+def transform_frame(wrap, time):
+    """Превращение: кадр анимации состояния из RSI обёртки (как на клиенте, по задержкам meta.json)."""
+    rsi_path = TEX / wrap["transform"]
+    meta = json.loads((rsi_path / "meta.json").read_text())
+    sx, sy = meta["size"]["x"], meta["size"]["y"]
+    st = next(x for x in meta["states"] if x["name"] == wrap["transform_state"])
+    delays = (st.get("delays") or [[1.0]])[0]
+    t = time % sum(delays)
+    idx = 0
+    while t >= delays[idx]:
+        t -= delays[idx]
+        idx += 1
+    img = Image.open(rsi_path / f"{wrap['transform_state']}.png").convert("RGBA")
+    cols = img.width // sx
+    return img.crop(((idx % cols) * sx, (idx // cols) * sy, (idx % cols + 1) * sx, (idx // cols + 1) * sy))
+
+
 def render_gun(gun, wrap, time=0.0, skins=True):
     rsi, base, mag = gun[1], gun[2], gun[3]
+    if wrap is not None and wrap.get("transform"):
+        return transform_frame(wrap, time)
     custom = skin_state(gun, wrap, base) if skins else None
     if custom is not None:
         arr = custom
