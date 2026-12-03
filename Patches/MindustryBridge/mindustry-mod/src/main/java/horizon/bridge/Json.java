@@ -19,6 +19,13 @@ final class Json{
         return out.append('}').toString();
     }
 
+    /** A whole object from a map, its values written as {@link #object} writes them. */
+    static String write(Map<String, Object> fields){
+        StringBuilder out = new StringBuilder();
+        value(out, fields);
+        return out.toString();
+    }
+
     @SuppressWarnings("unchecked")
     private static void value(StringBuilder out, Object value){
         if(value == null){

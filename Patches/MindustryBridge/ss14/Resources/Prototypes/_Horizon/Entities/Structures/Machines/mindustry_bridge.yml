@@ -117,6 +117,13 @@
   # and clears it here, so the stand-in itself never breaks.
   - type: Damageable
   - type: MindustryRiftProxy
+  - type: ActivatableUI
+    key: enum.MindustryProxyUiKey.Key
+    requireActiveHand: false
+  - type: UserInterface
+    interfaces:
+      enum.MindustryProxyUiKey.Key:
+        type: MindustryProxyBoundUserInterface
 
 # An open Mindustry door: drawn like any stand-in, but anyone walks through. Mobs still touch it, so the bridge
 # knows when nobody stands in it any more.
@@ -158,6 +165,13 @@
     state: Forward
     powered: true
   - type: MindustryRiftProxy
+  - type: ActivatableUI
+    key: enum.MindustryProxyUiKey.Key
+    requireActiveHand: false
+  - type: UserInterface
+    interfaces:
+      enum.MindustryProxyUiKey.Key:
+        type: MindustryProxyBoundUserInterface
 
 
 - type: entity

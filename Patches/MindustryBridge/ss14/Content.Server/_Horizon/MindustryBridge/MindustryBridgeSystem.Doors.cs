@@ -80,7 +80,7 @@ public sealed partial class MindustryBridgeSystem
     private void OnProxyBumped(EntityUid uid, MindustryRiftProxyComponent comp, ref StartCollideEvent args)
     {
         if (!TryMindustryDoor(uid, out var origin, out var open) || open || !HasComp<MobStateComponent>(args.OtherEntity)
-            || !_faction.IsMember(args.OtherEntity, "NanoTrasen"))
+            || !_faction.IsMember(args.OtherEntity, NanoTrasenFaction))
             return;
         AskDoor(origin, true);
         _doorsOpenedForCrew[origin] = DateTime.UtcNow;
@@ -103,7 +103,7 @@ public sealed partial class MindustryBridgeSystem
                 continue;
             foreach (var mob in _lookup.GetEntitiesInRange<MobStateComponent>(Transform(proxy).Coordinates, DoorReach))
             {
-                if (!_faction.IsMember(mob.Owner, "NanoTrasen"))
+                if (!_faction.IsMember(mob.Owner, NanoTrasenFaction))
                     continue;
                 AskDoor(origin, true);
                 _doorsOpenedForCrew[origin] = DateTime.UtcNow;

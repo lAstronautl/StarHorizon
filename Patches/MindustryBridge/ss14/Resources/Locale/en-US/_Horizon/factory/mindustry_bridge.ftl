@@ -23,3 +23,18 @@ mindustry-wave-beaten = Wave {$wave} beaten off.
 
 mindustry-chat-name = {$name} (Mindustry)
 chat-radio-mindustry = Mindustry
+
+mindustry-panel-title = Mindustry building
+mindustry-panel-waiting = Asking Mindustry…
+mindustry-panel-gone = This building is gone in Mindustry.
+mindustry-panel-health = Health: {$health} / {$max}
+mindustry-panel-stored = Charge: {$stored} / {$capacity}
+mindustry-panel-power = Power: {$percent}%
+mindustry-panel-holds = Inside
+mindustry-panel-setting-item = Item
+mindustry-panel-setting-liquid = Liquid
+mindustry-panel-setting-plan = What to build
+mindustry-panel-clear = Clear
+mindustry-panel-turn-on = Turn on
+mindustry-panel-turn-off = Turn off
+mindustry-panel-write = Write

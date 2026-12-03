@@ -245,6 +245,8 @@ public class BridgeServer{
             case "deconstruct": handleDeconstruct(msg); break;
             case "repair": handleRepair(msg); break;
             case "door": handleDoor(msg); break;
+            case "inspect": handleInspect(msg); break;
+            case "configure": handleConfigure(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;
             case "players": handlePeople(msg.get("list")); break;
@@ -930,6 +932,142 @@ public class BridgeServer{
         if(b == null || !(fraction > 0f) || fraction > 1f || !b.damaged()) return;
         b.heal(b.maxHealth * fraction);
         mindustry.content.Fx.healBlockFull.at(b.x, b.y, 0f, mindustry.graphics.Pal.heal, b.block);
+    }
+
+    // ---- a Mindustry building's panel in SS14 ----
+
+    /** A building SS14 may look into: any of the players' team, cores too, but not the bridge's own blocks. */
+    private Building inspectAt(Jval msg){
+        int x = msg.getInt("x", Integer.MIN_VALUE), y = msg.getInt("y", Integer.MIN_VALUE);
+        Tile tile;
+        if(onPlanet(msg)){
+            tile = Vars.world.tile(x, y);
+        }else{
+            Building rift = findRift();
+            if(rift == null || Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_HEIGHT) return null;
+            tile = Vars.world.tile(rift.tileX() + x, rift.tileY() + y);
+        }
+        Building b = tile == null ? null : tile.build;
+        if(b == null || b.dead() || b.team != Vars.state.rules.defaultTeam) return null;
+        if(b.block == RiftContent.rift || b.block == RiftContent.structure || b.block instanceof RiftContent.PlanetStructure) return null;
+        return b;
+    }
+
+    /** How a building is set up, as SS14's panel shows it: item, liquid, toggle, plan, text or none. */
+    private static String configKind(Building b){
+        if(b.block instanceof mindustry.world.blocks.units.UnitFactory) return "plan";
+        if(b.block.configurations.containsKey(mindustry.type.Item.class)) return "item";
+        if(b.block.configurations.containsKey(mindustry.type.Liquid.class)) return "liquid";
+        if(b.block.configurations.containsKey(Boolean.class)) return "toggle";
+        if(b.block.configurations.containsKey(String.class)) return "text";
+        return "none";
+    }
+
+    private List<Object> icon(String region){
+        String n = region(region);
+        return Arrays.asList("md:region:" + n, n + ".png");
+    }
+
+    /**
+     * What SS14's panel for a building shows: inspected {id, block, name, health, maxHealth, power?, items, liquids,
+     * config: {kind, value, options: [[name, label, [key, file]]]}}. Nothing comes back for what isn't there to see.
+     */
+    private void handleInspect(Jval msg){
+        Building b = inspectAt(msg);
+        long id = msg.getLong("id", -1);
+        if(b == null){
+            send(Json.object("type", "inspected", "id", id, "gone", true));
+            return;
+        }
+
+        List<Object> items = new ArrayList<>();
+        if(b.items != null) b.items.each((item, amount) -> {
+            if(amount > 0 && items.size() < 40) items.add(Arrays.asList(item.name, item.localizedName, amount, icon("item-" + item.name)));
+        });
+        List<Object> liquids = new ArrayList<>();
+        if(b.liquids != null) b.liquids.each((liquid, amount) -> {
+            if(amount > 0.01f && liquids.size() < 10) liquids.add(Arrays.asList(liquid.name, liquid.localizedName, Math.round(amount * 10f) / 10f, icon("liquid-" + liquid.name)));
+        });
+
+        String kind = configKind(b);
+        List<Object> options = new ArrayList<>();
+        String value = "";
+        Object current = b instanceof mindustry.world.blocks.defense.Door.DoorBuild door ? (Object)door.open : b.config();
+        switch(kind){
+            case "item":
+                for(mindustry.type.Item item : Vars.content.items()){
+                    if(item.isHidden()) continue;
+                    options.add(Arrays.asList(item.name, item.localizedName, icon("item-" + item.name)));
+                }
+                if(current instanceof mindustry.type.Item item) value = item.name;
+                break;
+            case "liquid":
+                for(mindustry.type.Liquid liquid : Vars.content.liquids()){
+                    if(liquid.isHidden()) continue;
+                    options.add(Arrays.asList(liquid.name, liquid.localizedName, icon("liquid-" + liquid.name)));
+                }
+                if(current instanceof mindustry.type.Liquid liquid) value = liquid.name;
+                break;
+            case "plan":
+                mindustry.world.blocks.units.UnitFactory factory = (mindustry.world.blocks.units.UnitFactory)b.block;
+                for(int i = 0; i < factory.plans.size; i++){
+                    mindustry.type.UnitType unit = factory.plans.get(i).unit;
+                    String n = region(unit.name + "-full", unit.name);
+                    options.add(Arrays.asList(String.valueOf(i), unit.localizedName, Arrays.asList("md:region:" + n, n + ".png")));
+                }
+                if(current instanceof Integer i && i >= 0) value = String.valueOf(i);
+                break;
+            case "toggle":
+                value = current instanceof Boolean on && on ? "true" : "false";
+                break;
+            case "text":
+                value = current instanceof String text ? text : "";
+                break;
+        }
+
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("kind", kind);
+        config.put("value", value);
+        config.put("options", options);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("type", "inspected");
+        out.put("id", id);
+        out.put("block", b.block.name);
+        out.put("name", b.block.localizedName);
+        out.put("health", Math.round(b.health));
+        out.put("maxHealth", Math.round(b.maxHealth));
+        if(b.power != null){
+            if(b.block.consPower != null && b.block.consPower.buffered){
+                out.put("stored", Math.round(b.power.status * b.block.consPower.capacity));
+                out.put("capacity", Math.round(b.block.consPower.capacity));
+            }else{
+                out.put("power", Math.round(b.power.status * 100f) / 100f);
+            }
+        }
+        out.put("items", items);
+        out.put("liquids", liquids);
+        out.put("config", config);
+        send(Json.write(out));
+    }
+
+    /** SS14's panel set a building up: configure {x, y[, space], value}, read by the building's kind of setting. */
+    private void handleConfigure(Jval msg){
+        Building b = inspectAt(msg);
+        if(b == null) return;
+        String value = msg.getString("value", "");
+        Object config;
+        switch(configKind(b)){
+            case "item": config = value.isEmpty() ? null : Vars.content.item(value); if(!value.isEmpty() && config == null) return; break;
+            case "liquid": config = value.isEmpty() ? null : Vars.content.liquid(value); if(!value.isEmpty() && config == null) return; break;
+            case "toggle": config = Boolean.parseBoolean(value); break;
+            case "plan":
+                try{ config = Integer.parseInt(value); }catch(NumberFormatException e){ return; }
+                break;
+            case "text": config = value.length() > 220 ? value.substring(0, 220) : value; break;
+            default: return;
+        }
+        b.configureAny(config);
     }
 
     /** SS14 crew open or shut a door of the players' team (a hand on it, or walking up to it): door {x, y[, space], open}. */

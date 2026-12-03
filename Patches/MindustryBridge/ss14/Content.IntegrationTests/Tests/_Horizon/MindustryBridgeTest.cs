@@ -2081,6 +2081,98 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// The panel of a Mindustry building: a player opens it on the building's stand-in, Mindustry is asked about the
+    /// building and the panel shows its name, health, what it holds and its setting; a choice in it sets the building
+    /// up in Mindustry.
+    /// </summary>
+    [Test]
+    public async Task PanelShowsAndSetsMindustryBuildings()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = await FreeSpot(pair, link, cells, 1, 1);
+        var tile = link.Origin + new Vector2i(spot.X, spot.Y);
+
+        fake.Send(new JsonObject
+        {
+            ["type"] = "planet-builds",
+            ["builds"] = new JsonArray(new JsonArray(spot.X, spot.Y, "block", 0, 1, new JsonArray(new JsonArray("md:block:sorter", "sorter.png")))),
+        });
+        Assert.That(await RunUntil(pair, () => bridge.PlanetProxies.ContainsKey(tile)));
+
+        // The player stands by the sorter and opens its panel.
+        EntityUid human = default, proxy = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y - 1), steel);
+            human = entMan.SpawnEntity("MobHuman", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y - 1)));
+            var session = server.ResolveDependency<Robust.Server.Player.IPlayerManager>().GetSessionById(pair.Client.Session!.UserId);
+            server.PlayerMan.SetAttachedEntity(session, human);
+            proxy = bridge.PlanetProxies[tile];
+            server.System<Robust.Server.GameObjects.UserInterfaceSystem>().OpenUi(proxy, MindustryProxyUiKey.Key, human);
+        });
+
+        var inspect = await RunUntilReceived(pair, fake, "inspect");
+        Assert.That(inspect, Is.Not.Null, "opening the panel asks Mindustry about the building");
+        Assert.That(((string) inspect!["space"]!, (int) inspect["x"]!, (int) inspect["y"]!), Is.EqualTo(("planet", spot.X, spot.Y)));
+        fake.Send(new JsonObject
+        {
+            ["type"] = "inspected", ["id"] = inspect["id"]!.DeepClone(), ["block"] = "sorter", ["name"] = "Sorter",
+            ["health"] = 70, ["maxHealth"] = 70,
+            ["items"] = new JsonArray(new JsonArray("copper", "Copper", 5, new JsonArray("md:region:item-copper", "item-copper.png"))),
+            ["liquids"] = new JsonArray(),
+            ["config"] = new JsonObject
+            {
+                ["kind"] = "item", ["value"] = "lead",
+                ["options"] = new JsonArray(
+                    new JsonArray("copper", "Copper", new JsonArray("md:region:item-copper", "item-copper.png")),
+                    new JsonArray("lead", "Lead", new JsonArray("md:region:item-lead", "item-lead.png"))),
+            },
+        });
+
+        MindustryProxyUiState? state = null;
+        Assert.That(await RunUntil(pair, () =>
+            server.System<Robust.Server.GameObjects.UserInterfaceSystem>().TryGetUiState(proxy, MindustryProxyUiKey.Key, out state)
+            && state is { Waiting: false }));
+        Assert.That((state!.Name, state.Health, state.ConfigKind, state.ConfigValue), Is.EqualTo(("Sorter", 70f, "item", "lead")));
+        Assert.That(state.Items.Select(i => (i.Name, i.Amount)), Is.EqualTo(new[] { ("copper", 5f) }));
+        Assert.That(state.Options.Select(o => o.Name), Is.EqualTo(new[] { "copper", "lead" }));
+        Assert.That(state.Options[0].IconKey, Is.EqualTo("md:region:item-copper"));
+
+        // The client shows it, and the player picks copper there: Mindustry sets the sorter to copper.
+        MindustryProxyBoundUserInterface? bui = null;
+        Assert.That(await RunUntil(pair, () =>
+        {
+            var clientProxy = pair.Client.EntMan.GetEntity(entMan.GetNetEntity(proxy));
+            return pair.Client.System<Robust.Client.GameObjects.UserInterfaceSystem>()
+                .TryGetOpenUi(clientProxy, MindustryProxyUiKey.Key, out bui);
+        }), "the panel should be open on the client");
+        await pair.Client.WaitPost(() => bui!.SendMessage(new MindustryProxyConfigureMessage("copper")));
+        var configure = await RunUntilReceived(pair, fake, "configure");
+        Assert.That(configure, Is.Not.Null, "the choice should go to Mindustry");
+        Assert.That(((int) configure!["x"]!, (string) configure["value"]!), Is.EqualTo((spot.X, "copper")));
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>

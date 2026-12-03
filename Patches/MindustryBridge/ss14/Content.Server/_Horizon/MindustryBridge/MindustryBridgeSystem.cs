@@ -199,6 +199,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         InitializeChat();
         InitializeRepair();
         InitializeDoors();
+        InitializeInspect();
     }
 
     public override void Shutdown()
@@ -244,6 +245,7 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
         UpdateWar(frameTime);
         UpdateFx(frameTime);
         UpdateBelts(frameTime);
+        UpdateInspect(frameTime);
         if (_parcelsLost)
         {
             _parcelsLost = false;
@@ -465,6 +467,9 @@ public sealed partial class MindustryBridgeSystem : EntitySystem
                 break;
             case "planet-liquid-back":
                 HandlePlanetLiquidBack(message);
+                break;
+            case "inspected":
+                HandleInspected(message);
                 break;
             case "deconstructed":
                 HandleDeconstructed(message);
