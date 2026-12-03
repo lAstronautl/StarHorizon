@@ -38,3 +38,15 @@ mindustry-panel-clear = Clear
 mindustry-panel-turn-on = Turn on
 mindustry-panel-turn-off = Turn off
 mindustry-panel-write = Write
+
+mindustry-ss14-panel-gone = Nothing is here any more.
+mindustry-ss14-panel-health = Health: {$percent}%
+mindustry-ss14-panel-charge = Charge: {$charge} / {$max} kJ
+mindustry-ss14-panel-apc-on = Breaker on
+mindustry-ss14-panel-apc-off = Breaker off
+mindustry-ss14-panel-apc-turn-on = Turn the breaker on
+mindustry-ss14-panel-apc-turn-off = Turn the breaker off
+mindustry-ss14-panel-empty = Empty
+mindustry-ss14-panel-inside = Inside:
+mindustry-ss14-panel-queue = Queued: {$count}
+mindustry-ss14-panel-lathe-nothing = Nothing can be made from what is inside.

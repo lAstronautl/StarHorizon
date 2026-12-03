@@ -61,6 +61,7 @@ public final class RiftContent{
             destructible = true;
             health = 1000;
             rebuildable = false;
+            configurable = true; // a tap opens the SS14 machine's panel
             requirements(Category.defense, BuildVisibility.hidden, ItemStack.empty);
         }
 
@@ -163,6 +164,12 @@ public final class RiftContent{
                 hit("blunt", amount);
             }
 
+            // Tapped, it opens the SS14 machine's panel (RiftClient asks SS14 what to show).
+            @Override
+            public void buildConfiguration(arc.scene.ui.layout.Table table){
+                RiftClient.openSs14Panel(this, table);
+            }
+
             // Its health is SS14's: mending goes there, and the new health comes back.
             @Override
             public void heal(float amount){
@@ -202,6 +209,7 @@ public final class RiftContent{
             teamPassable = true; // its own side paths through it; it opens for them
             update = true;
             consumesTap = true;
+            configurable = false; // a tap opens or shuts it, as a door
 
             // A player's tap (the client calls configure, as for a door): open or close it, if SS14 lets.
             config(Boolean.class, (PlanetDoorBuild door, Boolean open) -> door.wanted(open));

@@ -53,3 +53,15 @@ mindustry-panel-clear = Сбросить
 mindustry-panel-turn-on = Включить
 mindustry-panel-turn-off = Выключить
 mindustry-panel-write = Записать
+
+mindustry-ss14-panel-gone = Здесь больше ничего нет.
+mindustry-ss14-panel-health = Прочность: {$percent}%
+mindustry-ss14-panel-charge = Заряд: {$charge} / {$max} кДж
+mindustry-ss14-panel-apc-on = Рубильник включён
+mindustry-ss14-panel-apc-off = Рубильник выключен
+mindustry-ss14-panel-apc-turn-on = Включить рубильник
+mindustry-ss14-panel-apc-turn-off = Выключить рубильник
+mindustry-ss14-panel-empty = Пусто
+mindustry-ss14-panel-inside = Внутри:
+mindustry-ss14-panel-queue = В очереди: {$count}
+mindustry-ss14-panel-lathe-nothing = Из того, что внутри, сделать нечего.

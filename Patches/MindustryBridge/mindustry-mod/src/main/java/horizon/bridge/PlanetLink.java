@@ -271,6 +271,52 @@ public final class PlanetLink{
         if(!backs.isEmpty()) bridge.send(Json.object("type", "planet-power-back", "backs", backs));
     }
 
+    // ---- Mindustry's panel for SS14 machines ----
+
+    /** Panels asked for, by request id: who asked. */
+    private final Map<Long, Player> panelAsks = new LinkedHashMap<>();
+    private long nextPanel;
+
+    /** The SS14 building a player may work at: one of SS14's on the planet, within the player's building range. */
+    private Tile panelTile(Player player, String x, String y){
+        if(!active || player == null || player.unit() == null || player.dead() || !bridge.connected()) return null;
+        Tile tile;
+        try{
+            tile = Vars.world.tile(Integer.parseInt(x), Integer.parseInt(y));
+        }catch(NumberFormatException e){
+            return null;
+        }
+        if(tile == null || tile.x >= width || tile.y >= height || !(tile.build instanceof RiftContent.PlanetStructure.PlanetStructureBuild)
+            || !player.unit().within(tile.worldx(), tile.worldy(), Vars.buildingRange)) return null;
+        return tile;
+    }
+
+    /** A player opened an SS14 building's panel ("x,y"): SS14 is asked what it shows. */
+    public void panelAsked(Player player, String payload){
+        String[] p = payload == null ? new String[0] : payload.split(",", 2);
+        Tile tile = p.length < 2 ? null : panelTile(player, p[0], p[1]);
+        if(tile == null) return;
+        long id = ++nextPanel;
+        panelAsks.put(id, player);
+        while(panelAsks.size() > 100) panelAsks.remove(panelAsks.keySet().iterator().next());
+        bridge.send(Json.object("type", "ss14-panel", "id", id, "x", (int)tile.x, "y", (int)tile.y));
+    }
+
+    /** SS14's answer: to the player who asked. */
+    public void handlePanel(Jval msg){
+        Player player = panelAsks.remove(msg.getLong("id", -1));
+        if(player != null && player.con != null) bridge.relay(player, "hb-ss14-panel", msg.toString(Jval.Jformat.plain));
+    }
+
+    /** A player pressed an action on the panel ("x,y,action"): SS14 does it, and the panel is shown again. */
+    public void panelAct(Player player, String payload){
+        String[] p = payload == null ? new String[0] : payload.split(",", 3);
+        Tile tile = p.length < 3 ? null : panelTile(player, p[0], p[1]);
+        if(tile == null || p[2].isEmpty() || p[2].length() > 200) return;
+        bridge.send(Json.object("type", "ss14-act", "x", (int)tile.x, "y", (int)tile.y, "action", p[2]));
+        panelAsked(player, p[0] + "," + p[1]);
+    }
+
     // ---- waves ----
 
     private int waveTicks;

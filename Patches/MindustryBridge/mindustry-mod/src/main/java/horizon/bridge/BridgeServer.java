@@ -246,6 +246,7 @@ public class BridgeServer{
             case "repair": handleRepair(msg); break;
             case "door": handleDoor(msg); break;
             case "inspect": handleInspect(msg); break;
+            case "ss14-panel": planet.handlePanel(msg); break;
             case "configure": handleConfigure(msg); break;
             case "picked": handlePicked(msg); break;
             case "damage": handleDamage(msg.get("hits")); break;

@@ -46,6 +46,8 @@ public class HorizonBridgeMod extends Mod{
             Log.warn("[horizon-bridge] No Mindustry client jar set (HORIZON_BRIDGE_MINDUSTRY_JAR); SS14 won't get Mindustry sprites.");
         }
         Vars.netServer.addPacketHandler("hb-req", (player, key) -> bridge.sendBundleToPlayer(player, key));
+        Vars.netServer.addPacketHandler("hb-ss14-panel", (player, payload) -> bridge.planet.panelAsked(player, payload));
+        Vars.netServer.addPacketHandler("hb-ss14-act", (player, payload) -> bridge.planet.panelAct(player, payload));
         arc.Events.on(mindustry.game.EventType.PlayerJoin.class, e -> bridge.announceTo(e.player));
         arc.Events.on(mindustry.game.EventType.PlayerChatEvent.class, e -> bridge.onPlayerChat(e.player, e.message));
         arc.Events.run(mindustry.game.EventType.Trigger.update, () -> bridge.planet.trackMining());

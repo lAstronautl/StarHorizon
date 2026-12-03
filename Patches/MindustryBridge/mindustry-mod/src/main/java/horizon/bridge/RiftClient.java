@@ -56,6 +56,7 @@ public final class RiftClient{
         Vars.netClient.addPacketHandler("hb-planet-diff", RiftClient::onPlanetDiff);
         Vars.netClient.addPacketHandler("hb-planet-mobs", RiftClient::onPlanetMobs);
         Vars.netClient.addPacketHandler("hb-planet-loose", RiftClient::onPlanetLoose);
+        Vars.netClient.addPacketHandler("hb-ss14-panel", RiftClient::onSs14Panel);
         Vars.netClient.addPacketHandler("hb-planet-fx", RiftClient::onPlanetFx);
         Events.on(mindustry.game.EventType.WorldLoadEvent.class, e -> {
             scene = null;
@@ -493,6 +494,73 @@ public final class RiftClient{
 
     /** SS14 mobs on the planet (NanoTrasen and Syndicate), drawn with their SS14 sprites where their units stand. */
     private static Jval planetLoose;
+
+    // ---- the panel of an SS14 machine ----
+
+    private static arc.scene.ui.layout.Table panelTable;
+    private static mindustry.gen.Building panelBuild;
+
+    /**
+     * An SS14 building's panel, opened by tapping it (Mindustry's own configuration panel): SS14 is asked what to
+     * show, and its lines and actions fill the panel when the answer comes.
+     */
+    public static void openSs14Panel(mindustry.gen.Building build, arc.scene.ui.layout.Table table){
+        panelBuild = build;
+        panelTable = table;
+        table.clear();
+        table.background(mindustry.ui.Styles.black6);
+        table.add("SS14…").pad(6f);
+        askPanel(build);
+    }
+
+    private static void askPanel(mindustry.gen.Building build){
+        Call.serverPacketReliable("hb-ss14-panel", build.tile.x + "," + build.tile.y);
+    }
+
+    private static void onSs14Panel(String c){
+        Jval msg;
+        try{
+            msg = Jval.read(c);
+        }catch(Exception e){
+            return;
+        }
+        Core.app.post(() -> fillPanel(msg));
+    }
+
+    private static void fillPanel(Jval msg){
+        mindustry.gen.Building build = panelBuild;
+        arc.scene.ui.layout.Table table = panelTable;
+        if(build == null || table == null || build.tile.x != msg.getInt("x", -1) || build.tile.y != msg.getInt("y", -1)
+            || Vars.control.input.config.getSelected() != build) return;
+
+        table.clear();
+        table.background(mindustry.ui.Styles.black6);
+        table.defaults().left().growX().pad(2f);
+        table.add("[accent]" + plain(msg.getString("title", ""))).row();
+        Jval lines = msg.get("lines");
+        if(lines != null && lines.isArray()) for(Jval l : lines.asArray()) table.add(plain(l.asString())).row();
+        Jval actions = msg.get("actions");
+        if(actions != null && actions.isArray()){
+            arc.scene.ui.layout.Table buttons = new arc.scene.ui.layout.Table();
+            int i = 0;
+            for(Jval a : actions.asArray()){
+                if(!a.isArray() || a.asArray().size < 2) continue;
+                String action = a.asArray().get(0).asString(), label = plain(a.asArray().get(1).asString());
+                buttons.button(label, mindustry.ui.Styles.flatBordert, () -> {
+                    Call.serverPacketReliable("hb-ss14-act", build.tile.x + "," + build.tile.y + "," + action);
+                }).growX().height(40f).pad(1f);
+                if(++i % 2 == 0) buttons.row();
+            }
+            arc.scene.ui.ScrollPane pane = new arc.scene.ui.ScrollPane(buttons, mindustry.ui.Styles.smallPane);
+            table.add(pane).maxHeight(300f).width(420f).row();
+        }
+        table.pack();
+    }
+
+    /** SS14 text shown as it is: Mindustry reads [ as the start of a colour. */
+    private static String plain(String s){
+        return s == null ? "" : s.replace("[", "[[");
+    }
 
     private static void onPlanetLoose(String c){
         try{

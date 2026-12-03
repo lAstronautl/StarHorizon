@@ -2173,6 +2173,92 @@ public sealed class MindustryBridgeTest
     }
 
     /// <summary>
+    /// Mindustry's panel for SS14 machines: asked about a lathe, SS14 shows what it holds and what it can make, and a
+    /// recipe pressed there is queued here; an APC on its wall shows its breaker, and the button turns it.
+    /// </summary>
+    [Test]
+    public async Task MindustryPanelWorksSs14Machines()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var bridge = server.System<MindustryBridgeSystem>();
+
+        await server.WaitPost(() => server.CfgMan.SetCVar(MindustryBridgeCVars.PlanetSize, 32));
+        await server.WaitPost(() => server.System<Content.Server._Horizon.Planet.PlanetSystem>().SpawnPlanet("Grasslands"));
+
+        using var fake = new FakeMindustry();
+        _ = fake.AcceptAsync(Token);
+        await Enable(pair, $"127.0.0.1:{fake.Port}", Token);
+        Assert.That(await RunUntil(pair, () => bridge.Connected));
+        var full = await RunUntilReceived(pair, fake, "planet", 30f);
+        var cells = ((JsonArray) full!["cells"]!).OfType<JsonArray>().ToList();
+        var link = bridge.PlanetLink!.Value;
+        var spot = await FreeSpot(pair, link, cells, 1, 2);
+
+        EntityUid lathe = default, apc = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var grid = entMan.GetComponent<MapGridComponent>(link.Map);
+            var steel = new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+            maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y), steel);
+            maps.SetTile(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y + 1), steel);
+            lathe = entMan.SpawnEntity("Autolathe", maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y)));
+            entMan.System<Content.Shared.Materials.SharedMaterialStorageSystem>().TryChangeMaterialAmount(lathe, "Steel", 5000);
+            var at = maps.GridTileToLocal(link.Map, grid, link.Origin + new Vector2i(spot.X, spot.Y + 1));
+            entMan.SpawnEntity("WallSolid", at);
+            apc = entMan.SpawnEntity("APCBasic", at);
+        });
+        await pair.RunTicksSync(Ticks(pair, 1f));
+
+        JsonObject? Panel(int id)
+        {
+            JsonObject? got = null;
+            while (fake.Take("ss14-panel") is { } p)
+            {
+                if ((int?) p["id"] == id)
+                    got = p;
+            }
+            return got;
+        }
+
+        // The lathe's panel: its steel, and what it can make of it.
+        fake.Send(new JsonObject { ["type"] = "ss14-panel", ["id"] = 1, ["x"] = spot.X, ["y"] = spot.Y });
+        JsonObject? panel = null;
+        Assert.That(await RunUntil(pair, () => (panel = Panel(1)) != null), "SS14 should answer the panel");
+        var lines = ((JsonArray) panel!["lines"]!).Select(l => (string) l!).ToList();
+        var actions = ((JsonArray) panel["actions"]!).OfType<JsonArray>().Select(a => ((string) a[0]!, (string) a[1]!)).ToList();
+        Assert.That(lines.Any(l => l.Contains("5000")), $"the steel inside should show: {string.Join(" | ", lines)}");
+        Assert.That(actions, Is.Not.Empty, "the lathe should offer what it can make");
+        Assert.That(actions.All(a => a.Item1.StartsWith("lathe:")));
+
+        // Pressing a recipe queues it here.
+        fake.Send(new JsonObject { ["type"] = "ss14-act", ["x"] = spot.X, ["y"] = spot.Y, ["action"] = actions[0].Item1 });
+        Assert.That(await RunUntil(pair, () =>
+        {
+            var comp = entMan.GetComponent<Content.Shared.Lathe.LatheComponent>(lathe);
+            return comp.Queue.Count > 0 || comp.CurrentRecipe != null;
+        }), "the recipe should be queued");
+        // Something no panel offered isn't done.
+        fake.Send(new JsonObject { ["type"] = "ss14-act", ["x"] = spot.X, ["y"] = spot.Y, ["action"] = "lathe:NoSuchRecipe" });
+
+        // The APC on its wall: the panel is the APC's, and its button turns the breaker.
+        bool breaker = false;
+        await server.WaitPost(() => breaker = entMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apc).MainBreakerEnabled);
+        fake.Send(new JsonObject { ["type"] = "ss14-panel", ["id"] = 2, ["x"] = spot.X, ["y"] = spot.Y + 1 });
+        Assert.That(await RunUntil(pair, () => (panel = Panel(2)) != null));
+        actions = ((JsonArray) panel!["actions"]!).OfType<JsonArray>().Select(a => ((string) a[0]!, (string) a[1]!)).ToList();
+        Assert.That(actions.Select(a => a.Item1), Is.EqualTo(new[] { "apc-toggle" }));
+        fake.Send(new JsonObject { ["type"] = "ss14-act", ["x"] = spot.X, ["y"] = spot.Y + 1, ["action"] = "apc-toggle" });
+        Assert.That(await RunUntil(pair, () =>
+            entMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apc).MainBreakerEnabled != breaker), "the breaker should turn");
+
+        await Disable(pair);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
     /// An SS14 locker on the planet is a storage for Mindustry: it goes over as <c>storage</c>, Mindustry is told what
     /// is inside that it has items for and how much room is left, and its puts and takes change what is inside here.
     /// </summary>
