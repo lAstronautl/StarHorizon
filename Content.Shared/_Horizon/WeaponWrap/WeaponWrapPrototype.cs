@@ -153,6 +153,10 @@ public enum WeaponWrapPattern : byte
     Scales = 27,
     Chevron = 28,
     Rain = 29,
+    Zigzag = 30,
+    Ripple = 31,
+    Tartan = 32,
+    Sparkle = 33,
 }
 
 /// <summary>

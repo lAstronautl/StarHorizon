@@ -329,6 +329,33 @@
   tertiary: "#FFD040"
   inhandColor: "#A0402A"
 
+- type: weaponWrap
+  id: Tartan
+  name: weapon-wrap-tartan
+  pattern: Tartan
+  primary: "#7A1018"
+  secondary: "#141414"
+  tertiary: "#D8B048"
+  inhandColor: "#6A1A1E"
+
+- type: weaponWrap
+  id: Starfield
+  name: weapon-wrap-starfield
+  pattern: Sparkle
+  primary: "#0E1638"
+  secondary: "#2A1E5A"
+  tertiary: "#FFF6D8"
+  inhandColor: "#1E2450"
+
+- type: weaponWrap
+  id: Zigzag
+  name: weapon-wrap-zigzag
+  pattern: Zigzag
+  primary: "#151515"
+  secondary: "#E8C21A"
+  tertiary: "#FFF1A0"
+  inhandColor: "#6A5A18"
+
 # Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
 
 - type: weaponWrap
@@ -598,6 +625,33 @@
   tertiary: "#FF5A5A"
   inhandColor: "#3E2A2E"
 
+- type: weaponWrap
+  id: AnCoStyleChevron
+  parent: AnCoStyleClassic
+  name: weapon-wrap-anco-style-chevron
+  pattern: Chevron
+  secondary: "#D0141C"
+  inhandColor: "#4A2A2E"
+
+- type: weaponWrap
+  id: AnCoStyleRain
+  parent: AnCoStyleClassic
+  name: weapon-wrap-anco-style-rain
+  pattern: Rain
+  secondary: "#B0101A"
+  tertiary: "#FF4A4A"
+  inhandColor: "#3A1E22"
+
+- type: weaponWrap
+  id: AnCoStyleRipple
+  parent: AnCoStyleClassic
+  name: weapon-wrap-anco-style-ripple
+  pattern: Ripple
+  secondary: "#9A1018"
+  tertiary: "#FF4A4A"
+  inhandColor: "#3A2226"
+
+
 # Пиксельные тематические скины: палитровый режим (4 тона корпуса + 4 тона акцента) и свой узор у каждого.
 
 - type: weaponWrap
@@ -728,3 +782,79 @@
   paletteBody: ["#7E8A94", "#A9B4BC", "#D3DAE0", "#F4F7F9"]
   paletteAccent: ["#3A434C", "#545F69", "#6E7A85", "#8C98A2"]
   inhandColor: "#545F69"
+
+- type: weaponWrap
+  id: PixelSakura
+  name: weapon-wrap-pixel-sakura
+  pattern: Sparkle
+  primary: "#D86A9A"
+  secondary: "#F0A0C0"
+  tertiary: "#FFFFFF"
+  paletteBody: ["#5A1E3A", "#9A3A66", "#D86A9A", "#F4A6C6"]
+  paletteAccent: ["#E8C8D6", "#F4DCE6", "#FFF0F6", "#FFFFFF"]
+  inhandColor: "#D86A9A"
+
+- type: weaponWrap
+  id: PixelJungle
+  name: weapon-wrap-pixel-jungle
+  pattern: Digital
+  primary: "#3A5A22"
+  secondary: "#5A3E1E"
+  tertiary: "#7C9A3A"
+  paletteBody: ["#16200E", "#2A3E18", "#3E5A22", "#58782E"]
+  paletteAccent: ["#3A2814", "#5A3E1E", "#7C5A2E", "#A07A42"]
+  inhandColor: "#3E5A22"
+
+- type: weaponWrap
+  id: PixelSunset
+  name: weapon-wrap-pixel-sunset
+  pattern: Gradient
+  primary: "#3A1A5A"
+  secondary: "#FF8A2A"
+  paletteBody: ["#1A0E2E", "#2E1648", "#46226A", "#62328E"]
+  paletteAccent: ["#C2401E", "#E8642A", "#FF8A2A", "#FFC060"]
+  inhandColor: "#B0502E"
+
+- type: weaponWrap
+  id: PixelAbyss
+  name: weapon-wrap-pixel-abyss
+  pattern: Ripple
+  primary: "#0C1A2E"
+  secondary: "#1A6A7A"
+  tertiary: "#5AF0E0"
+  paletteBody: ["#060C16", "#0C1A2E", "#122840", "#1A3A56"]
+  paletteAccent: ["#126070", "#1A8A96", "#3AC8C8", "#8AFFF0"]
+  inhandColor: "#1A4A5A"
+
+- type: weaponWrap
+  id: PixelHighland
+  name: weapon-wrap-pixel-highland
+  pattern: Tartan
+  primary: "#1E3A22"
+  secondary: "#9A1A1E"
+  tertiary: "#E0C060"
+  paletteBody: ["#0E1A10", "#1E3A22", "#2C5030", "#3E6A42"]
+  paletteAccent: ["#7A1418", "#A82024", "#D8A040", "#F0D070"]
+  inhandColor: "#5A2A22"
+
+- type: weaponWrap
+  id: PixelBone
+  name: weapon-wrap-pixel-bone
+  pattern: Zigzag
+  primary: "#D8CCAE"
+  secondary: "#6A4A2E"
+  tertiary: "#3A2614"
+  paletteBody: ["#8A7E62", "#B0A482", "#D2C6A6", "#ECE4CC"]
+  paletteAccent: ["#3A2614", "#5A3E24", "#7A5634", "#9A7046"]
+  inhandColor: "#C8BC9C"
+
+- type: weaponWrap
+  id: PixelCopper
+  name: weapon-wrap-pixel-copper
+  pattern: Marble
+  primary: "#9A5A2E"
+  secondary: "#3AA890"
+  tertiary: "#C8844A"
+  paletteBody: ["#3A1E0E", "#6A3A1C", "#9A5A2E", "#C8844A"]
+  paletteAccent: ["#1E6A5A", "#2E8A74", "#3AA890", "#7AD8C0"]
+  inhandColor: "#9A5A2E"

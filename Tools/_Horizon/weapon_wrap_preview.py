@@ -30,10 +30,11 @@ PATTERNS = {
     "Split": 18, "Hex": 19, "Voronoi": 20, "Ribs": 21, "Diamond": 22, "Smoke": 23,
     "Scanner": 24, "Pulse": 25, "Glitch": 26,
     "Scales": 27, "Chevron": 28, "Rain": 29,
+    "Zigzag": 30, "Ripple": 31, "Tartan": 32, "Sparkle": 33,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -289,6 +290,30 @@ def wrap_shader(rgba, wrap, time=0.0):
         tail = on & ~head & (yy < 0.3)
         c = sel(head, tertiary, sel(tail, secondary, primary))
         glow = np.where(head, 0.95, np.where(tail, 0.8 * (1.0 - yy / 0.3), 0.0))
+    elif pattern == 30:  # зигзаг
+        zt = fract((py + np.abs(np.mod(px, 8.0) - 4.0)) / 6.0)
+        c = sel(zt < 0.12, tertiary, sel(zt < 0.45, secondary, primary))
+        glow = (zt < 0.12) * 0.6
+    elif pattern == 31:  # рябь
+        rd = np.hypot((uvx - 0.5) * 32.0, (uvy - 0.5) * 32.0)
+        rr = fract(rd / 7.0 - time * 0.4)
+        c = sel(rr < 0.18, tertiary, sel(rr < 0.4, secondary, primary))
+        glow = np.where(rr < 0.18, 0.9, np.where(rr < 0.4, 0.4, 0.0))
+    elif pattern == 32:  # шотландка
+        tx, ty = np.mod(px, 10.0), np.mod(py, 10.0)
+        th, tv = ty < 3.0, tx < 3.0
+        thin = (tx == 6.0) | (ty == 6.0)
+        c = sel((th & tv) | thin, tertiary, sel(th | tv, secondary, primary))
+    elif pattern == 33:  # искры
+        c = mix(primary, secondary, smoothstep(0.4, 0.7, vnoise(px / 5.0, py / 5.0))[..., None])
+        scx, scy = np.floor(px / 3.0), np.floor(py / 3.0)
+        sh = hash2(scx + 5.3, scy + 1.1)
+        tw = 0.5 + 0.5 * np.sin(time * 4.0 + sh * 60.0)
+        ox, oy = px - scx * 3.0, py - scy * 3.0
+        core = (sh > 0.45) & (ox == 1.0) & (oy == 1.0) & (tw > 0.3)
+        arm = (sh > 0.45) & (np.abs(ox - 1.0) + np.abs(oy - 1.0) == 1.0) & (tw > 0.85)
+        c = sel(core | arm, tertiary, c)
+        glow = np.where(core, 0.9, np.where(arm, 0.6, 0.0))
     else:
         c = np.broadcast_to(primary, rgb.shape)
 

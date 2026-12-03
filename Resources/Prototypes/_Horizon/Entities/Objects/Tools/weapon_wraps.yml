@@ -356,6 +356,36 @@
   - type: StaticPrice
     price: 900
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTartan
+  name: "рулон плёнки «Шотландка»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Tartan
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollStarfield
+  name: "рулон плёнки «Звёздное небо»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Starfield
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollZigzag
+  name: "рулон плёнки «Зигзаг»"
+  components:
+  - type: WeaponWrapItem
+    wrap: Zigzag
+  - type: StaticPrice
+    price: 900
+
 # Линейка АнКо
 - type: entity
   parent: BaseWeaponWrapRoll
@@ -641,6 +671,36 @@
       - id: AnCoCounselorGun
       - id: WeaponLaserMinigunAnCo
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleChevron
+  name: "рулон плёнки «Стиль АнКо: Шевроны»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleChevron
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleRain
+  name: "рулон плёнки «Стиль АнКо: Цифровой дождь»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleRain
+  - type: StaticPrice
+    price: 900
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAnCoStyleRipple
+  name: "рулон плёнки «Стиль АнКо: Рябь»"
+  components:
+  - type: WeaponWrapItem
+    wrap: AnCoStyleRipple
+  - type: StaticPrice
+    price: 900
+
 # Пиксельные тематические скины
 - type: entity
   parent: BaseWeaponWrapRoll
@@ -762,6 +822,76 @@
   - type: StaticPrice
     price: 600
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelSakura
+  name: "рулон плёнки «Сакура»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelSakura
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelJungle
+  name: "рулон плёнки «Джунгли»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelJungle
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelSunset
+  name: "рулон плёнки «Закат»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelSunset
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelAbyss
+  name: "рулон плёнки «Бездна»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelAbyss
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelHighland
+  name: "рулон плёнки «Горец»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelHighland
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelBone
+  name: "рулон плёнки «Кость»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelBone
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelCopper
+  name: "рулон плёнки «Медь»"
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelCopper
+  - type: StaticPrice
+    price: 600
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -810,6 +940,9 @@
       - id: WeaponWrapRollCyberpunk
       - id: WeaponWrapRollChecker
       - id: WeaponWrapRollLava
+      - id: WeaponWrapRollTartan
+      - id: WeaponWrapRollStarfield
+      - id: WeaponWrapRollZigzag
       - id: WeaponWrapRollAnCoStyleClassic
       - id: WeaponWrapRollAnCoStyleWhite
       - id: WeaponWrapRollAnCoStyleSplit
@@ -822,6 +955,9 @@
       - id: WeaponWrapRollAnCoStyleScanner
       - id: WeaponWrapRollAnCoStylePulse
       - id: WeaponWrapRollAnCoStyleGlitch
+      - id: WeaponWrapRollAnCoStyleChevron
+      - id: WeaponWrapRollAnCoStyleRain
+      - id: WeaponWrapRollAnCoStyleRipple
       - id: WeaponWrapRollPixelNanotrasen
       - id: WeaponWrapRollPixelCybersun
       - id: WeaponWrapRollPixelToxic
@@ -834,6 +970,13 @@
       - id: WeaponWrapRollPixelRoyal
       - id: WeaponWrapRollPixelSerpent
       - id: WeaponWrapRollPixelPolar
+      - id: WeaponWrapRollPixelSakura
+      - id: WeaponWrapRollPixelJungle
+      - id: WeaponWrapRollPixelSunset
+      - id: WeaponWrapRollPixelAbyss
+      - id: WeaponWrapRollPixelHighland
+      - id: WeaponWrapRollPixelBone
+      - id: WeaponWrapRollPixelCopper
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

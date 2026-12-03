@@ -371,7 +371,7 @@ void fragment()
             glow = 0.6;
         }
     }
-    else if (pattern > 28.5)
+    else if (pattern < 29.5 && pattern > 28.5)
     {
         // Цифровой дождь: светящиеся капли стекают по случайным столбцам.
         if (wrapHash(vec2(pix.x, 7.0)) > 0.5)
@@ -387,6 +387,70 @@ void fragment()
             {
                 c = secondary;
                 glow = 0.8 * (1.0 - yy / 0.3);
+            }
+        }
+    }
+    else if (pattern < 30.5 && pattern > 29.5)
+    {
+        // Зигзаг: диагональные ломаные полосы с тонкой яркой кромкой.
+        highp float zt = fract((pix.y + abs(mod(pix.x, 8.0) - 4.0)) / 6.0);
+        if (zt < 0.12)
+        {
+            c = tertiary;
+            glow = 0.6;
+        }
+        else if (zt < 0.45)
+        {
+            c = secondary;
+        }
+    }
+    else if (pattern < 31.5 && pattern > 30.5)
+    {
+        // Рябь: кольца расходятся от центра оружия.
+        highp float rd = length((local - vec2(0.5)) * 32.0);
+        highp float rr = fract(rd / 7.0 - TIME * 0.4);
+        if (rr < 0.18)
+        {
+            c = tertiary;
+            glow = 0.9;
+        }
+        else if (rr < 0.4)
+        {
+            c = secondary;
+            glow = 0.4;
+        }
+    }
+    else if (pattern < 32.5 && pattern > 31.5)
+    {
+        // Шотландка: широкие полосы крест-накрест и тонкие нити, на пересечениях — третий цвет.
+        highp vec2 tf = mod(pix, 10.0);
+        bool th = tf.y < 3.0;
+        bool tv = tf.x < 3.0;
+        bool thin = tf.x == 6.0 || tf.y == 6.0;
+        if ((th && tv) || thin)
+            c = tertiary;
+        else if (th || tv)
+            c = secondary;
+    }
+    else if (pattern > 32.5)
+    {
+        // Искры: мягкие разводы и редкие мерцающие звёзды.
+        c = mix(primary, secondary, smoothstep(0.4, 0.7, wrapNoise(pix / 5.0)));
+        highp vec2 sc = floor(pix / 3.0);
+        highp float sh = wrapHash(sc + vec2(5.3, 1.1));
+        highp float tw = 0.5 + 0.5 * sin(TIME * 4.0 + sh * 60.0);
+        highp vec2 so = pix - sc * 3.0;
+        if (sh > 0.45)
+        {
+            if (so.x == 1.0 && so.y == 1.0 && tw > 0.3)
+            {
+                c = tertiary;
+                glow = 0.9;
+            }
+            else if (abs(so.x - 1.0) + abs(so.y - 1.0) == 1.0 && tw > 0.85)
+            {
+                c = tertiary;
+                glow = 0.6;
             }
         }
     }
