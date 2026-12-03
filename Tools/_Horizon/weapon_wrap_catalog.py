@@ -273,7 +273,6 @@ def main():
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
         f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
-        '<button class="chip" type="button" data-group="recolor" aria-pressed="false">Перекраска</button>' + \
         '<button class="chip" type="button" data-group="anco-style" aria-pressed="false">Стиль АнКо</button>' + \
         '<button class="chip" type="button" data-group="anco" aria-pressed="false">Оружие АнКо</button>'
     n_anim = sum(1 for w in wraps if w["pattern"] in wp.ANIMATED)

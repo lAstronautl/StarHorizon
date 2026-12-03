@@ -489,18 +489,19 @@
   accent: "#3FE8FF"
   inhandColor: "#B8E8FF"
 
-# Стиль АнКо для обычного оружия: чёрно-красная гамма, у каждой обёртки свой рисунок.
+# Стиль АнКо для обычного оружия. Классика: серый → чёрный, белый и зелёный → красный.
+# Остальные стили кладут узор на корпус поверх классики: белые детали, диоды и красные части остаются красными.
 
 - type: weaponWrap
   id: AnCoStyleClassic
   name: weapon-wrap-anco-style-classic
-  pattern: Solid
-  primary: "#2E3138"
-  metallic: true
-  trim: "#E8161E"
+  # Классика АнКо: корпус как есть, только серый → чёрный, белый и зелёный → красный.
+  strength: 0
   remap:
+    Gray: "#1C1D21"
+    White: "#E8161E"
     Green: "#E8161E"
-  inhandColor: "#4A3A3E"
+  inhandColor: "#3A2A2C"
 
 - type: weaponWrap
   id: AnCoStyleWhite
@@ -509,7 +510,9 @@
   primary: "#E2E5EA"
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#E0C8CA"
 
 - type: weaponWrap
@@ -522,7 +525,9 @@
   metallic: true
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#5A2228"
 
 - type: weaponWrap
@@ -534,7 +539,9 @@
   metallic: true
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -545,7 +552,9 @@
   secondary: "#D0141C"
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#3E2A2E"
 
 - type: weaponWrap
@@ -557,7 +566,9 @@
   tertiary: "#3A3D46"
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#3A2224"
 
 - type: weaponWrap
@@ -570,7 +581,9 @@
   metallic: true
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#3E3034"
 
 - type: weaponWrap
@@ -582,7 +595,9 @@
   tertiary: "#C8161E"
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#3A1A1E"
 
 - type: weaponWrap
@@ -593,7 +608,9 @@
   secondary: "#A8141C"
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#5A1E22"
 
 - type: weaponWrap
@@ -605,7 +622,9 @@
   tertiary: "#FF3A3A"
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#3A1E22"
 
 - type: weaponWrap
@@ -617,7 +636,9 @@
   metallic: true
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -629,7 +650,9 @@
   metallic: true
   trim: "#E8161E"
   remap:
+    White: "#E8161E"
     Green: "#E8161E"
+    Red: "#7E0C12"
   inhandColor: "#4A2A2E"
 
 - type: weaponWrap
@@ -641,18 +664,7 @@
   tertiary: "#F2F2F2"
   trim: "#E8161E"
   remap:
-    Green: "#E8161E"
-  inhandColor: "#3E2A2E"
-
-# Перекраска АнКо: серый → чёрный, белый → красный, зелёный → красный. strength: 0 — остальное как было.
-
-- type: weaponWrap
-  id: RecolorAnCo
-  name: weapon-wrap-recolor-anco
-  strength: 0
-  remap:
-    Gray: "#1C1D21"
     White: "#E8161E"
     Green: "#E8161E"
-  inhandColor: "#3A2A2C"
-
+    Red: "#7E0C12"
+  inhandColor: "#3E2A2E"
