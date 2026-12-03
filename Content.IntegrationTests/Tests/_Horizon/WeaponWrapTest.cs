@@ -5,6 +5,9 @@ using Content.Shared._Horizon.WeaponWrap;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Content.Shared.Wieldable.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._Horizon;
@@ -17,6 +20,25 @@ public sealed class WeaponWrapTest
 {
     private const string Gun = "NFWeaponRifleAssaultSm";
     private const string WrappedGun = "NFWeaponRifleAssaultSmWrapped";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: WeaponWrapTestKiller
+  components:
+  - type: Hands
+    hands:
+      hand_right:
+        location: Right
+    sortedHands:
+    - hand_right
+  - type: ComplexInteraction
+
+- type: entity
+  id: WeaponWrapTestVictim
+  components:
+  - type: MobState
+";
 
     [Test]
     public async Task WrapAppliesShaderOnClient()
@@ -109,6 +131,64 @@ public sealed class WeaponWrapTest
         await server.WaitPost(() => sWrap.SetWrap(sGun, null));
         await pair.RunTicksSync(5);
         await server.WaitAssertion(() => Assert.That(server.EntMan.HasComponent<WieldableComponent>(sGun), Is.False));
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HologramAddsWieldable()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var sWrap = server.System<WeaponWrapSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var gun = server.EntMan.SpawnEntity("NFWeaponPistolMk58", map.GridCoords);
+            sWrap.SetWrap(gun, "HoloGun");
+            Assert.That(server.EntMan.HasComponent<WieldableComponent>(gun), "голо-прицелу нужен двуручный хват");
+            sWrap.SetWrap(gun, null);
+            Assert.That(server.EntMan.HasComponent<WieldableComponent>(gun), Is.False);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// Трофей засчитывает убийства оружию в руке убийцы и на 5-м переходит на ступень «ветеран».
+    /// </summary>
+    [Test]
+    public async Task TrophyCountsKills()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var sWrap = server.System<WeaponWrapSystem>();
+        var hands = server.System<SharedHandsSystem>();
+        var mobState = server.System<MobStateSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var killer = server.EntMan.SpawnEntity("WeaponWrapTestKiller", map.GridCoords);
+            var gun = server.EntMan.SpawnEntity("NFWeaponPistolMk58", map.GridCoords);
+            sWrap.SetWrap(gun, "Trophy");
+            Assert.That(hands.TryPickupAnyHand(killer, gun));
+
+            for (var i = 0; i < 5; i++)
+            {
+                var victim = server.EntMan.SpawnEntity("WeaponWrapTestVictim", map.GridCoords);
+                mobState.ChangeMobState(victim, MobState.Dead, origin: killer);
+            }
+
+            var comp = server.EntMan.GetComponent<WeaponWrapComponent>(gun);
+            Assert.That(comp.Kills, Is.EqualTo(5));
+            Assert.That(comp.Wrap?.Id, Is.EqualTo("TrophyVeteran"));
+
+            // Не трофей — счётчик сбрасывается.
+            sWrap.SetWrap(gun, "CosmicRays");
+            Assert.That(comp.Kills, Is.EqualTo(0));
+        });
 
         await pair.CleanReturnAsync();
     }

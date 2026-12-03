@@ -166,6 +166,67 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public bool RainbowTrail;
 
     /// <summary>
+    /// Цвета, по кругу перебираемые кусками следа (неоновый перелив). Пусто — цвет спрайта следа.
+    /// </summary>
+    [DataField]
+    public List<Color> TrailColors = new();
+
+    /// <summary>
+    /// Каждый N-й выстрел — особый: снаряд крупнее, состояние <see cref="SpecialState"/>, след длиннее. 0 — выключено.
+    /// </summary>
+    [DataField]
+    public int SpecialEvery;
+
+    [DataField]
+    public string? SpecialState;
+
+    [DataField]
+    public float SpecialScale = 1.8f;
+
+    /// <summary>
+    /// Сколько секунд гаснет след особого выстрела.
+    /// </summary>
+    [DataField]
+    public float SpecialTrailLifetime = 1.4f;
+
+    /// <summary>
+    /// Прозрачность обёрнутого оружия (голограмма, призрак): 1 — непрозрачно.
+    /// </summary>
+    [DataField]
+    public float Alpha = 1f;
+
+    /// <summary>
+    /// Снаряд вызывает у цели глитч-помехи на <see cref="HitGlitchTime"/> секунд.
+    /// </summary>
+    [DataField]
+    public bool HitGlitch;
+
+    [DataField]
+    public float HitGlitchTime = 1f;
+
+    /// <summary>
+    /// Пока оружие в руках, за владельцем тянутся призрачные копии (GhostTrail).
+    /// </summary>
+    [DataField]
+    public bool GhostTrail;
+
+    [DataField]
+    public Color? GhostTrailColor;
+
+    /// <summary>
+    /// Эффект, который появляется вокруг стрелка, пока оружие держат двумя руками (голографический прицел).
+    /// </summary>
+    [DataField]
+    public EntProtoId? WieldEffect;
+
+    /// <summary>
+    /// Обёртка-трофей: считает убийства и по порогам сменяется следующей ступенью.
+    /// У всех ступеней один и тот же список (обычно наследуется от первой).
+    /// </summary>
+    [DataField]
+    public List<WeaponWrapTrophyTier> TrophyTiers = new();
+
+    /// <summary>
     /// Может ли обёртка выпасть случайной заводской (RandomWeaponWrap). Особые обёртки — только вручную.
     /// </summary>
     [DataField]
@@ -180,6 +241,19 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public bool HasPalette => PaletteBody is { Count: >= 4 } && PaletteAccent is { Count: >= 4 };
     public Color SecondaryColor => Secondary ?? Primary;
     public Color TertiaryColor => Tertiary ?? SecondaryColor;
+}
+
+/// <summary>
+/// Ступень обёртки-трофея: с этого числа убийств оружие носит обёртку <see cref="Wrap"/>.
+/// </summary>
+[DataDefinition]
+public sealed partial class WeaponWrapTrophyTier
+{
+    [DataField(required: true)]
+    public int Kills;
+
+    [DataField(required: true)]
+    public ProtoId<WeaponWrapPrototype> Wrap;
 }
 
 public enum WeaponWrapPattern : byte
@@ -223,6 +297,9 @@ public enum WeaponWrapPattern : byte
     Cosmos = 36,
     BlackHole = 37,
     Confetti = 38,
+    Frost = 39,
+    NeonGrid = 40,
+    Scanlines = 41,
 }
 
 /// <summary>

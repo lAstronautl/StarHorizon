@@ -27,4 +27,28 @@ public sealed partial class WeaponWrapComponent : Component
     /// </summary>
     [DataField]
     public bool AddedWieldable;
+
+    /// <summary>
+    /// Убийства, засчитанные обёртке-трофею.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int Kills;
+
+    /// <summary>
+    /// Выстрелы с этой обёрткой (для особого каждого N-го выстрела).
+    /// </summary>
+    [DataField]
+    public int Shots;
+
+    /// <summary>
+    /// Эффект вокруг стрелка при двуручном хвате.
+    /// </summary>
+    [DataField]
+    public EntityUid? WieldEffect;
+
+    /// <summary>
+    /// Владелец, которому обёртка выдала призрачный след.
+    /// </summary>
+    [DataField]
+    public EntityUid? GhostHolder;
 }

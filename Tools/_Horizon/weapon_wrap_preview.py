@@ -32,10 +32,11 @@ PATTERNS = {
     "Scales": 27, "Chevron": 28, "Rain": 29,
     "Zigzag": 30, "Ripple": 31, "Tartan": 32, "Sparkle": 33,
     "Starfall": 34, "Garland": 35, "Cosmos": 36, "BlackHole": 37, "Confetti": 38,
+    "Frost": 39, "NeonGrid": 40, "Scanlines": 41,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -371,6 +372,34 @@ def wrap_shader(rgba, wrap, time=0.0):
         piece = (fp > 0.42) & (np.mod(fy, 3.0) < 2.0)
         c = sel(piece, hsv2rgb(fract(fp * 7.0), 0.75, 1.0), primary)
         glow = piece * 0.55
+    elif pattern == 39:  # иней
+        fd = np.minimum(np.minimum(uvx, 1.0 - uvx), np.minimum(uvy, 1.0 - uvy))
+        fn = fbm(px / 3.0 + 2.7, py / 3.0 + 8.1)
+        grow = 0.18 + 0.14 * np.sin(time * 0.6)
+        frost = grow - fd + (fn - 0.5) * 0.25 > 0.0
+        bright = fn >= 0.72
+        c = sel(frost, sel(bright, tertiary, secondary), primary)
+        glow = np.where(frost, 0.35 + 0.3 * bright, 0.0)
+        fs = hash2(px + 8.3, py + 1.9)
+        spark = (fs > 0.95) & (0.5 + 0.5 * np.sin(time * 4.0 + fs * 90.0) > 0.7)
+        c = sel(spark, tertiary, c)
+        glow = np.where(spark, 0.9, glow)
+    elif pattern == 40:  # неон-сетка
+        gx = np.mod(px + np.floor(time * 6.0), 6.0)
+        gy = np.mod(py, 5.0)
+        c = mix(primary, secondary * 0.6, np.clip(uvy * 1.4 - 0.2, 0.0, 1.0)[..., None])
+        line_ = (gx < 1.0) | (gy < 1.0)
+        lc = mix(secondary, tertiary, (0.5 + 0.5 * np.sin(time * 2.0 + px * 0.15))[..., None])
+        c = sel(line_, lc, c)
+        glow = line_ * 0.85
+    elif pattern == 41:  # развёртка
+        odd = np.mod(py, 2.0) < 1.0
+        c = sel(odd, secondary, primary)
+        glow = odd * 0.45
+        band = np.mod(py - time * 10.0, 24.0) < 2.0
+        noisy = hash2(np.floor(py / 2.0), np.floor(time * 8.0)) > 0.97
+        c = sel(band | noisy, tertiary, c)
+        glow = np.where(band, 0.9, np.where(noisy, 0.7, glow))
     else:
         c = np.broadcast_to(primary, rgb.shape)
 
@@ -441,7 +470,7 @@ def wrap_shader(rgba, wrap, time=0.0):
         out = mix(out, diode, dmask[..., None])
     if wrap.get("palette_body") is not None:
         out = palette_quantize(rgb, lum, c, glow, edge, wrap, out)
-    return np.concatenate([out, rgba[..., 3:]], -1)
+    return np.concatenate([out, rgba[..., 3:] * wrap.get("alpha", 1.0)], -1)
 
 
 def step3(v, a, b, c):
@@ -549,6 +578,13 @@ def load_wraps():
             "rainbow": bool(p.get("rainbowTrail")),
             "music": bool(p.get("wieldMusic")),
             "shot_sound": bool(p.get("shotSound")),
+            "alpha": float(p.get("alpha", 1.0)),
+            "trail_colors": bool(p.get("trailColors")),
+            "special_every": int(p.get("specialEvery", 0)),
+            "hit_glitch": bool(p.get("hitGlitch")),
+            "ghost": bool(p.get("ghostTrail")),
+            "wield_effect": bool(p.get("wieldEffect")),
+            "trophy": [(t["kills"], t["wrap"]) for t in p.get("trophyTiers") or []],
         })
     return wraps
 

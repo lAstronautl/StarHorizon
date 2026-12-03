@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
@@ -56,6 +57,9 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
         var comp = EnsureComp<WeaponWrapComponent>(uid);
         comp.Wrap = wrap;
         comp.Removable = removable;
+        // Счётчик трофея живёт, пока обёртка остаётся трофеем (ступени сменяют друг друга).
+        if (wrap == null || !_proto.Resolve(wrap.Value, out var proto) || proto.TrophyTiers.Count == 0)
+            comp.Kills = 0;
         Dirty(uid, comp);
         _item.VisualsChanged(uid);
         _gun.RefreshModifiers(uid);
@@ -126,6 +130,8 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
 
         args.Handled = true;
 
+        if (TryComp<WeaponWrapComponent>(target, out var old))
+            old.Kills = 0; // Новый рулон — трофей начинается с нуля.
         SetWrap(target, ent.Comp.Wrap);
         _audio.PlayPredicted(ent.Comp.ApplySound, target, args.User);
         _popup.PopupClient(Loc.GetString("weapon-wrap-popup-applied", ("target", target)), target, args.User);
@@ -176,6 +182,14 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
 
         var key = ent.Comp.Removable ? "weapon-wrap-examine" : "weapon-wrap-examine-factory";
         args.PushMarkup(Loc.GetString(key, ("name", Loc.GetString(wrap.Name))));
+
+        if (wrap.TrophyTiers.Count == 0)
+            return;
+
+        var next = wrap.TrophyTiers.Where(t => t.Kills > ent.Comp.Kills).Select(t => t.Kills).DefaultIfEmpty(0).Min();
+        args.PushMarkup(next > 0
+            ? Loc.GetString("weapon-wrap-examine-kills-next", ("kills", ent.Comp.Kills), ("next", next))
+            : Loc.GetString("weapon-wrap-examine-kills", ("kills", ent.Comp.Kills)));
     }
 
     private void OnItemExamined(Entity<WeaponWrapItemComponent> ent, ref ExaminedEvent args)

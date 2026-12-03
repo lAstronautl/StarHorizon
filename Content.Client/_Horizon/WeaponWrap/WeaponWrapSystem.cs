@@ -197,6 +197,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
         // accentOnly: корпус не трогаем, меняются только диоды и заменяемые цвета (слои магазина и свечения).
         shader.SetParameter("strength", accentOnly ? 0f : wrap.Strength);
         shader.SetParameter("brightness", wrap.Brightness);
+        shader.SetParameter("alpha", wrap.Alpha);
         shader.SetParameter("trim", ToVec3(wrap.Trim ?? Color.White));
         shader.SetParameter("trimMode", wrap.Trim != null && !accentOnly ? 1f : 0f);
         shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));
@@ -342,6 +343,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 
         var hasSkin = TryGetSkin(ent, wrap, out var skin, out var skinPath);
         var color = wrap.InhandColor ?? wrap.Primary;
+        color = color.WithAlpha(color.A * wrap.Alpha);
         for (var i = 0; i < layers.Count; i++)
         {
             var (key, data) = layers[i];

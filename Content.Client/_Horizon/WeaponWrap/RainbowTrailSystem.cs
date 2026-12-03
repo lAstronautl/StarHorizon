@@ -26,7 +26,8 @@ public sealed class RainbowTrailSystem : EntitySystem
     private const float MaxJump = 6f;
 
     private readonly Dictionary<EntityUid, MapCoordinates> _last = new();
-    private readonly List<(EntityUid Segment, TimeSpan End, float Lifetime)> _segments = new();
+    private readonly Dictionary<EntityUid, int> _colorIndex = new();
+    private readonly List<(EntityUid Segment, TimeSpan End, float Lifetime, Color Color)> _segments = new();
 
     public override void Initialize()
     {
@@ -40,6 +41,7 @@ public sealed class RainbowTrailSystem : EntitySystem
     {
         base.Shutdown();
         _last.Clear();
+        _colorIndex.Clear();
         _segments.Clear();
     }
 
@@ -56,6 +58,7 @@ public sealed class RainbowTrailSystem : EntitySystem
     private void OnShutdown(Entity<RainbowTrailComponent> ent, ref ComponentShutdown args)
     {
         _last.Remove(ent);
+        _colorIndex.Remove(ent);
     }
 
     /// <summary>
@@ -63,6 +66,9 @@ public sealed class RainbowTrailSystem : EntitySystem
     /// </summary>
     private void ApplySprite(Entity<RainbowTrailComponent> ent)
     {
+        if (TryComp<SpriteComponent>(ent, out var scaled))
+            _sprite.SetScale((ent, scaled), new Vector2(ent.Comp.Scale, ent.Comp.Scale));
+
         if (ent.Comp.Sprite is not { } path || !TryComp<SpriteComponent>(ent, out var sprite) ||
             !_resourceCache.TryGetResource<RSIResource>(SpriteSpecifierSerializer.TextureRoot / path, out var rsi))
             return;
@@ -124,7 +130,7 @@ public sealed class RainbowTrailSystem : EntitySystem
             for (var i = 0; i < pieces; i++)
             {
                 var middle = last.Position + dir * (trail.Step * (i + 0.5f));
-                SpawnSegment(trail, new MapCoordinates(middle, pos.MapId), angle);
+                SpawnSegment(uid, trail, new MapCoordinates(middle, pos.MapId), angle);
             }
 
             _last[uid] = new MapCoordinates(last.Position + dir * (trail.Step * pieces), pos.MapId);
@@ -133,9 +139,19 @@ public sealed class RainbowTrailSystem : EntitySystem
         FadeSegments();
     }
 
-    private void SpawnSegment(RainbowTrailComponent trail, MapCoordinates coords, Angle angle)
+    private void SpawnSegment(EntityUid uid, RainbowTrailComponent trail, MapCoordinates coords, Angle angle)
     {
         var segment = Spawn(trail.Segment, coords, rotation: angle);
+
+        // Неоновый перелив: каждый кусок следа берёт следующий цвет из списка.
+        var color = Color.White;
+        if (trail.Colors.Count > 0)
+        {
+            var index = _colorIndex.GetValueOrDefault(uid);
+            color = trail.Colors[index % trail.Colors.Count];
+            _colorIndex[uid] = index + 1;
+        }
+
         if (TryComp<SpriteComponent>(segment, out var sprite))
         {
             // Свой след обёртки вместо радуги по умолчанию.
@@ -144,10 +160,11 @@ public sealed class RainbowTrailSystem : EntitySystem
                 _sprite.LayerSetRsi((segment, sprite), 0, rsi.RSI, trail.TrailState);
 
             // Спрайт следа — ровно тайл в длину: растягиваем до длины шага.
-            _sprite.SetScale((segment, sprite), new Vector2(trail.Step, 1f));
+            _sprite.SetScale((segment, sprite), new Vector2(trail.Step, trail.Scale));
+            _sprite.SetColor((segment, sprite), color);
         }
 
-        _segments.Add((segment, _timing.CurTime + TimeSpan.FromSeconds(trail.Lifetime), trail.Lifetime));
+        _segments.Add((segment, _timing.CurTime + TimeSpan.FromSeconds(trail.Lifetime), trail.Lifetime, color));
     }
 
     private void FadeSegments()
@@ -155,7 +172,7 @@ public sealed class RainbowTrailSystem : EntitySystem
         var now = _timing.CurTime;
         for (var i = _segments.Count - 1; i >= 0; i--)
         {
-            var (segment, end, lifetime) = _segments[i];
+            var (segment, end, lifetime, color) = _segments[i];
             var left = (float) (end - now).TotalSeconds;
             if (left <= 0f || Deleted(segment))
             {
@@ -166,7 +183,7 @@ public sealed class RainbowTrailSystem : EntitySystem
             }
 
             if (TryComp<SpriteComponent>(segment, out var sprite))
-                _sprite.SetColor((segment, sprite), Color.White.WithAlpha(Math.Clamp(left / lifetime, 0f, 1f)));
+                _sprite.SetColor((segment, sprite), color.WithAlpha(color.A * Math.Clamp(left / lifetime, 0f, 1f)));
         }
     }
 }

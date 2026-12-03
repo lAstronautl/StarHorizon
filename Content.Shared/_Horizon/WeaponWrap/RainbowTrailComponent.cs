@@ -36,6 +36,24 @@ public sealed partial class RainbowTrailComponent : Component
     public string TrailState = "trail";
 
     /// <summary>
+    /// Цвета, по кругу перебираемые кусками следа. Пусто — без тонирования.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public List<Color> Colors = new();
+
+    /// <summary>
+    /// Масштаб снаряда и ширины следа (особый выстрел крупнее).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float Scale = 1f;
+
+    /// <summary>
+    /// Снаряд вызывает у цели глитч (только сервер).
+    /// </summary>
+    [DataField]
+    public float HitGlitchTime;
+
+    /// <summary>
     /// Прототип куска следа (клиентская сущность со спрайтом радуги длиной в тайл).
     /// </summary>
     [DataField]
@@ -50,6 +68,6 @@ public sealed partial class RainbowTrailComponent : Component
     /// <summary>
     /// Сколько секунд кусок следа гаснет.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float Lifetime = 0.6f;
 }

@@ -13,3 +13,19 @@
   - type: Tag
     tags:
     - HideContextMenu
+
+# _Horizon: голографический прицел вокруг стрелка, пока оружие с обёрткой «Голограмма» держат двумя руками.
+# Спавнит сервер (WeaponWrapSystem), прикрепляется к стрелку и удаляется вместе с хватом.
+- type: entity
+  id: WeaponWrapHoloReticle
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Horizon/Effects/holo_reticle.rsi
+    state: reticle
+    drawdepth: BelowMobs
+    shader: unshaded
+    noRot: true
+  - type: Tag
+    tags:
+    - HideContextMenu

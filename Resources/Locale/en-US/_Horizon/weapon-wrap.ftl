@@ -111,3 +111,17 @@ weapon-wrap-newyear-frost = New Year: Frost
 weapon-wrap-cosmic-rays = Cosmos
 weapon-wrap-black-hole = Black Hole
 weapon-wrap-confetti = Confetti
+weapon-wrap-neon = Neon
+weapon-wrap-hellfire = Hellfire
+weapon-wrap-frost = Frost
+weapon-wrap-glitch-virus = Glitch Virus
+weapon-wrap-holo-gun = Holo Gun
+weapon-wrap-ghost = Ghost
+weapon-wrap-trophy = Trophy
+weapon-wrap-trophy-veteran = Trophy: Veteran
+weapon-wrap-trophy-elite = Trophy: Elite
+weapon-wrap-trophy-legend = Trophy: Legend
+
+weapon-wrap-examine-kills = Trophy counter: [color=gold]{ $kills }[/color] kills — top tier.
+weapon-wrap-examine-kills-next = Trophy counter: [color=gold]{ $kills }[/color] kills, next tier at { $next }.
+weapon-wrap-popup-trophy-up = The wrap grows: { $name }!

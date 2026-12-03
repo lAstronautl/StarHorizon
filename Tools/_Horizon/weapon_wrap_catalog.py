@@ -37,6 +37,7 @@ PATTERN_RU = {
     "Scanner": "сканер", "Pulse": "пульс", "Glitch": "глитч",
     "Scales": "чешуя", "Chevron": "шевроны", "Rain": "цифровой дождь",
     "Zigzag": "зигзаг", "Ripple": "рябь", "Tartan": "шотландка", "Sparkle": "искры", "Starfall": "звездопад", "Garland": "гирлянда", "Cosmos": "космос", "BlackHole": "чёрная дыра", "Confetti": "конфетти",
+    "Frost": "иней", "NeonGrid": "неон-сетка", "Scanlines": "развёртка",
 }
 
 
@@ -104,7 +105,9 @@ PIXEL_DESC = ("Тематические скины в пиксельном ст�
 RECOLOR_DESC = ("Перекраска в цвета АнКо: серый корпус становится чёрным, белые детали и зелёные диоды — красными. "
                 "Остальные цвета не меняются, объём и блики сохраняются.")
 REMAP_RU = {"Gray": "серый", "White": "белый", "Red": "красный", "Yellow": "жёлтый", "Green": "зелёный", "Blue": "синий"}
-SPECIAL_DESC = ("Особые обёртки меняют не только вид: свои снаряды с радужным следом, звук выстрела и музыка в двух руках. "
+SPECIAL_DESC = ("Особые обёртки меняют не только вид: свои снаряды со следом, звук выстрела и музыка в двух руках; "
+                "у некоторых — перелив следа, особый каждый 5-й выстрел, помехи на цели, призрачный след владельца, "
+                "голографический прицел или рост от убийств (трофей). "
                 "Не выпадают случайно — только рулоном (админ-спавн).")
 STYLE_DESC = ("Стиль АнКо для обычного оружия: палитра из 8 цветов — 4 тёмных тона корпуса и 4 красных для диодов, "
               "узора. «Классика» — основа всего стиля: без узора, с насыщенно-красными диодами. "
@@ -227,7 +230,7 @@ def main():
     plan.insert(len(GROUPS) + 2, ("recolor", "Перекраска · оружие АнКо", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS_ANCO, "recolor"))
 
     def line(w):
-        if w.get("transform") or w.get("music") or w.get("rainbow"):
+        if w.get("transform") or w.get("music") or w.get("rainbow") or w.get("trophy") or w.get("ghost"):
             return "special"
         if w["recolor"]:
             return "recolor"
@@ -271,7 +274,22 @@ def main():
             if w.get("transform"):
                 tags.append('<span class="tag">превращение</span>')
             if w.get("rainbow"):
-                tags.append('<span class="tag live">звёзды с радужным следом</span>')
+                tags.append('<span class="tag live">снаряды со следом</span>')
+            if w.get("trail_colors"):
+                tags.append('<span class="tag live">перелив следа</span>')
+            if w.get("special_every"):
+                tags.append(f'<span class="tag live">особый каждый {w["special_every"]}-й выстрел</span>')
+            if w.get("hit_glitch"):
+                tags.append('<span class="tag live">помехи на цели</span>')
+            if w.get("ghost"):
+                tags.append('<span class="tag live">призрачный след владельца</span>')
+            if w.get("wield_effect"):
+                tags.append('<span class="tag live">голо-прицел в двух руках</span>')
+            if w.get("alpha", 1.0) < 1.0:
+                tags.append(f'<span class="tag">прозрачность {int(w["alpha"] * 100)}%</span>')
+            if w.get("trophy"):
+                tiers = ", ".join(str(k) for k, _ in w["trophy"] if k > 0)
+                tags.append(f'<span class="tag live">трофей: растёт на {tiers} убийствах</span>')
             if w.get("music"):
                 tags.append('<span class="tag live">музыка в двух руках</span>')
             if w.get("shot_sound"):

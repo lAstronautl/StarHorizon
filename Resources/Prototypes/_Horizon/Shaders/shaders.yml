@@ -43,6 +43,7 @@
     accent: 1, 1, 1
     accentMode: 0
     brightness: 1
+    alpha: 1
     trim: 1, 1, 1
     trimMode: 0
     remapGray: 1, 1, 1, 0
@@ -76,6 +77,7 @@
     accent: 1, 1, 1
     accentMode: 0
     brightness: 1
+    alpha: 1
     trim: 1, 1, 1
     trimMode: 0
     remapGray: 1, 1, 1, 0
@@ -93,3 +95,9 @@
     paletteAccent1: 0, 0, 0
     paletteAccent2: 0, 0, 0
     paletteAccent3: 0, 0, 0
+
+# Глитч на цели, в которую попал снаряд обёртки «Глитч-вирус».
+- type: shader
+  id: WeaponWrapGlitchHit
+  kind: source
+  path: "/Textures/_Horizon/Shaders/weapon_wrap_glitch_hit.swsl"

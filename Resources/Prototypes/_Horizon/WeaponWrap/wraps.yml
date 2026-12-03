@@ -1018,3 +1018,223 @@
   trailSprite: _Horizon/Effects/confetti.rsi
   trailState: trail
   randomPick: false
+
+- type: weaponWrap
+  id: Neon
+  name: weapon-wrap-neon
+  # Синтвейв: по тёмному корпусу едет неоновая сетка, линии переливаются розовым и голубым.
+  # Стреляет неоновыми ромбами, след переливается по кругу, каждый 5-й выстрел — большое закатное солнце.
+  pattern: NeonGrid
+  primary: "#12061E"
+  secondary: "#FF3CC8"
+  tertiary: "#28F0FF"
+  strength: 0.95
+  brightness: 1.3
+  inhandColor: "#5A1A6A"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Neon/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Neon/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/neon.rsi
+  projectileState: bolt
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/neon.rsi
+  trailState: trail
+  trailColors: [ "#FF3CC8", "#28F0FF", "#9646FF" ]
+  specialEvery: 5
+  specialState: sun
+  randomPick: false
+
+- type: weaponWrap
+  id: Hellfire
+  name: weapon-wrap-hellfire
+  # Адское пламя: по тёмно-красному корпусу бегут языки огня.
+  # Стреляет огненными шарами с дымным следом, выстрел гулкий, в двух руках — тяжёлый риф.
+  pattern: Flames
+  primary: "#2A0600"
+  secondary: "#E04000"
+  tertiary: "#FFC040"
+  strength: 0.95
+  brightness: 1.3
+  inhandColor: "#6A1A08"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Hellfire/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Hellfire/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/hellfire.rsi
+  projectileState: fireball
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/hellfire.rsi
+  trailState: trail
+  randomPick: false
+
+- type: weaponWrap
+  id: Frost
+  name: weapon-wrap-frost
+  # Ледяной: иней нарастает от краёв корпуса и подтаивает, по льду пробегают искры.
+  # Стреляет снежинками с ледяным следом, выстрел — звон льдинок, в двух руках — колокольчики.
+  pattern: Frost
+  primary: "#5A7CA0"
+  secondary: "#CFEFFF"
+  tertiary: "#FFFFFF"
+  strength: 0.92
+  brightness: 1.2
+  inhandColor: "#9CC4E4"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Frost/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Frost/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/frost.rsi
+  projectileState: snowflake
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/frost.rsi
+  trailState: trail
+  randomPick: false
+
+- type: weaponWrap
+  id: GlitchVirus
+  name: weapon-wrap-glitch-virus
+  # Глитч-вирус: корпус рвётся цифровыми помехами.
+  # Стреляет «битыми пикселями», след рассыпается квадратами, цель после попадания секунду рябит помехами.
+  pattern: Glitch
+  primary: "#101810"
+  secondary: "#30FF78"
+  tertiary: "#FF28C8"
+  strength: 0.95
+  brightness: 1.3
+  inhandColor: "#1A5A2A"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Glitch/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Glitch/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/glitch.rsi
+  projectileState: bit
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/glitch.rsi
+  trailState: trail
+  hitGlitch: true
+  randomPick: false
+
+- type: weaponWrap
+  id: HoloGun
+  name: weapon-wrap-holo-gun
+  # Голографическая пушка: полупрозрачный корпус из строк развёртки, по нему бежит полоса сканирования.
+  # Стреляет голо-зарядами со следом-пунктиром; в двух руках вокруг стрелка вращается голографический прицел.
+  pattern: Scanlines
+  primary: "#1050B0"
+  secondary: "#40C8FF"
+  tertiary: "#E0FFFF"
+  strength: 0.95
+  brightness: 1.3
+  alpha: 0.6
+  inhandColor: "#60C0FFA0"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Hologram/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Hologram/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/hologram.rsi
+  projectileState: bolt
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/hologram.rsi
+  trailState: trail
+  wieldEffect: WeaponWrapHoloReticle
+  randomPick: false
+
+- type: weaponWrap
+  id: Ghost
+  name: weapon-wrap-ghost
+  # Призрачный: бледный полупрозрачный корпус в дымке. Пока оружие в руках, за владельцем тянутся призрачные копии.
+  # Стреляет блуждающими огоньками со следом-дымкой, выстрел — шёпот, в двух руках — жуткая мелодия.
+  pattern: Smoke
+  primary: "#B8C8E8"
+  secondary: "#F0F6FF"
+  tertiary: "#8090C0"
+  strength: 0.92
+  alpha: 0.55
+  inhandColor: "#C8D8FF90"
+  shotSound:
+    path: /Audio/_Horizon/Weapons/Ghost/shot.ogg
+  wieldMusic:
+    path: /Audio/_Horizon/Weapons/Ghost/theme.ogg
+    params:
+      volume: -4
+      maxDistance: 12
+  projectileSprite: _Horizon/Effects/ghost.rsi
+  projectileState: wisp
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/ghost.rsi
+  trailState: trail
+  ghostTrail: true
+  ghostTrailColor: "#A0C0FF"
+  randomPick: false
+
+# Обёртка-трофей: считает убийства и растёт по ступеням — узор ярче, потом золотой кант, потом золотой след.
+- type: weaponWrap
+  id: Trophy
+  name: weapon-wrap-trophy
+  # Весь корпус золотой: тусклое старое золото с дамасским узором.
+  pattern: Damascus
+  primary: "#8A6418"
+  secondary: "#B08828"
+  tertiary: "#C8A040"
+  strength: 0.95
+  brightness: 1.15
+  metallic: true
+  inhandColor: "#B08828"
+  randomPick: false
+  trophyTiers:
+  - kills: 0
+    wrap: Trophy
+  - kills: 5
+    wrap: TrophyVeteran
+  - kills: 15
+    wrap: TrophyElite
+  - kills: 30
+    wrap: TrophyLegend
+
+- type: weaponWrap
+  parent: Trophy
+  id: TrophyVeteran
+  name: weapon-wrap-trophy-veteran
+  # 5 убийств: золото начищено, узор сияет.
+  primary: "#B8861E"
+  secondary: "#FFD24A"
+  tertiary: "#FFF0B0"
+  brightness: 1.25
+  inhandColor: "#D4A42A"
+
+- type: weaponWrap
+  parent: TrophyVeteran
+  id: TrophyElite
+  name: weapon-wrap-trophy-elite
+  # 15 убийств: светлый золотой кант по граням.
+  trim: "#FFF0A0"
+
+- type: weaponWrap
+  parent: TrophyElite
+  id: TrophyLegend
+  name: weapon-wrap-trophy-legend
+  # 30 убийств: яркое чистое золото, золотые звёзды вместо пуль и золотой след.
+  primary: "#D4A020"
+  brightness: 1.35
+  inhandColor: "#F0C030"
+  projectileSprite: _Horizon/Effects/trophy.rsi
+  projectileState: star
+  rainbowTrail: true
+  trailSprite: _Horizon/Effects/trophy.rsi
+  trailState: trail

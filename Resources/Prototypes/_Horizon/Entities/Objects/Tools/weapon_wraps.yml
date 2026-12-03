@@ -999,7 +999,7 @@
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollBlackHole
   name: "рулон плёнки «Чёрная дыра»"
-  description: Воронка чёрной дыры на корпусе. Оружие стреляет тёмными сферами с фиолетовым следом, а в двух руках играет музыка.
+  description: "Воронка чёрной дыры на корпусе. Оружие стреляет тёмными сферами с фиолетовым следом, а в двух руках играет музыка."
   components:
   - type: WeaponWrapItem
     wrap: BlackHole
@@ -1010,10 +1010,87 @@
   parent: BaseWeaponWrapRoll
   id: WeaponWrapRollConfetti
   name: "рулон плёнки «Конфетти»"
-  description: Праздничное конфетти на корпусе. Оружие стреляет конфетами, за ними сыплется конфетти, а в двух руках играет музыка.
+  description: "Праздничное конфетти на корпусе. Оружие стреляет конфетами, за ними сыплется конфетти, а в двух руках играет музыка."
   components:
   - type: WeaponWrapItem
     wrap: Confetti
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNeon
+  name: "рулон плёнки «Неон»"
+  description: "Синтвейв-сетка на корпусе. Оружие стреляет неоновыми ромбами с переливающимся следом, каждый пятый выстрел — закатное солнце, а в двух руках играет музыка."
+  components:
+  - type: WeaponWrapItem
+    wrap: Neon
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollHellfire
+  name: "рулон плёнки «Адское пламя»"
+  description: "Языки пламени на корпусе. Оружие стреляет огненными шарами с дымным следом, а в двух руках играет музыка."
+  components:
+  - type: WeaponWrapItem
+    wrap: Hellfire
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollFrost
+  name: "рулон плёнки «Ледяной»"
+  description: "Иней на корпусе нарастает и подтаивает. Оружие стреляет снежинками с ледяным следом, а в двух руках играет музыка."
+  components:
+  - type: WeaponWrapItem
+    wrap: Frost
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGlitchVirus
+  name: "рулон плёнки «Глитч-вирус»"
+  description: "Цифровые помехи на корпусе. Оружие стреляет битыми пикселями, цель после попадания рябит помехами, а в двух руках играет музыка."
+  components:
+  - type: WeaponWrapItem
+    wrap: GlitchVirus
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollHoloGun
+  name: "рулон плёнки «Голо-пушка»"
+  description: "Полупрозрачный голографический корпус. Оружие стреляет голо-зарядами, в двух руках вокруг стрелка появляется голографический прицел и играет музыка."
+  components:
+  - type: WeaponWrapItem
+    wrap: HoloGun
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGhost
+  name: "рулон плёнки «Призрак»"
+  description: "Бледный полупрозрачный корпус. Пока оружие в руках, за владельцем тянутся призрачные копии; оно стреляет блуждающими огоньками, а в двух руках играет музыка."
+  components:
+  - type: WeaponWrapItem
+    wrap: Ghost
+  - type: StaticPrice
+    price: 5000
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTrophy
+  name: "рулон плёнки «Трофей»"
+  description: "Золотая плёнка считает убийства и растёт: на 5 золото начищается до блеска, на 15 появляется золотой кант, на 30 оружие стреляет золотыми звёздами."
+  components:
+  - type: WeaponWrapItem
+    wrap: Trophy
   - type: StaticPrice
     price: 5000
 
@@ -1022,7 +1099,7 @@
   parent: CratePlastic
   id: CrateWeaponWraps
   name: ящик плёнок для оружия
-  description: Полный набор виниловых обёрток для оружия.
+  description: "Полный набор виниловых обёрток для оружия."
   suffix: Обёртки, тест
   components:
   - type: StorageFill
@@ -1114,6 +1191,13 @@
       - id: WeaponWrapRollCosmicRays
       - id: WeaponWrapRollBlackHole
       - id: WeaponWrapRollConfetti
+      - id: WeaponWrapRollNeon
+      - id: WeaponWrapRollHellfire
+      - id: WeaponWrapRollFrost
+      - id: WeaponWrapRollGlitchVirus
+      - id: WeaponWrapRollHoloGun
+      - id: WeaponWrapRollGhost
+      - id: WeaponWrapRollTrophy
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r
