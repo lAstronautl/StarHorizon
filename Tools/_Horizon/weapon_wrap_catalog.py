@@ -162,7 +162,7 @@ section h2 { font-family: var(--font-display); font-weight: 500; font-size: 20px
 section > p { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 
 .table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
-.grid { display: grid; grid-template-columns: minmax(230px, 1fr) repeat(var(--guns), var(--cell)); min-width: max-content; }
+.grid { display: grid; grid-template-columns: minmax(230px, 1fr) repeat(var(--guns), calc(var(--cell) + 24px)); min-width: max-content; }
 .head { display: contents; }
 .head > div { position: sticky; top: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--muted); padding: 10px 4px; text-align: center; border-bottom: 1px solid var(--line); background: var(--row); }
@@ -187,7 +187,7 @@ section > p { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 .empty { color: var(--muted); padding: 24px 0; }
 footer { margin-top: 40px; color: var(--muted); font-size: 13px; max-width: 70ch; }
 footer code { font-family: var(--font-mono); font-size: 12px; }
-@media (max-width: 560px) { :root { --cell: 72px; } .roll { width: 48px; height: 48px; } .grid { grid-template-columns: minmax(190px, 1fr) repeat(var(--guns), var(--cell)); } }
+@media (max-width: 560px) { :root { --cell: 72px; } .roll { width: 48px; height: 48px; } .grid { grid-template-columns: minmax(190px, 1fr) repeat(var(--guns), calc(var(--cell) + 16px)); } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 """
 
