@@ -9,24 +9,15 @@ _Horizon: HTML-каталог всех обёрток (скинов) оружи�
     python3 Tools/_Horizon/weapon_wrap_catalog.py [выход.html]
 """
 import base64
+import hashlib
 import html
 import io
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import weapon_wrap_preview as wp  # noqa: E402
 from PIL import Image  # noqa: E402
-
-ROLLS = wp.ROOT / "Resources" / "Prototypes" / "_Horizon" / "Entities" / "Objects" / "Tools" / "weapon_wraps.yml"
-
-GROUPS = [
-    ("solid", "Однотонные", "Сплошной цвет и градиенты, в том числе металлик.", {0, 4}),
-    ("camo", "Камуфляж", "Пятнистый и цифровой камуфляж.", {1, 6}),
-    ("pattern", "Узоры", "Полосы, мрамор, пятна, соты, ромбы и другие рисунки.", {2, 3, 7, 9, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23, 27, 28, 30, 32, 42, 43, 44, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 65}),
-    ("animated", "Анимированные", "Узор движется прямо на оружии.", wp.ANIMATED),
-]
 
 PATTERN_RU = {
     "Solid": "сплошной", "Camo": "камуфляж", "Stripes": "полосы", "Carbon": "карбон", "Gradient": "градиент",
@@ -44,11 +35,25 @@ PATTERN_RU = {
 }
 
 
+# Куда класть картинки: None — вшивать в страницу (data: URI), иначе (папка, префикс ссылки) — отдельными файлами.
+ASSETS = None
+
+
+def emit(data, ext):
+    if ASSETS is None:
+        mime = "image/png" if ext == "png" else "image/gif"
+        return f"data:{mime};base64,{base64.b64encode(data).decode()}"
+    folder, prefix = ASSETS
+    name = hashlib.sha1(data).hexdigest()[:16] + "." + ext
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(data)
+    return prefix + name
+
+
 def data_uri(img, fmt="PNG", **kw):
     buf = io.BytesIO()
     img.save(buf, fmt, **kw)
-    mime = "image/png" if fmt == "PNG" else "image/gif"
-    return f"data:{mime};base64,{base64.b64encode(buf.getvalue()).decode()}"
+    return emit(buf.getvalue(), "png" if fmt == "PNG" else "gif")
 
 
 def gif_uri(frames):
@@ -63,7 +68,7 @@ def gif_uri(frames):
     buf = io.BytesIO()
     pal[0].save(buf, "GIF", save_all=True, append_images=pal[1:], duration=90, loop=0,
                 transparency=255, disposal=2)
-    return f"data:image/gif;base64,{base64.b64encode(buf.getvalue()).decode()}"
+    return emit(buf.getvalue(), "gif")
 
 
 def gun_image(gun, wrap, animated):
@@ -87,25 +92,13 @@ def roll_image(wrap, animated):
     return gif_uri([frame(i / 16 * 4.0) for i in range(16)])
 
 
-def load_prices():
-    text = ROLLS.read_text(encoding="utf-8")
-    prices = {}
-    for block in text.split("- type: entity"):
-        m = re.search(r"wrap: (\w+)", block)
-        if not m:
-            continue
-        p = re.search(r"price: (\d+)", block)
-        prices[m.group(1)] = int(p.group(1)) if p else 250
-    return prices
-
-
 def hexcol(arr):
     r, g, b = (int(round(v * 255)) for v in arr)
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
-PIXEL_DESC = ("Тематические скины в пиксельном стиле: у каждого своя палитра из 8 цветов (4 тона корпуса и 4 тона "
-              "акцента для диодов и узора) и свой рисунок — как ручная перекраска, но для любого оружия.")
+STATIC_DESC = "Обёртки с неподвижным рисунком: однотонные, камуфляж, узоры и пиксельные палитры."
+ANIMATED_DESC = "Узор движется прямо на оружии."
 RECOLOR_DESC = ("Перекраска в цвета АнКо: серый корпус становится чёрным, белые детали и зелёные диоды — красными. "
                 "Остальные цвета не меняются, объём и блики сохраняются.")
 REMAP_RU = {"Gray": "серый", "White": "белый", "Red": "красный", "Yellow": "жёлтый", "Green": "зелёный", "Blue": "синий"}
@@ -179,7 +172,6 @@ section > p { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 .sw i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.15); }
 .sw i.led { border-radius: 50%; box-shadow: 0 0 6px currentColor; border: none; }
 .id { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
-.price { font-variant-numeric: tabular-nums; color: var(--fg); }
 .tag { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--muted); }
 .tag.live { border-color: var(--accent); color: var(--accent); }
 .gun { width: var(--cell); height: var(--cell); image-rendering: pixelated; }
@@ -219,19 +211,13 @@ for (const c of chips) c.addEventListener('click', () => {
 
 
 def main():
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("weapon_wraps_catalog.html")
-    wraps = wp.load_wraps()
-    prices = load_prices()
-    names = {v: k for k, v in wp.PATTERNS.items()}
+    build(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("weapon_wraps_catalog.html"))
 
-    # (ключ фильтра, заголовок, описание, узоры, набор оружия, только АнКо)
-    plan = [(k, t, d, pats, wp.GUNS, "base") for k, t, d, pats in GROUPS]
-    plan += [("pixel", f"Пиксельные · {t}", PIXEL_DESC, pats, wp.GUNS, "pixel") for _, t, _, pats in GROUPS]
-    plan += [("anco-style", f"Стиль АнКо · {t}", STYLE_DESC, pats, wp.GUNS, "style") for _, t, _, pats in GROUPS]
-    plan += [("anco", f"АнКо · {t}", ANCO_DESC, pats, wp.GUNS_ANCO, "anco") for _, t, _, pats in GROUPS]
-    plan.insert(0, ("special", "Особые", SPECIAL_DESC, set(wp.PATTERNS.values()), wp.GUNS, "special"))
-    plan.insert(len(GROUPS) + 1, ("recolor", "Перекраска · обычное оружие", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS, "recolor"))
-    plan.insert(len(GROUPS) + 2, ("recolor", "Перекраска · оружие АнКо", RECOLOR_DESC, set(wp.PATTERNS.values()), wp.GUNS_ANCO, "recolor"))
+
+def build(out, nav=""):
+    """nav — HTML навигации сайта (пусто для отдельной страницы)."""
+    wraps = wp.load_wraps()
+    names = {v: k for k, v in wp.PATTERNS.items()}
 
     def line(w):
         if w.get("transform") or w.get("music") or w.get("rainbow") or w.get("trophy") or w.get("ghost"):
@@ -242,12 +228,26 @@ def main():
             return "pixel"
         return "anco" if w["anco"] else ("style" if w["style"] else "base")
 
+    def anim(w):
+        return w["pattern"] in wp.ANIMATED
+
+    # (ключ фильтра, заголовок, описание, набор оружия, отбор обёрток)
+    plan = [
+        ("static", "Статичные", STATIC_DESC, wp.GUNS, lambda w: line(w) in ("base", "pixel") and not anim(w)),
+        ("animated", "Анимированные", ANIMATED_DESC, wp.GUNS, lambda w: line(w) in ("base", "pixel") and anim(w)),
+        ("special", "Особые", SPECIAL_DESC, wp.GUNS, lambda w: line(w) == "special"),
+        ("anco", "АнКо · обычное оружие", STYLE_DESC, wp.GUNS, lambda w: line(w) == "style"),
+        ("anco", "АнКо · перекраска обычного оружия", RECOLOR_DESC, wp.GUNS, lambda w: line(w) == "recolor"),
+        ("anco", "АнКо · оружие АнКо", ANCO_DESC, wp.GUNS_ANCO, lambda w: line(w) == "anco"),
+        ("anco", "АнКо · перекраска оружия АнКо", RECOLOR_DESC, wp.GUNS_ANCO, lambda w: line(w) == "recolor"),
+    ]
+
     sections = []
-    for key, title, desc, pats, guns, anco in plan:
+    for key, title, desc, guns, pick in plan:
         head = "".join(f"<div>{html.escape(g[0])}</div>" for g in guns)
         ref = "".join(f'<div><img class="gun" src="{data_uri(wp.render_gun(g, None))}" alt="{html.escape(g[0])} без обёртки"></div>' for g in guns)
         rows = []
-        for w in (w for w in wraps if w["pattern"] in pats and line(w) == anco):
+        for w in (w for w in wraps if pick(w)):
             animated = w["pattern"] in wp.ANIMATED or bool(w.get("transform"))
             pat = names[w["pattern"]]
             cols = (w["palette_body"] + w["palette_accent"]) if w.get("palette_body") is not None \
@@ -302,7 +302,6 @@ def main():
                 tags.append('<span class="tag">металлик</span>')
             if animated:
                 tags.append('<span class="tag live">анимация</span>')
-            price = prices.get(w["id"], 250)
             search = f'{w["label"]} {w["id"]} {PATTERN_RU[pat]} {pat}'.lower()
             cells = "".join(
                 f'<div><img class="gun" loading="lazy" src="{gun_image(g, w, animated)}" alt="{html.escape(g[0])}, {html.escape(w["label"])}"></div>'
@@ -311,7 +310,7 @@ def main():
 <div class="info"><img class="roll" src="{roll_image(w, animated)}" alt="">
 <div class="meta"><span class="name">{html.escape(w["label"])}</span>
 <span class="sub"><span class="sw">{sw}</span>{html.escape(PATTERN_RU[pat])}{"".join(tags)}</span>
-<span class="sub"><span class="price">{price} спесо</span><span class="id">WeaponWrapRoll{w["id"]}</span></span></div></div>
+<span class="sub"><span class="id">WeaponWrapRoll{w["id"]}</span></span></div></div>
 {cells}</div>""")
         if not rows:
             continue
@@ -321,20 +320,18 @@ def main():
 {"".join(rows)}</div></div></section>""")
 
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">Все</button>' + "".join(
-        f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>' for k, t, _, _ in GROUPS) + \
-        '<button class="chip" type="button" data-group="special" aria-pressed="false">Особые</button>' + \
-        '<button class="chip" type="button" data-group="pixel" aria-pressed="false">Пиксельные</button>' + \
-        '<button class="chip" type="button" data-group="anco-style" aria-pressed="false">Стиль АнКо</button>' + \
-        '<button class="chip" type="button" data-group="anco" aria-pressed="false">Оружие АнКо</button>'
+        f'<button class="chip" type="button" data-group="{k}" aria-pressed="false">{t}</button>'
+        for k, t in (("static", "Статичные"), ("animated", "Анимированные"), ("special", "Особые"), ("anco", "АнКо")))
     n_anim = sum(1 for w in wraps if w["pattern"] in wp.ANIMATED)
-    page = f"""<title>Обёртки оружия StarHorizon</title>
+    page = f"""<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обёртки оружия StarHorizon</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Unbounded:wght@500;600&display=swap">
 <style>{CSS}</style>
-<div class="wrap">
+{nav}<div class="wrap">
 <header><h1>Обёртки оружия</h1>
-<p>Каждая обёртка показана на настоящих спрайтах оружия. Перекраска считается тем же алгоритмом, что и шейдер <code>WeaponWrap</code> в игре: объём, блики и контур сохраняются, магазины и индикаторы не перекрашиваются. Рулон плёнки наносится кликом по огнестрельному оружию.</p>
 <div class="stats"><span><b>{len(wraps)}</b> обёрток</span><span><b>{sum(1 for w in wraps if w["anco"] or w.get("trim") is not None)}</b> в стиле АнКо</span><span><b>{len(set(w["pattern"] for w in wraps))}</b> узоров</span><span><b>{n_anim}</b> анимированных</span></div></header>
 <div class="controls"><input id="q" type="search" placeholder="Поиск по названию или узору" aria-label="Поиск обёрток"><div class="chips">{chips}</div></div>
 {"".join(sections)}
