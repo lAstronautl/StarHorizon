@@ -55,6 +55,11 @@
     partsMode: 0
     partsAreas: 7
     partsThreshold: 0.22
+    fade: 0, 0, 0
+    fadeMode: 0
+    fadeDetails: 1
+    fadeAxis: 0
+    cellShade: 0
     remapGray: 1, 1, 1, 0
     remapWhite: 1, 1, 1, 0
     remapRed: 1, 1, 1, 0
@@ -98,6 +103,11 @@
     partsMode: 0
     partsAreas: 7
     partsThreshold: 0.22
+    fade: 0, 0, 0
+    fadeMode: 0
+    fadeDetails: 1
+    fadeAxis: 0
+    cellShade: 0
     remapGray: 1, 1, 1, 0
     remapWhite: 1, 1, 1, 0
     remapRed: 1, 1, 1, 0

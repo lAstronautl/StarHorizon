@@ -105,6 +105,30 @@ public sealed partial class WeaponWrapPrototype : IPrototype, IInheritingPrototy
     public float PartsThreshold = 0.22f;
 
     /// <summary>
+    /// Цвет, в который корпус плавно переходит к стволу (слева направо по спрайту). null — без перехода.
+    /// </summary>
+    [DataField]
+    public Color? Fade;
+
+    /// <summary>
+    /// Насколько сильно переходят в <see cref="Fade"/> светящиеся детали узора (швы, блики): 0 — остаются, 1 — как корпус.
+    /// </summary>
+    [DataField]
+    public float FadeDetails = 1f;
+
+    /// <summary>
+    /// Куда идёт переход в <see cref="Fade"/>: к стволу (вправо) или к рукояти (вниз).
+    /// </summary>
+    [DataField]
+    public WeaponWrapFadeAxis FadeAxis = WeaponWrapFadeAxis.Right;
+
+    /// <summary>
+    /// Разброс яркости ячеек узора Hex: 0 — все ячейки одного цвета, 0.3 — одни на 30% темнее, другие на 30% светлее.
+    /// </summary>
+    [DataField]
+    public float CellShade;
+
+    /// <summary>
     /// Цвет диодов и стекла (ярких насыщенных пикселей, например красных огней оружия АнКо).
     /// Если не задан — они перекрашиваются вместе с корпусом.
     /// </summary>
@@ -408,4 +432,16 @@ public enum WeaponWrapColorSource : byte
     Green,
     /// <summary>Синие и голубые пиксели.</summary>
     Blue,
+}
+
+/// <summary>
+/// Направление перехода корпуса в цвет <see cref="WeaponWrapPrototype.Fade"/>.
+/// </summary>
+public enum WeaponWrapFadeAxis : byte
+{
+    /// <summary>Слева направо — к стволу.</summary>
+    Right = 0,
+
+    /// <summary>Сверху вниз — к рукояти и магазину.</summary>
+    Down = 1,
 }

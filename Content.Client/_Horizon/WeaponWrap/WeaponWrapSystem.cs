@@ -261,6 +261,11 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
             partsMask |= (int) part;
         shader.SetParameter("partsAreas", (float) partsMask);
         shader.SetParameter("partsThreshold", wrap.PartsThreshold);
+        shader.SetParameter("fade", ToVec3(wrap.Fade ?? Color.Black));
+        shader.SetParameter("fadeMode", wrap.Fade != null ? 1f : 0f);
+        shader.SetParameter("fadeDetails", wrap.FadeDetails);
+        shader.SetParameter("fadeAxis", (float) wrap.FadeAxis);
+        shader.SetParameter("cellShade", wrap.CellShade);
         shader.SetParameter("accent", ToVec3(wrap.Accent ?? Color.White));
         shader.SetParameter("accentMode", wrap.Accent != null ? 1f : 0f);
         foreach (var source in Enum.GetValues<WeaponWrapColorSource>())

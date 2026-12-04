@@ -46,6 +46,15 @@ uniform highp float partsMode;
 // 16 — тёмные детали самого спрайта (яркость ниже partsThreshold).
 uniform highp float partsAreas;
 uniform highp float partsThreshold;
+// Переход корпуса в цвет fade к стволу. fadeMode = 0 — выключено.
+// fadeDetails — насколько переходят светящиеся детали узора (швы, блики).
+uniform highp vec3 fade;
+uniform highp float fadeMode;
+uniform highp float fadeDetails;
+// Направление перехода: 0 — к стволу (вправо), 1 — к рукояти (вниз).
+uniform highp float fadeAxis;
+// Разброс яркости ячеек узора Hex (0 — ячейки одного цвета).
+uniform highp float cellShade;
 // Замена цветов исходного спрайта: rgb — новый цвет, a > 0.5 — правило включено.
 uniform highp vec4 remapGray;
 uniform highp vec4 remapWhite;
@@ -130,6 +139,20 @@ highp vec3 wrapPaletteBody(highp float i)
 highp vec3 wrapPaletteAccent(highp float i)
 {
     return i < 0.5 ? paletteAccent0 : (i < 1.5 ? paletteAccent1 : (i < 2.5 ? paletteAccent2 : paletteAccent3));
+}
+
+// Пиктограмма пламени 7×9 (строки сверху вниз, бит 0 — левый столбец).
+highp float wrapFlameRow(highp float y)
+{
+    return y < 0.5 ? 4.0 : (y < 1.5 ? 76.0 : (y < 2.5 ? 110.0 : (y < 3.5 ? 126.0 :
+        (y < 6.5 ? 127.0 : (y < 7.5 ? 62.0 : 28.0)))));
+}
+
+bool wrapFlameOn(highp float x, highp float y)
+{
+    if (x < 0.0 || x > 6.0 || y < 0.0 || y > 8.0)
+        return false;
+    return mod(floor(wrapFlameRow(y) / exp2(x)), 2.0) > 0.5;
 }
 
 void fragment()
@@ -286,6 +309,11 @@ void fragment()
         {
             c = secondary;
             glow = 0.75;
+        }
+        else
+        {
+            // Случайная яркость ячейки по её центру.
+            c = primary * (1.0 + (wrapHash(floor((q - g) * 2.0 + 0.5) + vec2(3.7, 8.1)) * 2.0 - 1.0) * cellShade);
         }
     }
     else if (pattern < 20.5 && pattern > 19.5)
@@ -892,19 +920,19 @@ void fragment()
     }
     else if (pattern < 59.5 && pattern > 58.5)
     {
-        // Огоньки: пиктограммы пламени 5×5 в плитке 7×7, ряды сдвинуты.
-        highp vec2 fq = floor(pix);
-        highp float frow = floor(fq.y / 7.0);
-        highp float fx = mod(fq.x + mod(frow, 2.0) * 3.0, 7.0) - 1.0;
-        highp float fy = mod(fq.y, 7.0) - 1.0;
-        if (fx >= 0.0 && fx <= 4.0 && fy >= 0.0 && fy <= 4.0)
+        // Огоньки вразброс: ячейка 9×9, часть пустая, каждое пламя сдвинуто и повёрнуто на случайный угол.
+        // Оранжевая кромка, жёлтое пламя и вырез внутри (цвет фона, чуть светлее).
+        highp vec2 fc = floor(pix / 9.0);
+        highp vec2 fl = mod(pix, 9.0) - 4.5 - vec2(wrapHash(fc + vec2(4.4, 1.3)), wrapHash(fc + vec2(6.6, 8.8))) + 0.5;
+        highp float fa = wrapHash(fc + vec2(9.1, 3.4)) * 6.2832;
+        highp float fx = floor(cos(fa) * fl.x + sin(fa) * fl.y + 3.5);
+        highp float fy = floor(-sin(fa) * fl.x + cos(fa) * fl.y + 4.5);
+        if (wrapHash(fc + vec2(2.1, 5.7)) > 0.08 && wrapFlameOn(fx, fy))
         {
-            highp float fbits = fy < 0.5 ? 4.0 : (fy < 1.5 ? 6.0 : (fy < 2.5 ? 14.0 : (fy < 3.5 ? 31.0 : 14.0)));
-            if (mod(floor(fbits / exp2(fx)), 2.0) > 0.5)
-            {
-                c = (fx > 1.5 && fx < 2.5 && fy > 2.5) ? tertiary : secondary;
-                glow = 0.6;
-            }
+            bool rim = !wrapFlameOn(fx - 1.0, fy) || !wrapFlameOn(fx + 1.0, fy) || !wrapFlameOn(fx, fy - 1.0) || !wrapFlameOn(fx, fy + 1.0);
+            bool core = (fy > 3.5 && fy < 7.5 && fx > 2.5 && fx < 3.5) || (fy > 4.5 && fy < 6.5 && fx > 1.5 && fx < 4.5);
+            c = rim ? secondary : (core ? mix(primary, secondary, 0.35) : tertiary);
+            glow = rim ? 0.3 : 0.6;
         }
     }
     else if (pattern < 60.5 && pattern > 59.5)
@@ -1017,6 +1045,14 @@ void fragment()
             c = tertiary;
             glow = 0.45;
         }
+    }
+
+    // Корпус плавно уходит в цвет fade к стволу; светящиеся детали — на долю fadeDetails.
+    if (fadeMode > 0.5)
+    {
+        highp float ft = fadeAxis > 0.5 ? smoothstep(0.3, 0.65, local.y) : smoothstep(0.3, 0.8, local.x);
+        c = mix(c, fade, ft * (glow < 0.05 ? 1.0 : fadeDetails));
+        glow *= 1.0 - ft * fadeDetails;
     }
 
     bool darkPart = false;

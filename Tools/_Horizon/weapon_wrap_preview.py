@@ -233,7 +233,9 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         gx, gy = np.where(near, ax, bx), np.where(near, ay, by)
         hd = np.maximum(np.abs(gx) * 0.5 + np.abs(gy) * 0.866, np.abs(gx))
         line = hd > 0.4
-        c = sel(line, secondary, primary)
+        cs = wrap.get("cell_shade", 0.0)
+        cell = primary * (1.0 + (hash2(np.floor((qx - gx) * 2.0 + 0.5) + 3.7, np.floor((qy - gy) * 2.0 + 0.5) + 8.1) * 2.0 - 1.0)[..., None] * cs)
+        c = sel(line, secondary, cell)
         glow = line * 0.75
     elif pattern == 20:  # разлом (ячейки Вороного с трещинами)
         qx, qy = px / 5.0, py / 5.0
@@ -545,16 +547,26 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         c = sel(nd < 0.5, secondary, sel(nd < 1.5, tertiary, primary))
         glow = (nd < 0.5) * 0.6
     elif pattern == 59:  # огоньки
-        qx, qy = np.floor(px), np.floor(py)
-        frow = np.floor(qy / 7.0)
-        fx = np.mod(qx + np.mod(frow, 2.0) * 3.0, 7.0) - 1.0
-        fy = np.mod(qy, 7.0) - 1.0
-        inside = (fx >= 0) & (fx <= 4) & (fy >= 0) & (fy <= 4)
-        bits = np.where(fy < 0.5, 4, np.where(fy < 1.5, 6, np.where(fy < 2.5, 14, np.where(fy < 3.5, 31, 14))))
-        on = inside & (np.mod(np.floor(bits / np.exp2(np.clip(fx, 0, 4))), 2.0) > 0.5)
-        core = (fx > 1.5) & (fx < 2.5) & (fy > 2.5)
-        c = sel(on, sel(core, tertiary, secondary), primary)
-        glow = on * 0.6
+        # огоньки вразброс: ячейка 9×9, часть пустая, каждое пламя сдвинуто и повёрнуто на случайный угол
+        fcx, fcy = np.floor(px / 9.0), np.floor(py / 9.0)
+        flx = np.mod(px, 9.0) - 4.5 - hash2(fcx + 4.4, fcy + 1.3) + 0.5
+        fly = np.mod(py, 9.0) - 4.5 - hash2(fcx + 6.6, fcy + 8.8) + 0.5
+        fa = hash2(fcx + 9.1, fcy + 3.4) * 6.2832
+        fx = np.floor(np.cos(fa) * flx + np.sin(fa) * fly + 3.5)
+        fy = np.floor(-np.sin(fa) * flx + np.cos(fa) * fly + 4.5)
+        rows = np.array([4, 76, 110, 126, 127, 127, 127, 62, 28])
+
+        def flame_on(x, y):
+            ok = (x >= 0) & (x <= 6) & (y >= 0) & (y <= 8)
+            r = rows[np.clip(y, 0, 8).astype(int)]
+            return ok & (np.mod(np.floor(r / np.exp2(np.clip(x, 0, 6))), 2.0) > 0.5)
+
+        on = (hash2(fcx + 2.1, fcy + 5.7) > 0.08) & flame_on(fx, fy)
+        rim = ~flame_on(fx - 1, fy) | ~flame_on(fx + 1, fy) | ~flame_on(fx, fy - 1) | ~flame_on(fx, fy + 1)
+        core = ((fy > 3.5) & (fy < 7.5) & (fx > 2.5) & (fx < 3.5)) | ((fy > 4.5) & (fy < 6.5) & (fx > 1.5) & (fx < 4.5))
+        fill = sel(core, mix(primary, secondary, 0.35), tertiary)
+        c = sel(on, sel(rim, secondary, fill), primary)
+        glow = np.where(on, np.where(rim, 0.3, 0.6), 0.0)
     elif pattern == 60:  # перфорация
         sx, sy = np.mod(np.floor(px), 3.0), np.mod(np.floor(py), 3.0)
         hole = (sx == 1) & (sy == 1)
@@ -621,6 +633,15 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         glow = np.where(hi, 0.45, glow)
     else:
         c = np.broadcast_to(primary, rgb.shape)
+
+    if wrap.get("fade") is not None:
+        # корпус плавно уходит в цвет fade к стволу; светящиеся детали — на долю fade_details
+        fd = wrap.get("fade_details", 1.0)
+        g = np.broadcast_to(glow, lum.shape)
+        ft = smoothstep(0.3, 0.65, uvy) if wrap.get("fade_axis") == "Down" else smoothstep(0.3, 0.8, uvx)
+        f = ft * np.where(g < 0.05, 1.0, fd)
+        c = mix(np.broadcast_to(c, rgb.shape), wrap["fade"], f[..., None])
+        glow = g * (1.0 - ft * fd)
 
     if wrap.get("parts") is not None:
         # детали другого цвета: ствол (правый край), рукоять и магазин (низ), тонкие полоски на корпусе
@@ -822,6 +843,10 @@ def load_wraps():
             "parts3": hex_color(p["parts3"]) if "parts3" in p else None,
             "parts_areas": p.get("partsAreas"),
             "parts_threshold": float(p.get("partsThreshold", 0.22)),
+            "fade": hex_color(p["fade"]) if "fade" in p else None,
+            "fade_details": float(p.get("fadeDetails", 1.0)),
+            "fade_axis": p.get("fadeAxis", "Right"),
+            "cell_shade": float(p.get("cellShade", 0.0)),
             "remap": {k: hex_color(v) for k, v in (p.get("remap") or {}).items()},
             "recolor": bool(p.get("remap")) and not p["id"].startswith("AnCoStyle"),
             "palette_body": [hex_color(x) for x in p["paletteBody"]] if "paletteBody" in p else None,
