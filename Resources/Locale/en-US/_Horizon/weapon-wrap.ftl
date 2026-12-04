@@ -194,6 +194,9 @@ weapon-wrap-gold-shards = Gold Shards
 weapon-wrap-desert-amber = Desert Amber
 weapon-wrap-pixel-frost = Pixel Frost
 weapon-wrap-draft-paper = Draft Paper
+weapon-wrap-plating-gray = Gray Plating
+weapon-wrap-cobalt-wear = Worn Cobalt
+weapon-wrap-yellow-strike = Yellow Strike
 
 weapon-wrap-popup-start = You start wrapping { THE($target) }...
 weapon-wrap-popup-applied = You wrap { THE($target) }.

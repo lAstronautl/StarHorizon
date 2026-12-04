@@ -2260,6 +2260,39 @@
   - type: StaticPrice
     price: 500
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPlatingGray
+  name: "рулон плёнки «Серая обшивка»"
+  description: "Серые панели обшивки и белое цевьё."
+  components:
+  - type: WeaponWrapItem
+    wrap: PlatingGray
+  - type: StaticPrice
+    price: 550
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCobaltWear
+  name: "рулон плёнки «Потёртый кобальт»"
+  description: "Ярко-синий кобальт с потёртостями, тёмная рукоять."
+  components:
+  - type: WeaponWrapItem
+    wrap: CobaltWear
+  - type: StaticPrice
+    price: 550
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollYellowStrike
+  name: "рулон плёнки «Жёлтый удар»"
+  description: "Тёмно-серые панели с жёлтыми полосками."
+  components:
+  - type: WeaponWrapItem
+    wrap: YellowStrike
+  - type: StaticPrice
+    price: 600
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -2470,6 +2503,9 @@
       - id: WeaponWrapRollDesertAmber
       - id: WeaponWrapRollPixelFrost
       - id: WeaponWrapRollDraftPaper
+      - id: WeaponWrapRollPlatingGray
+      - id: WeaponWrapRollCobaltWear
+      - id: WeaponWrapRollYellowStrike
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

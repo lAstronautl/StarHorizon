@@ -194,6 +194,9 @@ weapon-wrap-gold-shards = Золотые осколки
 weapon-wrap-desert-amber = Пустынный янтарь
 weapon-wrap-pixel-frost = Пиксельный иней
 weapon-wrap-draft-paper = Калька
+weapon-wrap-plating-gray = Серая обшивка
+weapon-wrap-cobalt-wear = Потёртый кобальт
+weapon-wrap-yellow-strike = Жёлтый удар
 
 weapon-wrap-popup-start = Вы начинаете оборачивать { THE($target) } плёнкой...
 weapon-wrap-popup-applied = Вы обернули { THE($target) } плёнкой.

@@ -2662,3 +2662,44 @@
   strength: 0.95
   detail: 3
   inhandColor: "#D8D8D4"
+
+- type: weaponWrap
+  id: PlatingGray
+  name: weapon-wrap-plating-gray
+  pattern: Panels
+  primary: "#4A4C50"
+  secondary: "#6A6C70"
+  tertiary: "#2A2C30"
+  flatten: 0.9
+  parts: "#E8ECF0"
+  partsAreas: [Barrel]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#4A4C50"
+
+- type: weaponWrap
+  id: CobaltWear
+  name: weapon-wrap-cobalt-wear
+  pattern: Smoke
+  primary: "#2A3AC0"
+  secondary: "#4A60E0"
+  tertiary: "#1A2070"
+  patternScale: 0.5
+  flatten: 1.0
+  parts: "#141838"
+  partsAreas: [Grip]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#2A3AC0"
+
+- type: weaponWrap
+  id: YellowStrike
+  name: weapon-wrap-yellow-strike
+  pattern: Panels
+  primary: "#30363A"
+  secondary: "#5A6266"
+  tertiary: "#F0C020"
+  flatten: 0.9
+  strength: 0.95
+  detail: 3
+  inhandColor: "#3A4044"
