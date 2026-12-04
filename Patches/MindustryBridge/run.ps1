@@ -5,7 +5,8 @@ Starts the bridged pair on this machine, each server in its own window:
 
 - Mindustry server with the horizon-bridge mod, hosting -Map in -Mode (sandbox, the creative mode, by default);
   it reads sprites from the desktop Mindustry.jar.
-- SS14 server from this checkout's bin, connecting to it.
+- SS14 server from this checkout's bin, connecting to it. It spawns its planets at round start (unless -NoPlanet), and
+  the Grasslands planet becomes the Mindustry map, with Mindustry's waves on it.
 - With -Clients, also both game clients (Mindustry joins via Play > Join game > localhost).
 
 Both sides share a token kept in %LOCALAPPDATA%\HorizonBridge\token (made on first run). Build first with build.ps1.
@@ -17,7 +18,9 @@ param(
     [ValidateSet('sandbox', 'survival', 'attack', 'pvp')]
     [string] $Mode = 'sandbox',
     [int] $Port = 6570,
-    [switch] $Clients
+    [switch] $Clients,
+    # Don't spawn SS14's planets at round start: no planet map, only the rift.
+    [switch] $NoPlanet
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,7 +74,8 @@ Start-Process dotnet -WorkingDirectory (Split-Path $ss14) -ArgumentList @(
     'Content.Server.dll',
     '--cvar', 'mindustrybridge.enabled=true',
     '--cvar', "mindustrybridge.address=127.0.0.1:$Port",
-    '--cvar', "mindustrybridge.token=$token"
+    '--cvar', "mindustrybridge.token=$token",
+    '--cvar', "game.spawn_roundstart_planets=$(if ($NoPlanet) { 'false' } else { 'true' })"
 )
 
 if ($Clients) {
@@ -80,4 +84,9 @@ if ($Clients) {
 }
 
 Write-Host "Started. Mindustry server data: $serverDir"
-Write-Host 'In SS14 put a "MindustryRift" (spawn menu); in Mindustry build the "SS14 Rift" block. The rift opens around them.'
+if ($NoPlanet) {
+    Write-Host 'In SS14 put a "MindustryRift" (spawn menu); in Mindustry build the "SS14 Rift" block. The rift opens around them.'
+} else {
+    Write-Host 'Start an SS14 round (lobby countdown, or "startround" in the SS14 server window): the Grasslands planet then becomes'
+    Write-Host 'the Mindustry map. First wave in 3 min, then every 2 min; "runwave" in the Mindustry server window calls one now.'
+}
