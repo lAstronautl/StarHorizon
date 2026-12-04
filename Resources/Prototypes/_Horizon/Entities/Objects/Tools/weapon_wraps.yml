@@ -2062,6 +2062,72 @@
   - type: StaticPrice
     price: 550
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCyberPanel
+  name: "рулон плёнки «Кибер-панель»"
+  description: "Чёрные и стальные панели с красными огоньками."
+  components:
+  - type: WeaponWrapItem
+    wrap: CyberPanel
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPaintSmear
+  name: "рулон плёнки «Размазанная краска»"
+  description: "Розовые, синие и красные мазки, будто краску размазали рукой."
+  components:
+  - type: WeaponWrapItem
+    wrap: PaintSmear
+  - type: StaticPrice
+    price: 650
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSpectralFlame
+  name: "рулон плёнки «Призрачное пламя»"
+  description: "Голубое и сиреневое пламя на тёмно-фиолетовом."
+  components:
+  - type: WeaponWrapItem
+    wrap: SpectralFlame
+  - type: StaticPrice
+    price: 750
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollEmeraldSerpent
+  name: "рулон плёнки «Изумрудный змей»"
+  description: "Зелёно-бирюзовая чешуя на тёмно-синем."
+  components:
+  - type: WeaponWrapItem
+    wrap: EmeraldSerpent
+  - type: StaticPrice
+    price: 750
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollInkGold
+  name: "рулон плёнки «Тушь и золото»"
+  description: "Белый корпус с серыми разводами туши и золотой ствол."
+  components:
+  - type: WeaponWrapItem
+    wrap: InkGold
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRedProtocol
+  name: "рулон плёнки «Красный протокол»"
+  description: "Чёрный корпус с красными косыми вставками."
+  components:
+  - type: WeaponWrapItem
+    wrap: RedProtocol
+  - type: StaticPrice
+    price: 650
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -2254,6 +2320,12 @@
       - id: WeaponWrapRollWasp
       - id: WeaponWrapRollLilac
       - id: WeaponWrapRollAsh
+      - id: WeaponWrapRollCyberPanel
+      - id: WeaponWrapRollPaintSmear
+      - id: WeaponWrapRollSpectralFlame
+      - id: WeaponWrapRollEmeraldSerpent
+      - id: WeaponWrapRollInkGold
+      - id: WeaponWrapRollRedProtocol
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r

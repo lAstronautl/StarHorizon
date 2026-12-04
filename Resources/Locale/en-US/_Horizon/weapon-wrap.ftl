@@ -176,6 +176,12 @@ weapon-wrap-terracotta = Terracotta
 weapon-wrap-wasp = Wasp
 weapon-wrap-lilac = Lilac
 weapon-wrap-ash = Ash
+weapon-wrap-cyber-panel = Cyber Panel
+weapon-wrap-paint-smear = Paint Smear
+weapon-wrap-spectral-flame = Spectral Flame
+weapon-wrap-emerald-serpent = Emerald Serpent
+weapon-wrap-ink-gold = Ink and Gold
+weapon-wrap-red-protocol = Red Protocol
 
 weapon-wrap-popup-start = You start wrapping { THE($target) }...
 weapon-wrap-popup-applied = You wrap { THE($target) }.

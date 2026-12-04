@@ -2415,3 +2415,89 @@
   detail: 3
   flatten: 0.9
   inhandColor: "#4A4642"
+
+- type: weaponWrap
+  id: CyberPanel
+  name: weapon-wrap-cyber-panel
+  pattern: Panels
+  primary: "#1A1B20"
+  secondary: "#A8AEB8"
+  tertiary: "#FF2030"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 3
+  flatten: 0.9
+  parts: "#0C0C0E"
+  partsAreas: [Grip]
+  inhandColor: "#3A3C42"
+
+- type: weaponWrap
+  id: PaintSmear
+  name: weapon-wrap-paint-smear
+  pattern: Smoke
+  primary: "#D02868"
+  secondary: "#3858F0"
+  tertiary: "#F0A0D0"
+  strength: 0.95
+  brightness: 1.2
+  patternScale: 0.5
+  detail: 3
+  flatten: 1.0
+  inhandColor: "#B04090"
+
+- type: weaponWrap
+  id: SpectralFlame
+  name: weapon-wrap-spectral-flame
+  pattern: Flames
+  primary: "#2A1850"
+  secondary: "#40B0FF"
+  tertiary: "#C8A0FF"
+  strength: 0.95
+  brightness: 1.4
+  detail: 3
+  flatten: 1.0
+  inhandColor: "#4A3080"
+
+- type: weaponWrap
+  id: EmeraldSerpent
+  name: weapon-wrap-emerald-serpent
+  pattern: Scales
+  primary: "#0A1428"
+  secondary: "#20C060"
+  tertiary: "#30A0E0"
+  strength: 0.95
+  brightness: 1.3
+  patternScale: 1.0
+  detail: 3
+  flatten: 1.0
+  parts: "#0A0C14"
+  partsAreas: [Barrel]
+  inhandColor: "#106050"
+
+- type: weaponWrap
+  id: InkGold
+  name: weapon-wrap-ink-gold
+  pattern: Marble
+  primary: "#E8ECF0"
+  secondary: "#70747C"
+  tertiary: "#FFFFFF"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 3
+  flatten: 0.8
+  parts: "#D09030"
+  partsAreas: [Barrel]
+  inhandColor: "#C8CCD0"
+
+- type: weaponWrap
+  id: RedProtocol
+  name: weapon-wrap-red-protocol
+  pattern: Split
+  primary: "#141416"
+  secondary: "#D02030"
+  tertiary: "#F0F0F0"
+  strength: 0.95
+  patternScale: 0.5
+  detail: 3
+  flatten: 0.9
+  inhandColor: "#5A1A20"

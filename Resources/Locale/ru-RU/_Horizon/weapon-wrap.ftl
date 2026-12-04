@@ -176,6 +176,12 @@ weapon-wrap-terracotta = Терракота
 weapon-wrap-wasp = Оса
 weapon-wrap-lilac = Сирень
 weapon-wrap-ash = Пепел
+weapon-wrap-cyber-panel = Кибер-панель
+weapon-wrap-paint-smear = Размазанная краска
+weapon-wrap-spectral-flame = Призрачное пламя
+weapon-wrap-emerald-serpent = Изумрудный змей
+weapon-wrap-ink-gold = Тушь и золото
+weapon-wrap-red-protocol = Красный протокол
 
 weapon-wrap-popup-start = Вы начинаете оборачивать { THE($target) } плёнкой...
 weapon-wrap-popup-applied = Вы обернули { THE($target) } плёнкой.
