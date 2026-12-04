@@ -40,7 +40,7 @@ PATTERN_RU = {
     "Frost": "иней", "NeonGrid": "неон-сетка", "Scanlines": "развёртка",
     "Cups": "кубки", "Speckle": "крапинки", "Tiles": "плитка", "Equalizer": "эквалайзер", "ColorBars": "настроечная таблица",
     "Opal": "опал", "Bubbles": "пузыри", "Swirl": "завихрения", "Psychedelic": "психоделия", "Facets": "грани", "Mesh": "сетка", "Halftone": "полутон", "Ink": "чернила", "Crystal": "кристаллы", "Synthwave": "ретроволна",
-    "Carpet": "ковролин", "Knots": "кельтский узел", "FlameIcons": "огоньки", "Studs": "перфорация", "Stars": "звёзды", "Ore": "руда", "Panels": "панели", "Shimmer": "перелив", "Shards": "осколки",
+    "Carpet": "ковролин", "Knots": "кельтский узел", "FlameIcons": "огоньки", "Studs": "перфорация", "Stars": "звёзды", "Ore": "руда", "Panels": "панели", "Shimmer": "перелив", "Shards": "осколки", "Rift": "разлом", "Fire": "пламя", "Magma": "магма",
 }
 
 

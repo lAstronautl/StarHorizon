@@ -36,11 +36,11 @@ PATTERNS = {
     "Cups": 42, "Speckle": 43, "Tiles": 44, "Equalizer": 45, "ColorBars": 46, "Opal": 47, "Bubbles": 48,
     "Swirl": 49, "Psychedelic": 50, "Facets": 51, "Mesh": 52,
     "Halftone": 53, "Ink": 54, "Crystal": 55, "Synthwave": 56, "Carpet": 57, "Knots": 58,
-    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62, "Panels": 63, "Shimmer": 64, "Shards": 65,
+    "FlameIcons": 59, "Studs": 60, "Stars": 61, "Ore": 62, "Panels": 63, "Shimmer": 64, "Shards": 65, "Rift": 66, "Fire": 67, "Magma": 68,
 }
 
 # Узоры, которые меняются со временем (TIME в шейдере)
-ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45, 46, 50, 64}
+ANIMATED = {5, 8, 14, 15, 17, 24, 25, 26, 29, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45, 46, 50, 64, 67}
 
 # (подпись, rsi, слой base, слой магазина поверх (не перекрашивается))
 GUNS = [
@@ -145,6 +145,7 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
     l = np.clip((lum - 0.06) * 1.55 * wrap.get("brightness", 1.0), 0.0, 1.0)
     # glow: доля "светящегося" цвета, который почти не зависит от яркости спрайта
     glow = np.zeros_like(lum)
+    stone = np.zeros_like(lum)  # сетка «камня» на тёмных деталях (магма)
 
     if pattern == 1:  # камуфляж
         n = vnoise(px / 4.0, py / 4.0) * 0.65 + vnoise(px / 2.0 + 17.0, py / 2.0 + 3.0) * 0.35
@@ -499,13 +500,16 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         glow = np.where(dark, 0.0, np.where(fs > 0.9, 0.8, 0.5))
     elif pattern == 52:  # сетка
         c = sel(np.mod(px + py, 2.0) < 1.0, secondary, primary)
-    elif pattern == 53:  # полутон
+    elif pattern == 53:  # полутон: розовая основа в мелкую шашку, чёрные зоны, где точки основы тают к чёрному
+        z = smoothstep(0.45, 0.7, fbm(px / 10.0 + 2.3, py / 10.0 + 8.1))
+        base = mix(secondary, tertiary, smoothstep(0.38, 0.78, uvy + (vnoise(px / 5.0, py / 5.0) - 0.5) * 0.4)[..., None])
+        base = mix(base, np.array([0.45, 0.25, 0.95]), (smoothstep(0.38, 0.12, uvy) * 0.6)[..., None])
+        chk = np.mod(np.floor(px) + np.floor(py), 2.0) < 1.0
+        base = sel(chk & (z < 0.1), base * 1.15, base)
         hd = np.hypot(np.mod(px, 3.0) - 1.0, np.mod(py, 3.0) - 1.0)
-        hr = smoothstep(0.3, 0.75, fbm(px / 6.0 + 2.3, py / 6.0 + 8.1)) * 1.8
-        c = mix(secondary, tertiary, smoothstep(0.55, 0.95, uvy + (vnoise(px / 5.0, py / 5.0) - 0.5) * 0.4)[..., None])
-        dot = hd < hr
-        c = sel(dot, primary, c)
-        glow = np.where(dot, 0.0, 0.45)
+        dot = hd < (1.0 - z) * 1.7
+        c = sel(dot, base, primary)
+        glow = np.where(dot, 0.8, 0.0)
     elif pattern == 54:  # чернила
         ia = fbm(px / 3.0 + 6.1, py / 3.0 + 2.7)
         ib = vnoise(px / 7.0 + 31.0, py / 7.0 + 4.0)
@@ -585,6 +589,47 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         spark = ~star & (hash2(qx + 4.4, qy + 0.7) > 0.97)
         c = sel(star, sel(dx + dy < 0.5, tertiary, secondary), sel(spark, tertiary, primary))
         glow = np.where(star, 0.4, np.where(spark, 0.5, 0.0))
+    elif pattern == 67:  # пламя-языки: искривлённый шум, светлые и тёмные языки на ярком фоне, всё светится
+        tt = time * 0.5
+        wx = fbm(px / 7.0 + 1.3 + tt * 0.15, py / 7.0 + 8.1 + tt * 0.35)
+        wy = fbm(px / 7.0 + 5.2 - tt * 0.1, py / 7.0 + 2.4 - tt * 0.3)
+        qx, qy = px + (wx - 0.5) * 8.0, py + (wy - 0.5) * 8.0
+        n1 = fbm(qx / 4.0, qy / 4.0)
+        s = fract(n1 * 3.0 - tt * 0.4)
+        light, dark = s < 0.22, (s > 0.5) & (s < 0.7)
+        c = sel(light, tertiary, sel(dark, secondary, primary))
+        glow = np.where(light, 1.0, np.where(dark, 0.7, 0.85)) * (0.9 + 0.1 * np.sin(tt * 6.0 + px * 0.3))
+    elif pattern == 68:  # магма: швы светятся, ячейки от оранжевого края к тёмно-красной середине
+        qx, qy = px / 4.0, py / 4.0
+        ix, iy = np.floor(qx), np.floor(qy)
+        fx, fy = qx - ix, qy - iy
+        d1 = np.full_like(qx, 9.0)
+        d2 = np.full_like(qx, 9.0)
+        hn = np.zeros_like(qx)
+        for oy in (-1.0, 0.0, 1.0):
+            for ox in (-1.0, 0.0, 1.0):
+                cx, cy = ix + ox, iy + oy
+                ptx = ox + hash2(cx, cy) * 0.8 + 0.1
+                pty = oy + hash2(cx + 7.3, cy + 1.7) * 0.8 + 0.1
+                d = np.hypot(fx - ptx, fy - pty)
+                closer = d < d1
+                d2 = np.where(closer, d1, np.minimum(d2, d))
+                hn = np.where(closer, hash2(cx + 3.7, cy + 9.2), hn)
+                d1 = np.where(closer, d, d1)
+        ed = d2 - d1
+        # швы светятся жёлтым, ячейка от оранжевого края к тёмно-красной середине
+        crack = 1.0 - smoothstep(0.02, 0.1, ed)
+        body = mix(primary, secondary, (smoothstep(0.15, 0.5, ed) * (0.5 + 0.5 * hn))[..., None])
+        c = mix(body, tertiary, crack[..., None])
+        glow = 0.6 + 0.4 * crack
+        stone = 1.0 - smoothstep(0.03, 0.08, ed)
+    elif pattern == 66:  # разлом: рваные вытянутые разрывы с яркой кромкой и искрами
+        qx, qy = np.floor(px), np.floor(py)
+        rn = fbm(px / 10.0 + 4.1, py / 3.2 + 1.3) + (hash2(qx + 6.3, qy + 2.9) - 0.5) * 0.14
+        inner, edge = rn > 0.6, (rn > 0.56) & (rn <= 0.6)
+        spark = (rn > 0.5) & (rn <= 0.56) & (hash2(qx + 8.2, qy + 3.6) > 0.93)
+        c = sel(inner, sel(hash2(qx + 1.9, qy + 7.4) > 0.9, tertiary, secondary), sel(edge, tertiary, sel(spark, secondary, primary)))
+        glow = np.where(inner, 0.6, np.where(edge, 0.9, np.where(spark, 0.5, 0.0)))
     elif pattern == 65:  # осколки: ячейки Вороного, каждая разбита на 4 грани разных оттенков, между ними светящиеся трещины
         qx, qy = px / 4.0, py / 4.0
         ix, iy = np.floor(qx), np.floor(qy)
@@ -664,7 +709,8 @@ def wrap_shader(rgba, wrap, time=0.0, up=1):
         p3 = wrap.get("parts3") if wrap.get("parts3") is not None else p2
         pt = np.mod(uvx * 1.2 + uvy * 0.8, 1.0)[..., None] * 3.0
         pc = np.where(pt < 1, mix(p1, p2, pt), np.where(pt < 2, mix(p2, p3, pt - 1), mix(p3, p1, pt - 2)))
-        c = sel(part, pc * grain[..., None], np.broadcast_to(c, rgb.shape))
+        pcol = mix(pc * grain[..., None], np.array([0.3, 0.28, 0.27]), (stone * 0.7)[..., None])
+        c = sel(part, pcol, np.broadcast_to(c, rgb.shape))
         glow = np.where(part, 0.3, glow)
         dark_part = part if "Dark" in areas else np.zeros_like(part)
 

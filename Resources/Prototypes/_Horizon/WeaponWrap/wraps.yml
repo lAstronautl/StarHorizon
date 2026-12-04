@@ -535,12 +535,12 @@
 - type: weaponWrap
   id: Wildfire
   name: weapon-wrap-wildfire
-  pattern: Swirl
-  primary: "#FF6A10"
-  secondary: "#D83008"
+  pattern: Fire
+  primary: "#FF6A0C"
+  secondary: "#E03C10"
   tertiary: "#FFC040"
   strength: 0.95
-  brightness: 1.7
+  brightness: 2.2
   patternScale: 1.0
   detail: 3
   flatten: 1.0
@@ -549,16 +549,16 @@
 - type: weaponWrap
   id: Magma
   name: weapon-wrap-magma
-  pattern: Voronoi
-  primary: "#E83A08"
-  secondary: "#FFD040"
-  tertiary: "#FF7018"
+  pattern: Magma
+  primary: "#F05010"
+  secondary: "#C02008"
+  tertiary: "#FFC830"
   strength: 0.95
   brightness: 1.6
-  patternScale: 0.6667
+  patternScale: 0.5
   detail: 3
   flatten: 1.0
-  parts: "#1C1616"
+  parts: "#161414"
   partsAreas: [Barrel, Dark]
   partsThreshold: 0.12
   inhandColor: "#E06010"
@@ -784,10 +784,10 @@
 - type: weaponWrap
   id: MagentaRift
   name: weapon-wrap-magenta-rift
-  pattern: Lava
-  primary: "#060406"
-  secondary: "#FF28C8"
-  tertiary: "#FF80E8"
+  pattern: Rift
+  primary: "#030203"
+  secondary: "#F020C8"
+  tertiary: "#FF90F0"
   strength: 0.95
   brightness: 1.3
   patternScale: 0.6667
@@ -799,15 +799,15 @@
   id: PopHalftone
   name: weapon-wrap-pop-halftone
   pattern: Halftone
-  primary: "#100818"
-  secondary: "#E848F0"
-  tertiary: "#30F0C0"
+  primary: "#08040A"
+  secondary: "#F868F0"
+  tertiary: "#50F0C8"
   strength: 0.95
-  brightness: 1.2
-  patternScale: 0.5
+  brightness: 1.3
+  patternScale: 0.3333
   detail: 3
   flatten: 1.0
-  parts: "#8A40E0"
+  parts: "#8050F0"
   partsAreas: [Barrel]
   inhandColor: "#C040D0"
 
@@ -895,8 +895,6 @@
   patternScale: 0.6667
   detail: 3
   flatten: 1.0
-  parts: "#0A0C0A"
-  partsAreas: [Barrel]
   inhandColor: "#108010"
 
 - type: weaponWrap
@@ -942,13 +940,14 @@
   id: Daybreak
   name: weapon-wrap-daybreak
   pattern: Solid
-  primary: "#D8DAF8"
+  primary: "#DCDCF8"
   strength: 0.95
-  trim: "#F4C890"
   brightness: 1.5
   flatten: 1.0
-  parts: "#2838E8"
-  partsAreas: [Barrel]
+  fade: "#3040F0"
+  fadeDetails: 0.0
+  parts: "#F4C890"
+  partsAreas: [Stripes, Butt]
   inhandColor: "#C0B0E0"
 
 - type: weaponWrap
