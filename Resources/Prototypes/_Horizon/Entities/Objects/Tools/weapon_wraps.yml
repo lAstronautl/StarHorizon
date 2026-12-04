@@ -1820,6 +1820,248 @@
   - type: StaticPrice
     price: 600
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAurora
+  name: "рулон плёнки «Северное сияние»"
+  description: "Зелёно-фиолетовые сполохи переливаются по тёмному небу."
+  components:
+  - type: WeaponWrapItem
+    wrap: Aurora
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDeepSea
+  name: "рулон плёнки «Глубина»"
+  description: "Бирюзовая рябь бежит по тёмно-синей толще воды."
+  components:
+  - type: WeaponWrapItem
+    wrap: DeepSea
+  - type: StaticPrice
+    price: 650
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAcidRain
+  name: "рулон плёнки «Кислотный дождь»"
+  description: "Ядовито-зелёные капли стекают по чёрному корпусу."
+  components:
+  - type: WeaponWrapItem
+    wrap: AcidRain
+  - type: StaticPrice
+    price: 650
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollOverload
+  name: "рулон плёнки «Перегрузка»"
+  description: "По фиолетовому корпусу бегут белые импульсы."
+  components:
+  - type: WeaponWrapItem
+    wrap: Overload
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollArcade
+  name: "рулон плёнки «Аркада»"
+  description: "Розово-голубой эквалайзер прыгает в такт."
+  components:
+  - type: WeaponWrapItem
+    wrap: Arcade
+  - type: StaticPrice
+    price: 650
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPlasma
+  name: "рулон плёнки «Плазма»"
+  description: "Медленно текущая сине-пурпурная плазма."
+  components:
+  - type: WeaponWrapItem
+    wrap: Plasma
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollFirefly
+  name: "рулон плёнки «Светлячки»"
+  description: "Жёлтые огоньки мерцают на тёмно-зелёном."
+  components:
+  - type: WeaponWrapItem
+    wrap: Firefly
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCopperKnots
+  name: "рулон плёнки «Медные узлы»"
+  description: "Медная плетёнка по тёмному металлу."
+  components:
+  - type: WeaponWrapItem
+    wrap: CopperKnots
+  - type: StaticPrice
+    price: 550
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBone
+  name: "рулон плёнки «Кость»"
+  description: "Слоновая кость с тёмными рёбрами."
+  components:
+  - type: WeaponWrapItem
+    wrap: Bone
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollJade
+  name: "рулон плёнки «Нефрит»"
+  description: "Глубокий зелёный нефрит со светлыми прожилками."
+  components:
+  - type: WeaponWrapItem
+    wrap: Jade
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollRust
+  name: "рулон плёнки «Ржавчина»"
+  description: "Рыжие пятна коррозии на сером металле."
+  components:
+  - type: WeaponWrapItem
+    wrap: Rust
+  - type: StaticPrice
+    price: 450
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSandstorm
+  name: "рулон плёнки «Песчаная буря»"
+  description: "Клубы песка поверх охры."
+  components:
+  - type: WeaponWrapItem
+    wrap: Sandstorm
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollCoral
+  name: "рулон плёнки «Коралл»"
+  description: "Коралловые пузыри на розовом рифе."
+  components:
+  - type: WeaponWrapItem
+    wrap: Coral
+  - type: StaticPrice
+    price: 550
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollMoss
+  name: "рулон плёнки «Мох»"
+  description: "Мшистые ячейки, тёмный ствол."
+  components:
+  - type: WeaponWrapItem
+    wrap: Moss
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollNavy
+  name: "рулон плёнки «Флот»"
+  description: "Синие шевроны с белой окантовкой."
+  components:
+  - type: WeaponWrapItem
+    wrap: Navy
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBlueprint
+  name: "рулон плёнки «Чертёж»"
+  description: "Белая сетка чертежа на синем листе."
+  components:
+  - type: WeaponWrapItem
+    wrap: Blueprint
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSapphire
+  name: "рулон плёнки «Сапфир»"
+  description: "Гранёный синий сапфир."
+  components:
+  - type: WeaponWrapItem
+    wrap: Sapphire
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBlackGold
+  name: "рулон плёнки «Чёрное золото»"
+  description: "Чёрный корпус с золотыми ромбами."
+  components:
+  - type: WeaponWrapItem
+    wrap: BlackGold
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTerracotta
+  name: "рулон плёнки «Терракота»"
+  description: "Глиняная плитка с тёмными швами."
+  components:
+  - type: WeaponWrapItem
+    wrap: Terracotta
+  - type: StaticPrice
+    price: 450
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollWasp
+  name: "рулон плёнки «Оса»"
+  description: "Жёлто-чёрные полосы, как у осы."
+  components:
+  - type: WeaponWrapItem
+    wrap: Wasp
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollLilac
+  name: "рулон плёнки «Сирень»"
+  description: "Нежный сиреневый, темнеющий книзу."
+  components:
+  - type: WeaponWrapItem
+    wrap: Lilac
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAsh
+  name: "рулон плёнки «Пепел»"
+  description: "Серый пепел с тлеющими угольками."
+  components:
+  - type: WeaponWrapItem
+    wrap: Ash
+  - type: StaticPrice
+    price: 550
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -1990,6 +2232,28 @@
       - id: WeaponWrapRollHoloGun
       - id: WeaponWrapRollGhost
       - id: WeaponWrapRollTrophy
+      - id: WeaponWrapRollAurora
+      - id: WeaponWrapRollDeepSea
+      - id: WeaponWrapRollAcidRain
+      - id: WeaponWrapRollOverload
+      - id: WeaponWrapRollArcade
+      - id: WeaponWrapRollPlasma
+      - id: WeaponWrapRollFirefly
+      - id: WeaponWrapRollCopperKnots
+      - id: WeaponWrapRollBone
+      - id: WeaponWrapRollJade
+      - id: WeaponWrapRollRust
+      - id: WeaponWrapRollSandstorm
+      - id: WeaponWrapRollCoral
+      - id: WeaponWrapRollMoss
+      - id: WeaponWrapRollNavy
+      - id: WeaponWrapRollBlueprint
+      - id: WeaponWrapRollSapphire
+      - id: WeaponWrapRollBlackGold
+      - id: WeaponWrapRollTerracotta
+      - id: WeaponWrapRollWasp
+      - id: WeaponWrapRollLilac
+      - id: WeaponWrapRollAsh
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r
