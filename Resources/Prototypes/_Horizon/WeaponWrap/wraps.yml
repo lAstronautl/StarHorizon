@@ -2501,3 +2501,164 @@
   detail: 3
   flatten: 0.9
   inhandColor: "#5A1A20"
+
+- type: weaponWrap
+  id: AbyssDread
+  name: weapon-wrap-abyss-dread
+  pattern: Smoke
+  primary: "#14404A"
+  secondary: "#D86A60"
+  tertiary: "#50E8E0"
+  patternScale: 0.5
+  flatten: 0.9
+  strength: 0.95
+  detail: 3
+  inhandColor: "#2A5A5A"
+
+- type: weaponWrap
+  id: SeaBeast
+  name: weapon-wrap-sea-beast
+  pattern: Lava
+  primary: "#101C50"
+  secondary: "#2A8A90"
+  tertiary: "#90F040"
+  flatten: 1.0
+  strength: 0.95
+  detail: 3
+  inhandColor: "#1A3A60"
+
+- type: weaponWrap
+  id: GraphiteBrass
+  name: weapon-wrap-graphite-brass
+  pattern: Carbon
+  primary: "#2A3234"
+  secondary: "#3E4A4C"
+  patternScale: 0.5
+  flatten: 0.9
+  parts: "#D0A030"
+  partsAreas: [Stripes]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#2E3638"
+
+- type: weaponWrap
+  id: SerialBuild
+  name: weapon-wrap-serial-build
+  pattern: Split
+  primary: "#3A3E46"
+  secondary: "#2A2E34"
+  tertiary: "#E8ECF0"
+  flatten: 0.9
+  strength: 0.95
+  detail: 3
+  inhandColor: "#3A3E46"
+
+- type: weaponWrap
+  id: VioletRush
+  name: weapon-wrap-violet-rush
+  pattern: Camo
+  primary: "#4020A0"
+  secondary: "#8040E0"
+  tertiary: "#3070F0"
+  patternScale: 0.5
+  flatten: 1.0
+  parts: "#2A302C"
+  partsAreas: [Grip]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#5030B0"
+
+- type: weaponWrap
+  id: TestUnit
+  name: weapon-wrap-test-unit
+  pattern: Panels
+  primary: "#4A4E54"
+  secondary: "#E8E8E4"
+  tertiary: "#D02020"
+  flatten: 0.9
+  strength: 0.95
+  detail: 3
+  inhandColor: "#5A5E64"
+
+- type: weaponWrap
+  id: BubblegumDrip
+  name: weapon-wrap-bubblegum-drip
+  pattern: Camo
+  primary: "#2A2470"
+  secondary: "#E05088"
+  tertiary: "#3A3090"
+  patternScale: 0.5
+  flatten: 1.0
+  strength: 0.95
+  detail: 3
+  inhandColor: "#4A3080"
+
+- type: weaponWrap
+  id: DustyRide
+  name: weapon-wrap-dusty-ride
+  pattern: Smoke
+  primary: "#C08838"
+  secondary: "#8A5A28"
+  tertiary: "#E0B060"
+  patternScale: 0.5
+  flatten: 0.9
+  parts: "#14205A"
+  partsAreas: [Barrel]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#A87838"
+
+- type: weaponWrap
+  id: GoldShards
+  name: weapon-wrap-gold-shards
+  pattern: Facets
+  primary: "#121010"
+  secondary: "#2A2418"
+  tertiary: "#E0B048"
+  patternScale: 0.5
+  flatten: 0.9
+  metallic: true
+  strength: 0.95
+  detail: 3
+  inhandColor: "#3A3020"
+
+- type: weaponWrap
+  id: DesertAmber
+  name: weapon-wrap-desert-amber
+  pattern: Solid
+  primary: "#C8A878"
+  flatten: 0.9
+  parts: "#E08A18"
+  partsAreas: [Grip, Butt]
+  strength: 0.95
+  inhandColor: "#C8A878"
+
+- type: weaponWrap
+  id: PixelFrost
+  name: weapon-wrap-pixel-frost
+  pattern: Digital
+  primary: "#D0E0F0"
+  secondary: "#B8CCE0"
+  tertiary: "#1A1C20"
+  patternScale: 0.5
+  flatten: 0.9
+  parts: "#141618"
+  partsAreas: [Barrel]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#B8CCE0"
+
+- type: weaponWrap
+  id: DraftPaper
+  name: weapon-wrap-draft-paper
+  pattern: Marble
+  primary: "#E4E4E0"
+  secondary: "#8A8C90"
+  tertiary: "#FFFFFF"
+  patternScale: 0.5
+  flatten: 0.9
+  parts: "#3A3030"
+  partsAreas: [Grip]
+  strength: 0.95
+  detail: 3
+  inhandColor: "#D8D8D4"

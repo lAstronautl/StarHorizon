@@ -2128,6 +2128,138 @@
   - type: StaticPrice
     price: 650
 
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollAbyssDread
+  name: "рулон плёнки «Глубинный ужас»"
+  description: "Лососево-розовые пятна и бирюзовые сполохи на тёмной бирюзе."
+  components:
+  - type: WeaponWrapItem
+    wrap: AbyssDread
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSeaBeast
+  name: "рулон плёнки «Морское чудище»"
+  description: "Кислотно-зелёные пятна в тёмно-синей пучине."
+  components:
+  - type: WeaponWrapItem
+    wrap: SeaBeast
+  - type: StaticPrice
+    price: 700
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGraphiteBrass
+  name: "рулон плёнки «Графит и латунь»"
+  description: "Тёмный графит с латунными полосками."
+  components:
+  - type: WeaponWrapItem
+    wrap: GraphiteBrass
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollSerialBuild
+  name: "рулон плёнки «Серийный образец»"
+  description: "Тёмно-серый корпус с белой косой полосой."
+  components:
+  - type: WeaponWrapItem
+    wrap: SerialBuild
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollVioletRush
+  name: "рулон плёнки «Фиолетовый угар»"
+  description: "Фиолетово-синий камуфляж, тёмная рукоять."
+  components:
+  - type: WeaponWrapItem
+    wrap: VioletRush
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollTestUnit
+  name: "рулон плёнки «Испытательный образец»"
+  description: "Серый корпус с белыми панелями и красными метками."
+  components:
+  - type: WeaponWrapItem
+    wrap: TestUnit
+  - type: StaticPrice
+    price: 550
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollBubblegumDrip
+  name: "рулон плёнки «Жвачные подтёки»"
+  description: "Розовые пятна жвачки на сине-фиолетовом."
+  components:
+  - type: WeaponWrapItem
+    wrap: BubblegumDrip
+  - type: StaticPrice
+    price: 550
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDustyRide
+  name: "рулон плёнки «Пыльный рейд»"
+  description: "Охра в бурых разводах пыли, тёмно-синий ствол."
+  components:
+  - type: WeaponWrapItem
+    wrap: DustyRide
+  - type: StaticPrice
+    price: 500
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollGoldShards
+  name: "рулон плёнки «Золотые осколки»"
+  description: "Чёрный корпус, покрытый золотыми гранями."
+  components:
+  - type: WeaponWrapItem
+    wrap: GoldShards
+  - type: StaticPrice
+    price: 750
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDesertAmber
+  name: "рулон плёнки «Пустынный янтарь»"
+  description: "Песочный корпус с оранжевой рукоятью и прикладом."
+  components:
+  - type: WeaponWrapItem
+    wrap: DesertAmber
+  - type: StaticPrice
+    price: 450
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollPixelFrost
+  name: "рулон плёнки «Пиксельный иней»"
+  description: "Бледно-голубой с чёрными пикселями, чёрный ствол."
+  components:
+  - type: WeaponWrapItem
+    wrap: PixelFrost
+  - type: StaticPrice
+    price: 600
+
+- type: entity
+  parent: BaseWeaponWrapRoll
+  id: WeaponWrapRollDraftPaper
+  name: "рулон плёнки «Калька»"
+  description: "Белая бумага с серыми линиями чертежа."
+  components:
+  - type: WeaponWrapItem
+    wrap: DraftPaper
+  - type: StaticPrice
+    price: 500
+
 # Ящик со всеми обёртками — тестовый стенд для проверки в игре.
 - type: entity
   parent: CratePlastic
@@ -2326,6 +2458,18 @@
       - id: WeaponWrapRollEmeraldSerpent
       - id: WeaponWrapRollInkGold
       - id: WeaponWrapRollRedProtocol
+      - id: WeaponWrapRollAbyssDread
+      - id: WeaponWrapRollSeaBeast
+      - id: WeaponWrapRollGraphiteBrass
+      - id: WeaponWrapRollSerialBuild
+      - id: WeaponWrapRollVioletRush
+      - id: WeaponWrapRollTestUnit
+      - id: WeaponWrapRollBubblegumDrip
+      - id: WeaponWrapRollDustyRide
+      - id: WeaponWrapRollGoldShards
+      - id: WeaponWrapRollDesertAmber
+      - id: WeaponWrapRollPixelFrost
+      - id: WeaponWrapRollDraftPaper
       - id: NFWeaponRifleAssaultSm
       - id: NFWeaponPistolMk58
       - id: NFWeaponSubMachineGunC20r
