@@ -9,7 +9,6 @@ _Horizon: HTML-каталог всех обёрток (скинов) оружи�
     python3 Tools/_Horizon/weapon_wrap_catalog.py [выход.html]
 """
 import base64
-import hashlib
 import html
 import io
 import sys
@@ -35,19 +34,9 @@ PATTERN_RU = {
 }
 
 
-# Куда класть картинки: None — вшивать в страницу (data: URI), иначе (папка, префикс ссылки) — отдельными файлами.
-ASSETS = None
-
-
 def emit(data, ext):
-    if ASSETS is None:
-        mime = "image/png" if ext == "png" else "image/gif"
-        return f"data:{mime};base64,{base64.b64encode(data).decode()}"
-    folder, prefix = ASSETS
-    name = hashlib.sha1(data).hexdigest()[:16] + "." + ext
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / name).write_bytes(data)
-    return prefix + name
+    mime = "image/png" if ext == "png" else "image/gif"
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
 
 def data_uri(img, fmt="PNG", **kw):
@@ -214,8 +203,7 @@ def main():
     build(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("weapon_wraps_catalog.html"))
 
 
-def build(out, nav=""):
-    """nav — HTML навигации сайта (пусто для отдельной страницы)."""
+def build(out):
     wraps = wp.load_wraps()
     names = {v: k for k, v in wp.PATTERNS.items()}
 
@@ -330,7 +318,7 @@ def build(out, nav=""):
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Unbounded:wght@500;600&display=swap">
 <style>{CSS}</style>
-{nav}<div class="wrap">
+<div class="wrap">
 <header><h1>Обёртки оружия</h1>
 <div class="stats"><span><b>{len(wraps)}</b> обёрток</span><span><b>{sum(1 for w in wraps if w["anco"] or w.get("trim") is not None)}</b> в стиле АнКо</span><span><b>{len(set(w["pattern"] for w in wraps))}</b> узоров</span><span><b>{n_anim}</b> анимированных</span></div></header>
 <div class="controls"><input id="q" type="search" placeholder="Поиск по названию или узору" aria-label="Поиск обёрток"><div class="chips">{chips}</div></div>
