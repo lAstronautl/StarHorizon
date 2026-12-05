@@ -1,0 +1,49 @@
+name: Скин обёртки
+description: Выложить свою обёртку оружия в библиотеку StarHorizon
+title: "Скин: "
+labels: [skin]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Тут вы можете выложить свой скин в библеотеку и если многим он пондравится то может быть добавлен в игру
+        После отправки бот проверит запись и через пару минут скин появится в библиотеке.
+  - type: input
+    id: name
+    attributes:
+      label: Название
+      description: Как скин будет называться в библиотеке.
+      placeholder: Неоновая змея
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: Ник в игре
+      description: Необязательно. Но если хотите прославится или получить призы то ваше решение.
+  - type: textarea
+    id: description
+    attributes:
+      label: Описание
+      description: Пара слов о скине (необязательно).
+  - type: textarea
+    id: yaml
+    attributes:
+      label: YAML обёртки
+      description: Запись из редактора (вкладка YAML → «Копировать»).
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: glsl
+    attributes:
+      label: Свой узор (GLSL)
+      description: Только если в YAML стоит «pattern Custom». Функция customPattern из вкладки «Свой узор».
+      render: glsl
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Правила
+      options:
+        - label: Скин мой, без нарушения авторских прав.
+          required: true

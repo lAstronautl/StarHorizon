@@ -1,0 +1,74 @@
+# _Horizon: пересобирает сайт обёрток (каталог, редактор, данные для библиотеки) и пушит его в репозиторий сайта.
+# Нужны секрет WRAPS_SITE_TOKEN (fine-grained PAT: Contents и Workflows read/write на репозиторий сайта)
+# и, по желанию, переменная WRAPS_SITE_REPO (иначе берётся из Tools/_Horizon/wraps_site/config.json).
+# Без секрета воркфлоу только собирает сайт и ничего не пушит (форки не падают).
+name: Wraps site
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "Resources/Prototypes/_Horizon/WeaponWrap/**"
+      - "Resources/Textures/_Horizon/Shaders/weapon_wrap.swsl"
+      - "Resources/Locale/*/_Horizon/weapon-wrap.ftl"
+      - "Tools/_Horizon/**"
+      - ".github/workflows/wraps-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wraps-site
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      WRAPS_SITE_REPO: ${{ vars.WRAPS_SITE_REPO }}
+      HAS_TOKEN: ${{ secrets.WRAPS_SITE_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Зависимости
+        run: pip install numpy pillow pyyaml
+
+      - name: Собрать сайт
+        run: python3 Tools/_Horizon/weapon_wrap_site.py site
+
+      - name: Репозиторий сайта
+        id: repo
+        run: |
+          repo="${WRAPS_SITE_REPO:-$(python3 -c "import json; print(json.load(open('Tools/_Horizon/wraps_site/config.json'))['repo'])")}"
+          echo "name=$repo" >> "$GITHUB_OUTPUT"
+
+      - name: Забрать репозиторий сайта
+        if: env.HAS_TOKEN == 'true' && steps.repo.outputs.name != ''
+        uses: actions/checkout@v4.2.2
+        with:
+          repository: ${{ steps.repo.outputs.name }}
+          token: ${{ secrets.WRAPS_SITE_TOKEN }}
+          path: site-repo
+
+      - name: Синхронизировать и запушить
+        if: env.HAS_TOKEN == 'true' && steps.repo.outputs.name != ''
+        run: |
+          # Сгенерированное — заменяем целиком; библиотеку, бота и README сайта не трогаем.
+          rsync -a --delete --exclude .git --exclude .github --exclude scripts --exclude README.md \
+            --exclude data/library.json site/ site-repo/
+          # Шаблон (форма, воркфлоу и бот библиотеки) — обновляем из StarHorizon.
+          cp -r Tools/_Horizon/wraps_site/template/.github Tools/_Horizon/wraps_site/template/scripts site-repo/
+          [ -f site-repo/README.md ] || cp Tools/_Horizon/wraps_site/template/README.md site-repo/
+          [ -f site-repo/data/library.json ] || cp site/data/library.json site-repo/data/library.json
+          cd site-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Без изменений"; exit 0; fi
+          git commit -m "Сайт обёрток: обновление из StarHorizon ${GITHUB_SHA::7}"
+          git push

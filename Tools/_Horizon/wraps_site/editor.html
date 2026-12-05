@@ -1,0 +1,79 @@
+<!-- _Horizon: разметка редактора обёрток (собирается weapon_wrap_site.py) -->
+<div class="top">
+  <h1>Редактор обёрток</h1>
+  __NAV__
+  <div class="search"><input id="find" type="search" placeholder="Открыть обёртку из игры: название или id" aria-label="Открыть обёртку из игры" autocomplete="off">
+    <div class="results" id="results" hidden></div></div>
+  <button class="btn" id="new" type="button">Новая</button>
+  <button class="btn" id="undo" type="button" title="Ctrl+Z">Отменить</button>
+  <button class="btn" id="redo" type="button" title="Ctrl+Y">Вернуть</button>
+  <span class="grow"></span>
+  <button class="btn" id="share" type="button">Ссылка-рецепт</button>
+  <button class="btn" id="publish" type="button" hidden>Выложить в библиотеку</button>
+  <button class="btn primary" id="save" type="button">Сохранить у себя</button>
+</div>
+<div class="layout">
+  <aside class="side" id="panel" aria-label="Параметры обёртки"></aside>
+  <main class="center">
+    <div class="stage" id="stage">
+      <div class="stage-bar">
+        <div><div class="title" id="title"></div><div class="sub" id="subtitle"></div></div>
+        <div class="row" style="flex-wrap:wrap">
+          <label class="check"><input type="checkbox" id="anco"> оружие АнКо</label>
+          <label class="check"><input type="checkbox" id="light"> светлый фон</label>
+          <label class="check"><input type="checkbox" id="pause"> пауза</label>
+          <label class="check">скорость <input type="range" id="speed" min="0" max="3" step="0.1" value="1" style="width:80px"></label>
+        </div>
+      </div>
+      <div class="big"><canvas id="big" aria-label="Крупное превью"></canvas><canvas id="small" aria-label="Размер как в игре"></canvas></div>
+      <div class="strip" id="strip"></div>
+    </div>
+    <section class="variants-wrap">
+      <div class="variants-head">
+        <h2>Варианты</h2>
+        <select id="vmode" style="width:auto" aria-label="Что менять в вариантах">
+          <option value="mix">всё понемногу</option>
+          <option value="hue">сдвиг оттенка</option>
+          <option value="harmony">новая палитра</option>
+          <option value="shuffle">перестановка цветов</option>
+          <option value="shape">масштаб, яркость, детали</option>
+          <option value="pattern">другой узор, те же цвета</option>
+        </select>
+        <button class="btn primary" id="roll" type="button">Накидать 12</button>
+        <span class="hint">Клик по варианту делает его текущим.</span>
+      </div>
+      <div class="variants" id="variants"></div>
+    </section>
+  </main>
+  <aside class="side right" aria-label="Экспорт и код">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="yaml" type="button">YAML</button>
+      <button role="tab" aria-selected="false" data-tab="glsl" type="button">Свой узор</button>
+      <button role="tab" aria-selected="false" data-tab="mine" type="button">Мои</button>
+    </div>
+    <div data-pane="yaml">
+      <div class="f"><div class="lbl"><b>id</b></div><div class="row"><input class="hex" id="wid" style="width:100%" aria-label="id обёртки"></div></div>
+      <div class="f" style="margin-top:8px"><div class="lbl"><b>Название (ru / en)</b></div>
+        <div class="row"><input class="hex" id="wru" style="width:50%" aria-label="Название по-русски"><input class="hex" id="wen" style="width:50%" aria-label="Название по-английски"></div></div>
+      <h3>Запись для wraps.yml</h3>
+      <textarea id="yaml" rows="16" readonly aria-label="YAML обёртки"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" id="copy" type="button">Копировать</button><button class="btn" id="copyAll" type="button">Копировать с рулоном и .ftl</button></div>
+      <h3>Импорт</h3>
+      <p class="hint">Вставьте одну или несколько записей из wraps.yml. Первая откроется в редакторе, все попадут в «Мои».</p>
+      <textarea id="import" rows="7" aria-label="YAML для импорта" placeholder="- type: weaponWrap&#10;  id: MyWrap&#10;  pattern: Camo&#10;  primary: &quot;#405030&quot;"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" id="doImport" type="button">Импортировать</button></div>
+      <p class="err" id="importErr" hidden></p>
+    </div>
+    <div data-pane="glsl" hidden>
+      <p class="hint">Код компилируется на лету. Чтобы увидеть его, выберите узор «Свой (GLSL)». В игру узор переносится вручную: новый номер в WeaponWrapPattern, ветка в weapon_wrap.swsl и зеркало в weapon_wrap_preview.py.</p>
+      <textarea id="code" rows="24" spellcheck="false" aria-label="GLSL своего узора"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" id="useCustom" type="button">Включить «Свой узор»</button><button class="btn" id="resetCode" type="button">Пример</button></div>
+      <p class="err" id="glslErr" hidden></p><p class="okmsg" id="glslOk" hidden>Скомпилировано</p>
+    </div>
+    <div data-pane="mine" hidden>
+      <p class="hint">Хранится только в этом браузере.</p>
+      <div class="saved" id="saved"></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="exportMine" type="button">Скопировать все как YAML</button></div>
+    </div>
+  </aside>
+</div>
