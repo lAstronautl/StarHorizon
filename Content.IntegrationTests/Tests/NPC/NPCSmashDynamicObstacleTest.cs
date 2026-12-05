@@ -15,8 +15,8 @@ using Robust.Shared.Maths;
 namespace Content.IntegrationTests.Tests.NPC;
 
 /// <summary>
-/// Horizon: hostile NPCs with NavSmash must break dynamic (unanchored) obstacles such as lockers
-/// when those are the only way to their target. Otherwise a player can barricade himself with closets
+/// Horizon: hostile NPCs must get through dynamic (unanchored) obstacles such as lockers or unanchored girders
+/// (by smashing or climbing) when those are the only way to their target. Otherwise a player can barricade himself with closets
 /// and be completely safe from mobs.
 /// </summary>
 [TestFixture]
@@ -24,9 +24,10 @@ public sealed class NPCSmashDynamicObstacleTest
 {
     private const int MaxSeconds = 90;
 
-    [TestCase("LockerSteel")]
-    [TestCase("ClosetEmergency")]
-    public async Task HostileSmashesLockerBarricade(string obstacleProto)
+    [TestCase("LockerSteel", false)]
+    [TestCase("ClosetEmergency", false)]
+    [TestCase("Girder", true)]
+    public async Task HostileGetsThroughBarricade(string obstacleProto, bool unanchor)
     {
         var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -39,6 +40,7 @@ public sealed class NPCSmashDynamicObstacleTest
 
         EntityUid obstacle = default;
         EntityUid npc = default;
+        EntityUid target = default;
 
         await server.WaitPost(() =>
         {
@@ -56,16 +58,17 @@ public sealed class NPCSmashDynamicObstacleTest
 
             EntityCoordinates Coords(int x, int y) => new(grid.Owner, new Vector2(x + 0.5f, y + 0.5f));
 
-            // Target is boxed in by walls on three sides and the obstacle on the fourth:
-            //   W W W
-            //   W T O . . . . X
-            //   W W W
-            foreach (var (x, y) in new[] { (-1, -1), (0, -1), (1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1) })
+            // Target is boxed in by walls, the only way in is through the obstacle. There's a free tile between
+            // the target and the obstacle so the NPC can't just hit the target over a low obstacle (girder).
+            //   W W W W
+            //   W T . O . . . . X
+            //   W W W W
+            foreach (var (x, y) in new[] { (-1, -1), (0, -1), (1, -1), (2, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (2, 1) })
             {
                 entMan.SpawnEntity("WallSolid", Coords(x, y));
             }
 
-            var target = entMan.SpawnEntity("MobHuman", Coords(0, 0));
+            target = entMan.SpawnEntity("MobHuman", Coords(0, 0));
             var factions = entMan.System<NpcFactionSystem>();
             factions.ClearFactions(target);
             factions.AddFaction(target, "NanoTrasen");
@@ -73,11 +76,15 @@ public sealed class NPCSmashDynamicObstacleTest
             entMan.RemoveComponent<BarotraumaComponent>(target);
             entMan.RemoveComponent<RespiratorComponent>(target);
 
-            obstacle = entMan.SpawnEntity(obstacleProto, Coords(1, 0));
+            obstacle = entMan.SpawnEntity(obstacleProto, Coords(2, 0));
+
+            if (unanchor)
+                entMan.System<SharedTransformSystem>().Unanchor(obstacle);
+
             Assert.That(entMan.GetComponent<TransformComponent>(obstacle).Anchored, Is.False,
                 "Test expects the obstacle to be a dynamic (unanchored) entity");
 
-            npc = entMan.SpawnEntity("MobXeno", Coords(6, 0));
+            npc = entMan.SpawnEntity("MobXeno", Coords(7, 0));
             // This test is about the AI, not balance: make sure each hit actually gets through the
             // locker's flat damage reduction (StructuralMetallic eats 10 of each brute type per hit).
             entMan.GetComponent<MeleeWeaponComponent>(npc).Damage =
@@ -85,19 +92,22 @@ public sealed class NPCSmashDynamicObstacleTest
             entMan.System<NPCSystem>().WakeNPC(npc);
         });
 
-        var broken = false;
+        var damageable = entMan.GetComponent<DamageableComponent>(target);
+        var passed = false;
 
-        for (var i = 0; i < MaxSeconds && !broken; i++)
+        // Either the barricade is gone, or the NPC got to the target some other way (e.g. climbed over it).
+        for (var i = 0; i < MaxSeconds && !passed; i++)
         {
             await server.WaitRunTicks(30);
-            broken = entMan.Deleted(obstacle);
+            passed = entMan.Deleted(obstacle) ||
+                     damageable.Damage.DamageDict.TryGetValue("Blunt", out var blunt) && blunt > 0;
         }
 
         await server.WaitAssertion(() =>
         {
             var npcPos = entMan.GetComponent<TransformComponent>(npc).Coordinates.Position;
-            Assert.That(broken, Is.True,
-                $"Hostile NPC did not break the {obstacleProto} barricade in {MaxSeconds}s (npc at {npcPos})");
+            Assert.That(passed, Is.True,
+                $"Hostile NPC did not get through the {obstacleProto} barricade in {MaxSeconds}s (npc at {npcPos})");
         });
 
         await server.WaitPost(() => server.CfgMan.SetCVar(HorizonCCVars.NpcPauseWhenNoPlayersInRange, true));
