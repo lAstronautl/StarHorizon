@@ -1821,7 +1821,7 @@
   metallic: true
   inhandColor: "#B8D4EC"
 
-
+- type: weaponWrap
   id: CosmicRays
   name: weapon-wrap-cosmic-rays
   pattern: Cosmos
@@ -1966,6 +1966,7 @@
 - type: weaponWrap
   id: GlitchVirus
   name: weapon-wrap-glitch-virus
+  pattern: Glitch
   primary: "#101810"
   secondary: "#30FF78"
   tertiary: "#FF28C8"
