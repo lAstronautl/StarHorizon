@@ -1,8 +1,3 @@
-# _Horizon: обёртки (скины) для оружия.
-# Цвет накладывается шейдером WeaponWrap на слой GunVisualLayers.Base по яркости исходного спрайта,
-# поэтому объём, блики и контур оружия сохраняются.
-# Превью: python3 Tools/_Horizon/weapon_wrap_preview.py
-
 - type: weaponWrap
   id: Arctic
   name: weapon-wrap-arctic
@@ -356,7 +351,6 @@
   tertiary: "#FFF1A0"
   inhandColor: "#6A5A18"
 
-# По мотивам присланных скинов: свои узоры и названия.
 - type: weaponWrap
   id: Champion
   name: weapon-wrap-champion
@@ -1248,7 +1242,7 @@
   brightness: 1.3
   inhandColor: "#D01020"
 
-# Линейка АнКо: корпус красится узором, диоды и стекло (красные огни) — цветом accent.
+# Линейка АнКо
 
 - type: weaponWrap
   id: AnCoWhite
@@ -1408,25 +1402,18 @@
   accent: "#3FE8FF"
   inhandColor: "#B8E8FF"
 
-# Стиль АнКо для обычного оружия: палитра из 8 цветов (4 тёмных тона корпуса + 4 красных для диодов и узора).
-# Классика — без узора, чёрный корпус и насыщенно-красные диоды.
-# Узорные стили наследуют «Классику» (parent: AnCoStyleClassic): сначала её палитра и вид, затем свой узор красными тонами поверх.
-
 - type: weaponWrap
   id: AnCoStyleClassic
   name: weapon-wrap-anco-style-classic
-  # Классика АнКо: без узора, корпус — чёрные тона АнКо, диоды и стекло — насыщенный красный.
   primary: "#1E2124"
   paletteBody: ["#0D0D0D", "#1E2124", "#2B2F35", "#42464B"]
   paletteAccent: ["#B00000", "#C80000", "#DD0000", "#F01010"]
   inhandColor: "#3A2A2C"
 
-
 - type: weaponWrap
   id: AnCoStyleWhite
   parent: AnCoStyleClassic
   name: weapon-wrap-anco-style-white
-  # Белый отдел: как классика (чёрная обводка, красные только диоды и стекло), но корпус — серо-белый.
   primary: "#A9AEB5"
   paletteBody: ["#0D0D0D", "#5E646C", "#A9AEB5", "#E4E6EA"]
   inhandColor: "#C8C9CC"
@@ -1542,9 +1529,6 @@
   secondary: "#9A1018"
   tertiary: "#FF4A4A"
   inhandColor: "#3A2226"
-
-
-# Пиксельные тематические скины: палитровый режим (4 тона корпуса + 4 тона акцента) и свой узор у каждого.
 
 - type: weaponWrap
   id: PixelNanotrasen
@@ -1837,12 +1821,9 @@
   metallic: true
   inhandColor: "#B8D4EC"
 
-# Особые обёртки: кроме вида меняют снаряды, звук и музыку. Только вручную, не выпадают случайно.
-- type: weaponWrap
+
   id: CosmicRays
   name: weapon-wrap-cosmic-rays
-  # Космос на корпусе: туманность, вращающиеся разноцветные лучи и мерцающие звёзды.
-  # Стреляет звёздочками с радужным следом, свой «пиу», в двух руках играет 8-бит мелодия.
   pattern: Cosmos
   primary: "#1A2458"
   secondary: "#6A34B0"
@@ -1865,8 +1846,6 @@
 - type: weaponWrap
   id: BlackHole
   name: weapon-wrap-black-hole
-  # Чёрная дыра на корпусе: фиолетовые рукава закручиваются к ядру с огненным кольцом.
-  # Стреляет тёмными сферами с фиолетовым следом, выстрел низкий и «всасывающий», в двух руках — тревожная мелодия.
   pattern: BlackHole
   primary: "#0E0818"
   secondary: "#7A34D0"
@@ -1891,8 +1870,6 @@
 - type: weaponWrap
   id: Confetti
   name: weapon-wrap-confetti
-  # Праздник: по корпусу падает разноцветное конфетти.
-  # Стреляет конфетами разных цветов, за ними сыплется конфетти, выстрел — хлопушка, в двух руках — весёлая мелодия.
   pattern: Confetti
   primary: "#F4F0F8"
   secondary: "#FF6AB0"
@@ -1914,8 +1891,6 @@
 - type: weaponWrap
   id: Neon
   name: weapon-wrap-neon
-  # Синтвейв: по тёмному корпусу едет неоновая сетка, линии переливаются розовым и голубым.
-  # Стреляет неоновыми ромбами, след переливается по кругу, каждый 5-й выстрел — большое закатное солнце.
   pattern: NeonGrid
   primary: "#12061E"
   secondary: "#FF3CC8"
@@ -1943,8 +1918,6 @@
 - type: weaponWrap
   id: Hellfire
   name: weapon-wrap-hellfire
-  # Адское пламя: по тёмно-красному корпусу бегут языки огня.
-  # Стреляет огненными шарами с дымным следом, выстрел гулкий, в двух руках — тяжёлый риф.
   pattern: Flames
   primary: "#2A0600"
   secondary: "#E04000"
@@ -1969,8 +1942,6 @@
 - type: weaponWrap
   id: Frost
   name: weapon-wrap-frost
-  # Ледяной: иней нарастает от краёв корпуса и подтаивает, по льду пробегают искры.
-  # Стреляет снежинками с ледяным следом, выстрел — звон льдинок, в двух руках — колокольчики.
   pattern: Frost
   primary: "#5A7CA0"
   secondary: "#CFEFFF"
@@ -1995,9 +1966,6 @@
 - type: weaponWrap
   id: GlitchVirus
   name: weapon-wrap-glitch-virus
-  # Глитч-вирус: корпус рвётся цифровыми помехами.
-  # Стреляет «битыми пикселями», след рассыпается квадратами, цель после попадания секунду рябит помехами.
-  pattern: Glitch
   primary: "#101810"
   secondary: "#30FF78"
   tertiary: "#FF28C8"
@@ -2022,8 +1990,6 @@
 - type: weaponWrap
   id: HoloGun
   name: weapon-wrap-holo-gun
-  # Голографическая пушка: полупрозрачный корпус из строк развёртки, по нему бежит полоса сканирования.
-  # Стреляет голо-зарядами со следом-пунктиром; в двух руках вокруг стрелка вращается голографический прицел.
   pattern: Scanlines
   primary: "#1050B0"
   secondary: "#40C8FF"
@@ -2050,8 +2016,6 @@
 - type: weaponWrap
   id: Ghost
   name: weapon-wrap-ghost
-  # Призрачный: бледный полупрозрачный корпус в дымке. Пока оружие в руках, за владельцем тянутся призрачные копии.
-  # Стреляет блуждающими огоньками со следом-дымкой, выстрел — шёпот, в двух руках — жуткая мелодия.
   pattern: Smoke
   primary: "#B8C8E8"
   secondary: "#F0F6FF"
@@ -2075,11 +2039,9 @@
   ghostTrailColor: "#A0C0FF"
   randomPick: false
 
-# Обёртка-трофей: считает убийства и растёт по ступеням — узор ярче, потом золотой кант, потом золотой след.
 - type: weaponWrap
   id: Trophy
   name: weapon-wrap-trophy
-  # Всё оружие целиком золотое (палитра из 8 оттенков золота): старое тусклое золото с дамасским узором.
   pattern: Damascus
   primary: "#8A6418"
   secondary: "#C89A30"
@@ -2104,7 +2066,6 @@
   parent: Trophy
   id: TrophyVeteran
   name: weapon-wrap-trophy-veteran
-  # 5 убийств: золото начищено до блеска, узор сияет.
   paletteBody: [ "#4A3008", "#8A5E14", "#C08A24", "#E8B840" ]
   paletteAccent: [ "#A87818", "#D8A830", "#F4D050", "#FFF0A0" ]
   inhandColor: "#D4A42A"
@@ -2113,14 +2074,12 @@
   parent: TrophyVeteran
   id: TrophyElite
   name: weapon-wrap-trophy-elite
-  # 15 убийств: светлый золотой кант по граням.
   trim: "#FFF0A0"
 
 - type: weaponWrap
   parent: TrophyElite
   id: TrophyLegend
   name: weapon-wrap-trophy-legend
-  # 30 убийств: яркое чистое золото, золотые звёзды вместо пуль и золотой след.
   paletteBody: [ "#5A3A08", "#A87418", "#E0A828", "#FFD050" ]
   paletteAccent: [ "#C89020", "#F0C030", "#FFE070", "#FFFAD0" ]
   inhandColor: "#F0C030"
