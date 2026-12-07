@@ -4,15 +4,12 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._Horizon.ExpeditionMusic;
 
 /// <summary>
-/// Ключ музыки экспедиции: пока он вставлен в гарнитуру игрока, у того на экспедиции локально играет музыка.
+/// Ключ шифрования с музыкой экспедиции: пока он вставлен в гарнитуру игрока, у того на экспедиции локально играет музыка.
 /// Музыка сцен задаётся в прототипе ключа (один файл или коллекция звуков), сцена без музыки молчит.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class ExpeditionMusicKeyComponent : Component
 {
-    /// <summary>Слот гарнитуры под ключ музыки, один на гарнитуру.</summary>
-    public const string SlotId = "expedition_music_key";
-
     /// <summary>Полёт в БСС на экспедицию (по кругу).</summary>
     [DataField]
     public SoundSpecifier? Rig;

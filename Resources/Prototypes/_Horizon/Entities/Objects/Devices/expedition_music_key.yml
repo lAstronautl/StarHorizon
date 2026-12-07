@@ -1,7 +1,7 @@
-# Ключ музыки экспедиции: вставляется в отдельный слот гарнитуры, пока он там - на экспедиции играет музыка.
+# Ключ музыки экспедиции: обычный ключ шифрования без каналов, пока он в гарнитуре - на экспедиции играет музыка.
 # Свой ключ: унаследуйтесь от этого и подмените музыку (файл через !type:SoundPathSpecifier или коллекцию).
 - type: entity
-  parent: BaseItem
+  parent: EncryptionKey
   id: HorizonExpeditionMusicKey
   name: expedition music key
   description: Encryption key tuned to expedition music. Insert into a headset to hear the expedition soundtrack, take it out to switch it off.
@@ -19,8 +19,6 @@
       collection: HorizonExpeditionWin
     loss: !type:SoundCollectionSpecifier
       collection: HorizonExpeditionLoss
-  - type: Item
-    size: Tiny
   - type: Sprite
     sprite: _NF/Objects/Devices/encryption_keys.rsi
     layers:

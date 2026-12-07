@@ -3,10 +3,11 @@ using Content.Client._Horizon.ExpeditionMusic;
 using System.Numerics;
 using Content.Server.Shuttles.Events;
 using Content.Shared._Horizon.ExpeditionMusic;
-using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Inventory;
+using Content.Shared.Radio.Components;
 using Content.Shared.Salvage.Expeditions;
 using Robust.Shared.Audio;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
 using Robust.Shared.Map;
@@ -48,23 +49,22 @@ public sealed class ExpeditionMusicTest
         var server = pair.Server;
         var map = await pair.CreateTestMap();
         var inventory = server.System<InventorySystem>();
-        var itemSlots = server.System<ItemSlotsSystem>();
+        var containers = server.System<SharedContainerSystem>();
         var music = pair.Client.System<ExpeditionMusicSystem>();
 
-        EntityUid headset = default;
+        EntityUid headset = default, key = default;
+        BaseContainer keys = default!;
         Content.Server.Salvage.Expeditions.SalvageExpeditionComponent expedition = default!;
         await server.WaitPost(() =>
         {
             var mob = server.EntMan.SpawnEntity("ExpeditionMusicTestMob", map.GridCoords);
             headset = server.EntMan.SpawnEntity("ClothingHeadsetGrey", map.GridCoords);
-            var key = server.EntMan.SpawnEntity("HorizonExpeditionMusicKey", map.GridCoords);
+            key = server.EntMan.SpawnEntity("HorizonExpeditionMusicKey", map.GridCoords);
             Assert.That(inventory.TryEquip(mob, headset, "ears", force: true));
-            Assert.That(itemSlots.TryInsert(headset, ExpeditionMusicKeyComponent.SlotId, key, null));
-
-            var second = server.EntMan.SpawnEntity("HorizonExpeditionMusicKey", map.GridCoords);
-            Assert.That(itemSlots.TryInsert(headset, ExpeditionMusicKeyComponent.SlotId, second, null), Is.False, "второй ключ не влезает");
-            var radioKey = server.EntMan.SpawnEntity("EncryptionKeyCommon", map.GridCoords);
-            Assert.That(itemSlots.TryInsert(headset, ExpeditionMusicKeyComponent.SlotId, radioKey, null), Is.False, "обычный ключ не подходит");
+            // Ключ музыки вставляется в гарнитуру как обычный ключ шифрования, рядом с ключом общего канала.
+            keys = containers.GetContainer(headset, EncryptionKeyHolderComponent.KeyContainerName);
+            Assert.That(containers.Insert(key, keys));
+            Assert.That(server.EntMan.GetComponent<EncryptionKeyHolderComponent>(headset).Channels, Does.Contain("Common"), "радио работает");
 
             server.PlayerMan.SetAttachedEntity(server.PlayerMan.Sessions.First(), mob, out _, true);
         });
@@ -136,7 +136,7 @@ public sealed class ExpeditionMusicTest
                 Assert.That(comp.Stream, Is.Null, "обычная музыка конца экспедиции не играет");
         });
 
-        await server.WaitPost(() => Assert.That(itemSlots.TryEject(headset, ExpeditionMusicKeyComponent.SlotId, null, out _)));
+        await server.WaitPost(() => Assert.That(containers.Remove(key, keys)));
         await pair.RunSeconds(1.5f);
         Assert.That(music.LocalHasKey, Is.False);
         Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.None));
