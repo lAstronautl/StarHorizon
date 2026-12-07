@@ -15,6 +15,8 @@
       collection: HorizonExpeditionAmbiance
     extraction: !type:SoundCollectionSpecifier
       collection: HorizonExpeditionExtraction
+    win: !type:SoundCollectionSpecifier
+      collection: HorizonExpeditionWin
     loss: !type:SoundCollectionSpecifier
       collection: HorizonExpeditionLoss
   - type: Item
@@ -87,3 +89,43 @@
   - /Audio/_Horizon/PizzaTower/ThePigCity_Tittle.ogg
   - /Audio/_Horizon/PizzaTower/WAR_Tittle.ogg
   - /Audio/_Horizon/PizzaTower/Wasteyard_Tittle.ogg
+
+- type: soundCollection
+  id: HorizonExpeditionWin
+  files:
+  - /Audio/_Horizon/PizzaTower/_WINSCREEN_Pizza_Tower_OST_-_Victorious_Degenerate_Rank_P.ogg
+  - /Audio/_Horizon/PizzaTower/_WINSCREEN_Pizza_Tower_OST_-_Victorious_Degenerate_Rank_S.ogg
+
+# Заглушки: музыка волн врагов, пока нигде не играет.
+- type: soundCollection
+  id: HorizonExpeditionWave
+  files:
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Cold_Spaghetti.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Dungeon_Freakshow.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Dungeon_Ultimatum.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Extraterrestrial_Wahwahs.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Hot_Spaghetti.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Oregano.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_PIZZA_TIME_NEVER_ENDS.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Pizza_Engineer.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_The_Noise_s_Jam_Packed_Radical_Anthem.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_The_Phantom_Tower.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_There_s_a_Bone_in_My_Spaghetti_.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Tropical_Crust.ogg
+  - /Audio/_Horizon/PizzaTower/_WD_Pizza_Tower_OST_-_Tubular_Trash_Zone.ogg
+
+- type: soundCollection
+  id: HorizonExpeditionCi
+  files:
+  - /Audio/_Horizon/PizzaTower/_CI_ClascyJitto_-_World_Wide_Noise__Pizza_Tower_OST_.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Celsius_Troubles.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Collapse___Unused_.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Freezer_Draft_1.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_On_the_Rocks.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Peppino_s_Sauce_Machine.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Pesto_Anchovi__Unused_.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Tarragon_Pizza__Unused_.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Way_Of_The_Pig.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_What_s_on_the_Kids_Menu.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Yeehaw_DeliveryBoy.ogg
+  - /Audio/_Horizon/PizzaTower/_CI_The_Runner_-_Pizza_Tower_Halloween_Update_OST.ogg

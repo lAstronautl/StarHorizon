@@ -103,6 +103,24 @@ public sealed class ExpeditionMusicTest
         Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Ambient));
         Assert.That(music.CurrentTrack, Does.EndWith("_Tittle.ogg"), "после выхода из БСС стингер посадки");
 
+        // Шаттл улетел с экспедиции: победная мелодия.
+        await server.WaitPost(() =>
+        {
+            var started = new FTLStartedEvent(map.Grid, EntityCoordinates.Invalid, map.MapUid, Matrix3x2.Identity, Angle.Zero);
+            server.EntMan.EventBus.RaiseLocalEvent(map.Grid.Owner, ref started, true);
+        });
+        await pair.RunSeconds(1.5f);
+        Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Win));
+        Assert.That(music.CurrentTrack, Does.Contain("_WINSCREEN_"));
+
+        await server.WaitPost(() =>
+        {
+            var completed = new FTLCompletedEvent(map.Grid, map.MapUid);
+            server.EntMan.EventBus.RaiseLocalEvent(map.Grid.Owner, ref completed, true);
+        });
+        await pair.RunSeconds(1.5f);
+        Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Ambient));
+
         await server.WaitPost(() =>
         {
             expedition.Stage = ExpeditionStage.MusicCountdown;
