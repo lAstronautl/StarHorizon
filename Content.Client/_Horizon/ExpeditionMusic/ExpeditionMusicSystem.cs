@@ -53,11 +53,15 @@ public sealed class ExpeditionMusicSystem : EntitySystem
     public enum Scene : byte
     {
         None,
+        Rig,
         Ambient,
         Extraction,
     }
 
     private EntityUid? _key;
+    private List<string> _rig = new();
+    private List<string> _tittle = new();
+    private string? _nextTittle;
     private List<string> _ambiance = new();
     private List<string> _extraction = new();
     private List<string> _loss = new();
@@ -78,6 +82,9 @@ public sealed class ExpeditionMusicSystem : EntitySystem
     public bool LocalHasKey => _key != null;
 
     public Scene CurrentScene { get; private set; }
+
+    /// <summary>Файл, который сейчас играет.</summary>
+    public string? CurrentTrack { get; private set; }
 
     public override void Initialize()
     {
@@ -114,6 +121,8 @@ public sealed class ExpeditionMusicSystem : EntitySystem
             _key = key;
             if (key is { } k && TryComp<ExpeditionMusicKeyComponent>(k, out var comp))
             {
+                _rig = Resolve(comp.Rig);
+                _tittle = Resolve(comp.Tittle);
                 _ambiance = Resolve(comp.Ambiance);
                 _extraction = Resolve(comp.Extraction);
                 _loss = Resolve(comp.Loss);
@@ -170,6 +179,13 @@ public sealed class ExpeditionMusicSystem : EntitySystem
 
     private Scene ComputeScene()
     {
+        if (_player.LocalEntity is { } flying
+            && Transform(flying).GridUid is { } grid
+            && HasComp<ExpeditionFlightComponent>(grid))
+        {
+            return Scene.Rig;
+        }
+
         if (_player.LocalEntity is not { } player
             || Transform(player).MapUid is not { } map
             || !TryComp<SalvageExpeditionComponent>(map, out var expedition))
@@ -182,11 +198,25 @@ public sealed class ExpeditionMusicSystem : EntitySystem
 
     private void ChangeScene(Scene scene)
     {
+        var previous = CurrentScene;
         Stop(FadeTime);
         CurrentScene = scene;
 
         if (scene == Scene.None)
             return;
+
+        // Стингер посадки выбирается и грузится заранее, пока шаттл в БСС; после выхода из БСС он играет перед фоном.
+        if (scene == Scene.Rig && _tittle.Count > 0)
+        {
+            _nextTittle = _random.Pick(_tittle);
+            if (_preloaded.Add(_nextTittle))
+                _preload.Enqueue(_nextTittle);
+        }
+        else if (scene == Scene.Ambient && previous == Scene.Rig && _nextTittle != null)
+        {
+            _queue.Enqueue(_nextTittle);
+            _nextTittle = null;
+        }
 
         // У игрока с ключом обычная музыка экспедиции не играет: гасим уже запущенную.
         var query = EntityQueryEnumerator<SalvageExpeditionComponent>();
@@ -235,6 +265,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         if (!_queue.TryDequeue(out var path))
             return;
 
+        CurrentTrack = path;
         _stream = _audio.PlayGlobal(path, Filter.Local(), false, AudioParams.Default.WithVolume(Volume()))?.Entity;
         _streamLength = (float) _audio.GetAudioLength(new ResolvedPathSpecifier(new ResPath(path))).TotalSeconds;
         if (fadeIn)
@@ -250,7 +281,12 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         if (_queue.Count > 0)
             return;
 
-        var list = new List<string>(CurrentScene == Scene.Extraction ? _extraction : _ambiance);
+        var list = new List<string>(CurrentScene switch
+        {
+            Scene.Rig => _rig,
+            Scene.Extraction => _extraction,
+            _ => _ambiance,
+        });
         _random.Shuffle(list);
         foreach (var track in list)
             _queue.Enqueue(track);
