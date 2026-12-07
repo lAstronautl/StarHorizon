@@ -1,5 +1,7 @@
 using System.Linq;
 using Content.Client._Horizon.ExpeditionMusic;
+using System.Numerics;
+using Content.Server.Shuttles.Events;
 using Content.Shared._Horizon.ExpeditionMusic;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Inventory;
@@ -7,6 +9,8 @@ using Content.Shared.Salvage.Expeditions;
 using Robust.Shared.Audio;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._Horizon;
@@ -79,6 +83,25 @@ public sealed class ExpeditionMusicTest
         });
         await pair.RunSeconds(1.5f);
         Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Ambient));
+
+        // Шаттл прыгнул в БСС на экспедицию: музыка полёта; вышел из БСС: стингер, потом фон.
+        await server.WaitPost(() =>
+        {
+            var started = new FTLStartedEvent(map.Grid, new EntityCoordinates(map.MapUid, Vector2.Zero), null, Matrix3x2.Identity, Angle.Zero);
+            server.EntMan.EventBus.RaiseLocalEvent(map.Grid.Owner, ref started, true);
+        });
+        await pair.RunSeconds(1.5f);
+        Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Rig));
+        Assert.That(music.CurrentTrack, Does.Contain("_RIG_"));
+
+        await server.WaitPost(() =>
+        {
+            var completed = new FTLCompletedEvent(map.Grid, map.MapUid);
+            server.EntMan.EventBus.RaiseLocalEvent(map.Grid.Owner, ref completed, true);
+        });
+        await pair.RunSeconds(1.5f);
+        Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Ambient));
+        Assert.That(music.CurrentTrack, Does.EndWith("_Tittle.ogg"), "после выхода из БСС стингер посадки");
 
         await server.WaitPost(() =>
         {
