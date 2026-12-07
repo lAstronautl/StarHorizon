@@ -56,12 +56,16 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         Rig,
         Ambient,
         Extraction,
+        Win,
     }
 
     private EntityUid? _key;
     private List<string> _rig = new();
     private List<string> _tittle = new();
     private string? _nextTittle;
+    private List<string> _win = new();
+    private string? _nextWin;
+    private EntityUid? _winStream;
     private List<string> _ambiance = new();
     private List<string> _extraction = new();
     private List<string> _loss = new();
@@ -118,6 +122,8 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         if (key != _key)
         {
             Stop(KeyOffFadeTime);
+            _contentAudio.FadeOut(_winStream, duration: KeyOffFadeTime);
+            _winStream = null;
             _key = key;
             if (key is { } k && TryComp<ExpeditionMusicKeyComponent>(k, out var comp))
             {
@@ -125,6 +131,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
                 _tittle = Resolve(comp.Tittle);
                 _ambiance = Resolve(comp.Ambiance);
                 _extraction = Resolve(comp.Extraction);
+                _win = Resolve(comp.Win);
                 _loss = Resolve(comp.Loss);
             }
         }
@@ -181,9 +188,9 @@ public sealed class ExpeditionMusicSystem : EntitySystem
     {
         if (_player.LocalEntity is { } flying
             && Transform(flying).GridUid is { } grid
-            && HasComp<ExpeditionFlightComponent>(grid))
+            && TryComp<ExpeditionFlightComponent>(grid, out var flight))
         {
-            return Scene.Rig;
+            return flight.Leaving ? Scene.Win : Scene.Rig;
         }
 
         if (_player.LocalEntity is not { } player
@@ -199,6 +206,14 @@ public sealed class ExpeditionMusicSystem : EntitySystem
     private void ChangeScene(Scene scene)
     {
         var previous = CurrentScene;
+
+        // Победная мелодия доигрывает до конца, даже если шаттл уже вышел из БСС.
+        if (previous == Scene.Win)
+        {
+            _winStream = _stream;
+            _stream = null;
+        }
+
         Stop(FadeTime);
         CurrentScene = scene;
 
@@ -216,6 +231,19 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         {
             _queue.Enqueue(_nextTittle);
             _nextTittle = null;
+        }
+
+        // Победная мелодия тоже выбирается и грузится заранее, пока игрок на экспедиции.
+        if (scene is Scene.Ambient or Scene.Extraction && _nextWin == null && _win.Count > 0)
+        {
+            _nextWin = _random.Pick(_win);
+            if (_preloaded.Add(_nextWin))
+                _preload.Enqueue(_nextWin);
+        }
+        else if (scene == Scene.Win && (_nextWin ?? (_win.Count > 0 ? _random.Pick(_win) : null)) is { } win)
+        {
+            _queue.Enqueue(win);
+            _nextWin = null;
         }
 
         // У игрока с ключом обычная музыка экспедиции не играет: гасим уже запущенную.
@@ -278,7 +306,8 @@ public sealed class ExpeditionMusicSystem : EntitySystem
 
     private void Refill()
     {
-        if (_queue.Count > 0)
+        // Победная мелодия играет один раз.
+        if (_queue.Count > 0 || CurrentScene == Scene.Win)
             return;
 
         var list = new List<string>(CurrentScene switch

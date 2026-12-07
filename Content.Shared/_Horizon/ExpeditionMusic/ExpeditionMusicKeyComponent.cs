@@ -29,11 +29,22 @@ public sealed partial class ExpeditionMusicKeyComponent : Component
     [DataField]
     public SoundSpecifier? Extraction;
 
+    /// <summary>Шаттл ушёл в БСС с экспедиции (один раз).</summary>
+    [DataField]
+    public SoundSpecifier? Win;
+
     /// <summary>Смерть игрока на экспедиции (не чаще раза в 5 минут).</summary>
     [DataField]
     public SoundSpecifier? Loss;
 }
 
-/// <summary>Шаттл летит в БСС на экспедицию (пока идёт прыжок): у тех, кто на борту, играет музыка полёта.</summary>
-[RegisterComponent, NetworkedComponent]
-public sealed partial class ExpeditionFlightComponent : Component;
+/// <summary>
+/// Шаттл в прыжке через БСС на экспедицию или с неё: у тех, кто на борту, играет музыка полёта или победы.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class ExpeditionFlightComponent : Component
+{
+    /// <summary>Шаттл улетает с экспедиции.</summary>
+    [DataField, AutoNetworkedField]
+    public bool Leaving;
+}
