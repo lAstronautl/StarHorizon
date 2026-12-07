@@ -2,9 +2,9 @@ using Content.Client.Audio;
 using Content.Client.Salvage;
 using Content.Shared._Horizon.ExpeditionMusic;
 using Content.Shared._NF.CCVar;
-using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Radio.Components;
 using Content.Shared.Salvage.Expeditions;
 using Robust.Client.Audio;
 using Robust.Client.Player;
@@ -12,6 +12,7 @@ using Robust.Client.ResourceManagement;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Configuration;
+using Robust.Shared.Containers;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -35,7 +36,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
     [Dependency] private readonly AudioSystem _audio = default!;
     [Dependency] private readonly ContentAudioSystem _contentAudio = default!;
     [Dependency] private readonly InventorySystem _inventory = default!;
-    [Dependency] private readonly ItemSlotsSystem _itemSlots = default!;
+    [Dependency] private readonly SharedContainerSystem _container = default!;
     [Dependency] private readonly MobStateSystem _mobState = default!;
 
     private const float FadeTime = 2f;
@@ -159,18 +160,23 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         UpdateLoss();
     }
 
+    /// <summary>Ключ музыки среди ключей шифрования в гарнитуре игрока.</summary>
     private EntityUid? FindKey()
     {
         if (_player.LocalEntity is not { } player
             || !_inventory.TryGetSlotEntity(player, "ears", out var headset)
-            || !_itemSlots.TryGetSlot(headset.Value, ExpeditionMusicKeyComponent.SlotId, out var slot)
-            || slot.Item is not { } key
-            || !HasComp<ExpeditionMusicKeyComponent>(key))
+            || !_container.TryGetContainer(headset.Value, EncryptionKeyHolderComponent.KeyContainerName, out var keys))
         {
             return null;
         }
 
-        return key;
+        foreach (var key in keys.ContainedEntities)
+        {
+            if (HasComp<ExpeditionMusicKeyComponent>(key))
+                return key;
+        }
+
+        return null;
     }
 
     private List<string> Resolve(SoundSpecifier? specifier)
