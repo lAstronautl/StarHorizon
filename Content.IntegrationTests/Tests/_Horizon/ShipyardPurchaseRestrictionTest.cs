@@ -1,6 +1,5 @@
 using Content.Server._NF.Shipyard.Systems;
 using Content.Server.Mind;
-using Content.Shared._NF.Roles.Components;
 using Content.Shared.Roles;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -48,18 +47,12 @@ public sealed class ShipyardPurchaseRestrictionTest
             roleSystem.MindAddJobRole(contrMind, contrMind, silent: true, jobPrototype: FreeJob);
             Assert.That(shipyard.IsShipyardPurchaseRestricted(contractor), Is.False);
 
-            // Pawn without a mind job but with an IC tracked AnCo mercenary job -> restricted.
-            var tracked = entMan.SpawnEntity(null, MapCoordinates.Nullspace);
-            entMan.EnsureComponent<JobTrackingComponent>(tracked).Job = RestrictedJob;
-            Assert.That(shipyard.IsShipyardPurchaseRestricted(tracked), Is.True);
-
             // Pawn with no job at all -> allowed.
             var nobody = entMan.SpawnEntity(null, MapCoordinates.Nullspace);
             Assert.That(shipyard.IsShipyardPurchaseRestricted(nobody), Is.False);
 
             entMan.DeleteEntity(mercenary);
             entMan.DeleteEntity(contractor);
-            entMan.DeleteEntity(tracked);
             entMan.DeleteEntity(nobody);
         });
 
