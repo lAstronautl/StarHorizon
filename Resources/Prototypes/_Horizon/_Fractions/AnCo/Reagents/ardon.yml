@@ -1,0 +1,95 @@
+- type: reagent
+  id: Ardon
+  name: reagent-ardon-name
+  group: Narcotics
+  desc: reagent-ardon-desc
+  physicalDesc: reagent-ardon-physical-desc
+  flavor: metallic
+  color: "#f05a5a"
+  worksOnTheDead: true
+  metamorphicSprite:
+    sprite: _Horizon/_Fractions/AnCo/Objects/Food/ardonwater.rsi
+    state: icon_empty
+  metamorphicMaxFillLevels: 5
+  metamorphicFillBaseName: fill-
+  metamorphicChangeColor: false
+  metabolisms:
+    Medicine:
+      metabolismRate: 1
+      effects:
+      - !type:MovespeedModifier
+        walkSpeedModifier: 1.1
+        sprintSpeedModifier: 1.1
+      - !type:AdjustTemperature
+        amount: 17500
+
+- type: reagent
+  id: ArdonVodka
+  name: reagent-ardon-vodka-name
+  parent: BaseAlcohol
+  desc: reagent-ardon-vodka-desc
+  physicalDesc: reagent-ardon-vodka-physical-desc
+  flavor: metallic
+  color: "#f05a5a"
+  worksOnTheDead: true
+  metamorphicSprite:
+    sprite: _Horizon/_Fractions/AnCo/Objects/Food/ardonvodka.rsi
+    state: icon_empty
+  metamorphicMaxFillLevels: 5
+  metamorphicFillBaseName: fill-
+  metamorphicChangeColor: false
+  metabolisms:
+    Drink:
+      effects:
+      - !type:SatiateThirst
+        factor: 3
+      - !type:AdjustReagent
+        reagent: Ethanol
+        amount: 0.4
+      - !type:AdjustReagent
+        reagent: Ardon
+        amount: 0.70
+
+- type: reaction
+  id: ArdonVodka
+  reactants:
+    Ardon:
+      amount: 1
+    Vodka:
+      amount: 1
+  products:
+    ArdonVodka: 2
+
+- type: reagent
+  id: ArdonWine
+  name: reagent-ardon-wine-name
+  parent: BaseAlcohol
+  desc: reagent-ardon-wine-desc
+  physicalDesc: reagent-ardon-wine-physical-desc
+  flavor: metallic
+  color: "#f05a5a"
+  worksOnTheDead: true
+  metamorphicSprite:
+    sprite: _Horizon/_Fractions/AnCo/Objects/Food/ardonwine.rsi
+    state: icon_empty
+  metamorphicMaxFillLevels: 5
+  metamorphicFillBaseName: fill-
+  metamorphicChangeColor: false
+  metabolisms:
+    Drink:
+      effects:
+      - !type:SatiateThirst
+        factor: 3
+      - !type:AdjustReagent
+        reagent: Ardon
+        amount: 0.25
+
+- type: reaction
+  id: ArdonWine
+  reactants:
+    Ardon:
+      amount: 1
+    Wine:
+      amount: 1
+  products:
+    ArdonWine: 2

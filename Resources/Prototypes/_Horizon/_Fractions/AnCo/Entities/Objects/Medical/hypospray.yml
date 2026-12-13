@@ -10,7 +10,6 @@
     state: hypo
   - type: Item
     sprite: _Horizon/_Fractions/AnCo/Objects/Specific/Medical/hypospray.rsi
-    state: hypo
   - type: SolutionContainerManager
     solutions:
       hypospray:
@@ -180,7 +179,7 @@
     injectOnly: true
   - type: StaticPrice
     price: 500
-    vendPrise: 500
+    vendPrice: 500
   - type: Tag
     tags: []
 
@@ -214,7 +213,7 @@
     injectOnly: true
   - type: StaticPrice
     price: 500
-    vendPrise: 500
+    vendPrice: 500
   - type: Tag
     tags: []
 

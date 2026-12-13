@@ -52,10 +52,8 @@ ui-options-interface-label = Interface
 
 
 ui-options-auto-fill-highlights = Auto-fill the highlights with the character's information
-# Frontier: "highlighs"<"highlight"
-ui-options-highlights-color = Highlight color:
-# Frontier: "an"<"a", "text"<"sentence"
-ui-options-highlights-color-example = This is a highlighted sentence!
+ui-options-highlights-color = Highlights color:
+ui-options-highlights-color-example = This is highlighted text.
 ui-options-show-held-item = Show held item next to cursor
 ui-options-show-combat-mode-indicators = Show combat mode indicators with cursor
 ui-options-opaque-storage-window = Opaque storage window
@@ -173,6 +171,9 @@ ui-options-function-smart-equip-backpack = Smart-equip to backpack
 ui-options-function-smart-equip-belt = Smart-equip to belt
 ui-options-function-open-backpack = Open backpack
 ui-options-function-open-belt = Open belt
+ui-options-function-open-outer-clothing = Open outer clothing
+ui-options-function-open-pocket1 = Pocket 1
+ui-options-function-open-pocket2 = Pocket 2
 ui-options-function-throw-item-in-hand = Throw item
 ui-options-function-try-pull-object = Pull object
 ui-options-function-move-pulled-object = Move pulled object
@@ -207,6 +208,9 @@ ui-options-function-open-sandbox-window = Open sandbox menu
 ui-options-function-open-tile-spawn-window = Open tile spawn menu
 ui-options-function-open-decal-spawn-window = Open decal spawn menu
 ui-options-function-open-admin-menu = Open admin menu
+ui-options-function-admin-rts-select = RTS: select creatures (hold and drag)
+ui-options-function-admin-rts-order = RTS: order selected creatures to move
+ui-options-function-admin-rts-attack = RTS: order selected creatures to attack the creature under the cursor
 ui-options-function-open-guidebook = Open guidebook
 ui-options-function-window-close-all = Close all windows
 ui-options-function-window-close-recent = Close recent window

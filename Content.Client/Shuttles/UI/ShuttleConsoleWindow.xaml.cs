@@ -13,14 +13,15 @@ namespace Content.Client.Shuttles.UI;
 public sealed partial class ShuttleConsoleWindow : FancyWindow,
     IComputerWindow<ShuttleBoundUserInterfaceState>
 {
-    [Dependency] private readonly IEntityManager _entManager = default!;
+    [Dependency] private IEntityManager _entManager = default!;
 
     private ShuttleConsoleMode _mode = ShuttleConsoleMode.Nav;
 
     public event Action<MapCoordinates, Angle>? RequestFTL;
     public event Action<NetEntity, Angle>? RequestBeaconFTL;
     public event Action<NetEntity?, NetEntity>? RequestTrackEntity; // Frontier
-    public event Action<MapCoordinates, Angle>? RequestAutopilot; // Mono
+    public event Action<MapCoordinates, Angle, float>? RequestAutopilot; // Mono; Horizon: + safety
+    public event Action<bool>? RequestFtlConcentration; // Horizon
 
     public event Action<NetEntity, NetEntity>? DockRequest;
     public event Action<NetEntity>? UndockRequest;
@@ -62,9 +63,9 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
         };
 
         // Mono
-        MapContainer.RequestAutopilot += (coords, angle) =>
+        MapContainer.RequestAutopilot += (coords, angle, safety) =>
         {
-            RequestAutopilot?.Invoke(coords, angle);
+            RequestAutopilot?.Invoke(coords, angle, safety);
         };
 
         // Frontier: entity tracking
@@ -81,6 +82,9 @@ public sealed partial class ShuttleConsoleWindow : FancyWindow,
             NavModeButton.Pressed = true;
             SwitchMode(ShuttleConsoleMode.Nav);
         };
+
+        // Horizon: the MAP tab button starts or cancels FTL concentration
+        MapContainer.FtlConcentrationToggled += on => RequestFtlConcentration?.Invoke(on);
 
         DockContainer.DockRequest += (entity, netEntity) =>
         {

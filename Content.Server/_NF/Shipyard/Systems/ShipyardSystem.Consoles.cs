@@ -39,6 +39,7 @@ using Content.Shared.Access;
 using Content.Shared._NF.Bank.BUI;
 using Content.Shared._NF.ShuttleRecords;
 using Content.Server.StationEvents.Components;
+using Content.Shared._NF.CCVar;
 using Content.Shared.Forensics.Components;
 using Robust.Server.Player;
 using Robust.Shared.Player;
@@ -47,11 +48,15 @@ using Content.Server._Horizon.Shipyard;
 using Content.Shared._Lua.Shipyard.BUIStates;
 using Content.Shared.Stacks;
 using Content.Server._Horizon.SponsorManager;
+using Content.Shared.Roles;
+using Content.Shared.Roles.Jobs;
+using Content.Shared._NF.Roles.Components;
 
 namespace Content.Server._NF.Shipyard.Systems;
 
 public sealed partial class ShipyardSystem : SharedShipyardSystem
 {
+    // Horizon
     [Dependency] private readonly IAdminLogManager _adminLogger = default!;
     [Dependency] private readonly IGameTiming _timing = default!;
     [Dependency] private readonly IPlayerManager _player = default!;
@@ -68,6 +73,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
     [Dependency] private readonly StationRecordsSystem _records = default!;
     [Dependency] private readonly ChatSystem _chat = default!;
     [Dependency] private readonly MindSystem _mind = default!;
+    [Dependency] private readonly SharedJobSystem _jobs = default!; // Horizon
     [Dependency] private readonly ShuttleRecordsSystem _shuttleRecordsSystem = default!;
     [Dependency] private readonly IEntityManager _entityManager = default!;
     [Dependency] private readonly SponsorManager _sponsorManager = default!;
@@ -80,6 +86,29 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
     public void InitializeConsole()
     {
 
+    }
+
+    /// <summary>
+    /// Horizon: returns true if the pawn's job (from its mind, or the tracked job on the body) forbids shuttle purchases.
+    /// </summary>
+    public bool IsShipyardPurchaseRestricted(EntityUid user)
+    {
+        if (_mind.TryGetMind(user, out var mindId, out _)
+            && _jobs.MindTryGetJob(mindId, out var mindJob)
+            && mindJob.ShipyardPurchaseRestricted)
+        {
+            return true;
+        }
+
+        if (TryComp<JobTrackingComponent>(user, out var tracking)
+            && tracking.Job is { } trackedJob
+            && _prototypeManager.TryIndex(trackedJob, out var trackedJobProto)
+            && trackedJobProto.ShipyardPurchaseRestricted)
+        {
+            return true;
+        }
+
+        return false;
     }
 
     private void OnPurchaseMessage(EntityUid shipyardConsoleUid, ShipyardConsoleComponent component, ShipyardConsolePurchaseMessage args)
@@ -110,6 +139,14 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             return;
         }
 
+        // Horizon: shipyard purchase restriction is checked against the job of the pawn using the console, not the ID card.
+        if (IsShipyardPurchaseRestricted(player))
+        {
+            ConsolePopup(player, Loc.GetString("comms-console-permission-denied"));
+            PlayDenySound(player, shipyardConsoleUid, component);
+            return;
+        }
+
         if (component.ParkingConsole) // Lua
         {
             HandleParkingPurchase(shipyardConsoleUid, component, player, targetId);
@@ -123,9 +160,17 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             return;
         }
 
-        if (!_prototypeManager.TryIndex<VesselPrototype>(args.Vessel, out var vessel))
+        if (!_prototypeManager.TryIndex(args.Vessel, out var vessel))
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-invalid-vessel", ("vessel", args.Vessel)));
+            PlayDenySound(player, shipyardConsoleUid, component);
+            return;
+        }
+
+        ShuttleAtmospherePrototype? atmosphere = null;
+        if (args.Atmosphere != null && !_prototypeManager.TryIndex(args.Atmosphere, out atmosphere))
+        {
+            ConsolePopup(player, Loc.GetString("shipyard-console-invalid-atmosphere", ("atmosphere", args.Atmosphere)));
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -204,6 +249,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             // Horizon end
         }
 
+        // Horizon
         if (!TryPurchaseShuttleToDock(shipyardConsoleUid, station, vessel.ShuttlePath, out var shuttleUidOut)) // Lua: dock to the port selected on the console radar, if any
         {
             PlayDenySound(player, shipyardConsoleUid, component);
@@ -319,10 +365,11 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             SendPurchaseMessage(shipyardConsoleUid, player, name, secretChannel, secret: true);
 
         PlayConfirmSound(player, shipyardConsoleUid, component);
+        var atmosphereLog = atmosphere != null ? $" with atmosphere {atmosphere.ID}" : "";
         if (voucherUsed)
-            _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} used {ToPrettyString(targetId)} to purchase shuttle {ToPrettyString(shuttleUid)} with a voucher via {ToPrettyString(shipyardConsoleUid)}");
+            _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} used {ToPrettyString(targetId)} to purchase shuttle {ToPrettyString(shuttleUid)}{atmosphereLog} with a voucher via {ToPrettyString(shipyardConsoleUid)}");
         else
-            _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} used {ToPrettyString(targetId)} to purchase shuttle {ToPrettyString(shuttleUid)} for {vessel.Price} credits via {ToPrettyString(shipyardConsoleUid)}");
+            _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} used {ToPrettyString(targetId)} to purchase shuttle {ToPrettyString(shuttleUid)}{atmosphereLog} for {vessel.Price} credits via {ToPrettyString(shipyardConsoleUid)}");
 
         // Adding the record to the shuttle records system makes them eligible to be copied.
         // Can be set on the component of the shipyard.
@@ -936,6 +983,15 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         return (available, unavailable);
     }
 
+    private List<ProtoId<ShuttleAtmospherePrototype>>? GetAvailableAtmospheres()
+    {
+        if (!_configManager.GetCVar(NFCCVars.ShipyardCustomAtmos))
+            return null;
+        return _prototypeManager.EnumeratePrototypes<ShuttleAtmospherePrototype>()
+            .Select(proto => new ProtoId<ShuttleAtmospherePrototype>(proto.ID))
+            .ToList();
+    }
+
     private void RefreshState(EntityUid uid, int balance, bool access, string? shipDeed, int shipSellValue, EntityUid? targetId, ShipyardConsoleUiKey uiKey, bool freeListings)
     {
         // Horizon: cash payment
@@ -964,10 +1020,12 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             uiKey.ToString(),
             freeListings,
             CalculateSellRate(uid),
+            // Horizon
             cashOnly,
             hasCashSlot,
             cashSlotBalance,
-            isCashPresent);
+            isCashPresent,
+            atmosPrototypes: GetAvailableAtmospheres());
 
         BoundUserInterfaceState state = newState; // Lua
         ExtendUiStateLua(uid, ref state); // Lua

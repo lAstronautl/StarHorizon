@@ -6,6 +6,11 @@
   id: BaseSword
   abstract: true
   components:
+  # Horizon Durability start
+  - type: WeaponWear
+    maxDurability: 300
+    wearChance: 0.3
+  # Horizon Durability end
   - type: Sharp
   - type: Execution
     doAfterDuration: 4.0
@@ -127,7 +132,8 @@
   - type: MeleeWeapon
     damage:
       types:
-        Slash: 15
+        Slash: 16 #Frontier: Increased from 15
+    attackRate: 1.25 #Frontier: Added/Increased from 1.0
     soundHit:
         path: /Audio/Weapons/bladeslice.ogg
   - type: Item
@@ -145,7 +151,7 @@
 
 - type: entity
   name: energy katana
-  parent: Katana
+  parent: [ BaseC3Contraband, Katana ] #Frontier: Added C3 contraband tag
   id: EnergyKatana
   description: A katana infused with strong energy.
   components:
@@ -187,7 +193,7 @@
   - type: Sprite
     sprite: Objects/Weapons/Melee/claymore.rsi
   - type: MeleeWeapon
-    attackRate: 0.75
+    attackRate: 1.0 #Frontier: Buffed from 0.75
     damage:
       types:
         Slash: 20

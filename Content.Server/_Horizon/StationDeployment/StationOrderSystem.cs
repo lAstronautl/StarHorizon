@@ -15,6 +15,8 @@ using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Popups;
 using Content.Shared.Research.Prototypes;
+using Content.Shared.Stacks;
+using Content.Shared.Tag;
 using Robust.Server.GameObjects;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Map;
@@ -42,6 +44,9 @@ public sealed class StationOrderSystem : EntitySystem
     [Dependency] private readonly PricingSystem _pricing = default!;
     [Dependency] private readonly ShipyardSystem _shipyard = default!;
     [Dependency] private readonly IGameTiming _timing = default!;
+    [Dependency] private readonly TagSystem _tag = default!;
+
+    private EntityQuery<StackComponent> _stackQuery;
 
     private const string CargoCapsuleDockTag = "CargoCapsuleDock";
 
@@ -73,6 +78,8 @@ public sealed class StationOrderSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+
+        _stackQuery = GetEntityQuery<StackComponent>();
 
         SubscribeLocalEvent<StationOrderDatabaseComponent, MapInitEvent>(OnOrderDbMapInit);
         SubscribeLocalEvent<StationTaskConsoleComponent, BoundUIOpenedEvent>(OnUiOpened);
@@ -322,7 +329,7 @@ public sealed class StationOrderSystem : EntitySystem
             if (!_protoMan.TryIndex(order.Order, out var prototype))
                 continue;
 
-            if (!_cargo.IsBountyComplete(entities, prototype.Entries, out var usedEntities))
+            if (!IsOrderComplete(entities, prototype.Entries, out var usedEntities))
                 continue;
 
             // Don't let the same physical items satisfy more than one order in this pass.
@@ -337,6 +344,65 @@ public sealed class StationOrderSystem : EntitySystem
 
         FillOrderDatabase((station, orderDb));
         return fulfilled;
+    }
+
+    /// <summary>
+    /// Checks whether <paramref name="entities"/> contains enough of each item
+    /// an order's entries require (matched by tag, component, or exact prototype). Matched entities are removed from <paramref name="entities"/>
+    /// so they can't also satisfy a later order in the same evaluation pass.
+    /// </summary>
+    private bool IsOrderComplete(HashSet<EntityUid> entities, IReadOnlyList<StationOrderItemEntry> entries, out HashSet<EntityUid> usedEntities)
+    {
+        usedEntities = new();
+
+        foreach (var entry in entries)
+        {
+            var count = 0;
+            var temp = new HashSet<EntityUid>();
+
+            // Match by tag, else by component, else by exact prototype ID.
+            ComponentRegistration? requiredComp = null;
+            if (entry.Component != null && !EntityManager.ComponentFactory.TryGetRegistration(entry.Component, out requiredComp))
+            {
+                Log.Error($"Station order entry references unknown component '{entry.Component}'");
+                return false;
+            }
+
+            foreach (var entity in entities)
+            {
+                if (entry.Tag != null)
+                {
+                    if (!_tag.HasTag(entity, entry.Tag.Value))
+                        continue;
+                }
+                else if (requiredComp != null)
+                {
+                    if (!HasComp(entity, requiredComp.Type))
+                        continue;
+                }
+                else if (MetaData(entity).EntityPrototype?.ID != entry.Item.Id)
+                {
+                    continue;
+                }
+
+                count += _stackQuery.CompOrNull(entity)?.Count ?? 1;
+                temp.Add(entity);
+
+                if (count >= entry.Amount)
+                    break;
+            }
+
+            if (count < entry.Amount)
+                return false;
+
+            foreach (var ent in temp)
+            {
+                entities.Remove(ent);
+                usedEntities.Add(ent);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -370,11 +436,7 @@ public sealed class StationOrderSystem : EntitySystem
         return true;
     }
 
-    /// <summary>
-    /// Internal (not private) so StationControlConsoleSystem can find the docked capsule to deliver
-    /// purchased upgrade equipment to.
-    /// </summary>
-    internal Entity<CargoCapsuleComponent>? FindActiveCapsule(EntityUid station)
+    private Entity<CargoCapsuleComponent>? FindActiveCapsule(EntityUid station)
     {
         var query = EntityQueryEnumerator<CargoCapsuleComponent>();
         while (query.MoveNext(out var uid, out var comp))

@@ -89,9 +89,6 @@
     sprite: _NF/Clothing/Head/Hardsuits/maxim_prototype.rsi
   - type: Clothing
     sprite: _NF/Clothing/Head/Hardsuits/maxim_prototype.rsi
-  - type: PointLight # Luxury Hardsuit Light
-    radius: 7
-    energy: 3
 
 #Security patrol suit
 - type: entity
@@ -102,9 +99,9 @@
   description: Lightly armored softsuit helmet for beat-cop needs.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
   - type: PointLight
     color: "#ffeead"
   - type: Armor
@@ -121,9 +118,9 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
 
 - type: entity
   parent: ClothingHeadHelmetHardsuitNfsdBronze
@@ -131,9 +128,9 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
 
 - type: entity
   parent: ClothingHeadHelmetHardsuitNfsdBronze
@@ -141,9 +138,9 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd.rsi #_NF/Clothing/Head/Hardsuits/nfsd.rsi
 
 - type: entity
   parent: ClothingHeadHelmetHardsuitNfsdBronze
@@ -151,9 +148,9 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd_sheriff.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd_sheriff.rsi #_NF/Clothing/Head/Hardsuits/nfsd_sheriff.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd_sheriff.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd_sheriff.rsi #_NF/Clothing/Head/Hardsuits/nfsd_sheriff.rsi
 
 - type: entity
   parent: NFClothingHeadHardsuitWithLightBaseNfsd
@@ -186,9 +183,9 @@
   description: Medium armored hardsuit helmet for NFSD raids.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd_combat.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd_combat.rsi #_NF/Clothing/Head/Hardsuits/nfsd_combat.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd_combat.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd_combat.rsi #_NF/Clothing/Head/Hardsuits/nfsd_combat.rsi
   - type: PointLight
     color: "#79bb66"
   - type: PressureProtection
@@ -211,9 +208,9 @@
   description: Medium armored hardsuit helmet for NFSD raids.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd_command.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd_command.rsi #_NF/Clothing/Head/Hardsuits/nfsd_command.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/nfsd_command.rsi
+    sprite: _Horizon/Clothing/Head/Hardsuits/NFSDSuits/nfsd_command.rsi #_NF/Clothing/Head/Hardsuits/nfsd_command.rsi
   - type: PointLight
     color: "#ffed7f"
   - type: PressureProtection
@@ -249,10 +246,6 @@
         Blunt: 0.9
         Slash: 0.9
         Piercing: 0.8
-  - type: PointLight
-    radius: 7
-    energy: 2
-    #color: "#d6adff"
 
 #Tactical hardsuit Helmet
 - type: entity
@@ -285,9 +278,9 @@
   description: Elite armored hardsuit helmets for yo-hoers.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/Head/Hardsuits/pirate_elite.rsi
+    sprite: _Horizon/_Fractions/Pirate/Clothing/Head/Hardsuits/pirate_elite.rsi #_NF/Clothing/Head/Hardsuits/pirate_elite.rsi
   - type: Clothing
-    sprite: _NF/Clothing/Head/Hardsuits/pirate_elite.rsi
+    sprite: _Horizon/_Fractions/Pirate/Clothing/Head/Hardsuits/pirate_elite.rsi #_NF/Clothing/Head/Hardsuits/pirate_elite.rsi
   - type: PointLight
     color: "#ffed7f"
   - type: PressureProtection
@@ -299,6 +292,74 @@
         Blunt: 0.9
         Slash: 0.9
         Piercing: 0.9
+        Heat: 0.9
+
+#Rogue suit
+- type: entity
+  parent: NFClothingHeadHardsuitWithLightBase
+  id: ClothingHeadHardsuitRogue
+  categories: [ HideSpawnMenu ]
+  name: Rogue combat suit helmet
+  description: Little space won't keep a tricorn out of style
+  components:
+  - type: Sprite
+    sprite: _NF/Clothing/Head/Hardsuits/rogue.rsi
+  - type: Clothing
+    sprite: _NF/Clothing/Head/Hardsuits/rogue.rsi
+  - type: PointLight
+    color: "#ffeead"
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+        Heat: 0.95
+        
+#Rogue suit - Pirate Lord variant, admeme only
+- type: entity
+  parent: NFClothingHeadHardsuitWithLightBase
+  id: ClothingHeadHardsuitPirateLord
+  categories: [ HideSpawnMenu ]
+  name: pirate lord's suit helmet
+  description: Adorned with an authentic victorian-era tricorn, this helmet befits a true lord of the starry sea.
+  components:
+  - type: Sprite
+    sprite: _NF/Clothing/Head/Hardsuits/rogue_piratelord.rsi
+  - type: Clothing
+    sprite: _NF/Clothing/Head/Hardsuits/rogue_piratelord.rsi
+  - type: PointLight
+    color: "#ffeead"
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+        Heat: 0.95
+
+- type: entity
+  parent: NFClothingHeadHardsuitWithLightBase
+  id: ClothingHeadHelmetHardsuitPirateAurecorsa
+  categories: [ HideSpawnMenu ]
+  name: aurecorsa pirate hardsuit helmet
+  description: A deep crimson helm with a golden shaded visor lit by a sharp red flashlight, which heralds the wearer's wrath.
+  components:
+  - type: Sprite
+    sprite: _NF/Clothing/Head/Hardsuits/pirate_aurecorsa.rsi
+  - type: Clothing
+    sprite: _NF/Clothing/Head/Hardsuits/pirate_aurecorsa.rsi
+  - type: PointLight
+    color: "#DC143C"
+  - type: PressureProtection
+    highPressureMultiplier: 0.525
+    lowPressureMultiplier: 1000
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.9
+        Slash: 0.9
+        Piercing: 0.95
         Heat: 0.9
 
 #Wizard Hardsuit
@@ -340,8 +401,6 @@
     sprite: _NF/Clothing/Head/Hardsuits/hostile_environment.rsi
   - type: PointLight
     enabled: true
-    radius: 3.5
-    energy: 5
     color: "#ffeead"
     soft: true
     castShadows: false

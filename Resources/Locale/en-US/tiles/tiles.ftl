@@ -56,8 +56,9 @@ tiles-hydro-floor = hydro floor
 tiles-bar-floor = bar floor
 tiles-clown-floor = clown floor
 tiles-brass-plating = brass plating
-tiles-brass-floor-filled = filled brass plating
-tiles-brass-floor-reebe = smooth brass plating
+# Frontier: changed brass filled & reebe platings to floor
+tiles-brass-floor-filled = filled brass floor
+tiles-brass-floor-reebe = smooth brass floor
 tiles-mime-floor = mime floor
 tiles-kitchen-floor = kitchen floor
 tiles-laundry-floor = laundry floor
@@ -146,3 +147,9 @@ tiles-white-marble = white marble tile
 tiles-dark-marble = dark marble tile
 tiles-plasma-marble = plasmarble tile
 tiles-uranium-marble = uranium marble tile
+
+# Horizon start
+
+tiles-landing-pad = landing pad
+
+# Horizon end

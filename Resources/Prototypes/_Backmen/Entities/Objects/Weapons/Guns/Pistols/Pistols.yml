@@ -388,7 +388,7 @@
     sprite: Backmen/Objects/Weapons/Gunsx64/Pistols/ucs/tiny.rsi
   - type: ChamberMagazineAmmoProvider
     autoEject: true
-    soundAutoEject: /Audio/Backmen/Misc/empty_alarm.ogg
+    soundAutoEject: /Audio/Weapons/Guns/EmptyAlarm/smg_empty_alarm.ogg
   - type: ItemSlots
     slots:
       gun_magazine:
@@ -409,25 +409,8 @@
   - type: Gun
     fireRate: 6
     cameraRecoilScalar: 0.5
-    soundEmpty: /Audio/Backmen/Misc/error.ogg
+    soundEmpty: /Audio/Weapons/Guns/Empty/empty.ogg
     soundGunshot:
       path: /Audio/Weapons/Guns64/SMGs/uzi.ogg
   - type: NFWeaponDetails
     manufacturer: weapon-details-manufacturer-nanotrasen-munitions
-
-- type: entity
-  parent: [WeaponPistolHIB88M4, BaseC3Contraband]
-  id: WeaponPistolInteQCommissar
-  name: Commissar
-  suffix: Backman, Пистолет
-  description: Small, easily concealable, but somewhat underpowered gun. Retrofitted with a fully automatic receiver. Uses 5.7x28 ammo. It is painted in the InteQ brand color.
-  components:
-  - type: Sprite
-    sprite: Backmen/Objects/Weapons/Guns/Pistols/inteq_commissar.rsi
-  - type: Gun
-    selectedMode: FullAuto
-    availableModes:
-      - SemiAuto
-      - FullAuto
-  - type: NFWeaponDetails
-    manufacturer: weapon-details-manufacturer-cybersun-industries

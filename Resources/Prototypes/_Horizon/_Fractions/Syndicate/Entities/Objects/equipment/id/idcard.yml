@@ -1,0 +1,35 @@
+- type: entity
+  parent: SyndicateIDCard
+  id: SyndicateIDCardOfficer
+  suffix: Syndicate
+  components:
+  - type: IdCard
+    jobTitle: horizon-syndicate-id-card-officer-job-title
+    jobIcon: JobIconSyndicateOfficer
+
+- type: entity
+  parent: SyndicateIDCard
+  id: SyndicateIDCardOperative
+  suffix: Syndicate
+  components:
+  - type: IdCard
+    jobTitle: horizon-syndicate-id-card-operative-job-title
+    jobIcon: JobIconSyndicateOperative
+
+- type: entity
+  parent: SyndicateIDCard
+  id: SyndicateIDCardMedic
+  suffix: Syndicate
+  components:
+  - type: IdCard
+    jobTitle: horizon-syndicate-id-card-medic-job-title
+    jobIcon: JobIconSyndicateMedic
+
+- type: entity
+  parent: SyndicateIDCard
+  id: SyndicateIDCardDelivery
+  suffix: Syndicate
+  components:
+  - type: IdCard
+    jobTitle: horizon-syndicate-id-card-delivery-job-title
+    jobIcon: JobIconSyndicateDelivery
