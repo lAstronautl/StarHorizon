@@ -1,3 +1,4 @@
+// Horizon
 ﻿using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Body.Components; // Horizon
 using Content.Shared.Damage;
@@ -12,9 +13,9 @@ namespace Content.Shared.Armor;
 /// <summary>
 ///     This handles logic relating to <see cref="ArmorComponent" />
 /// </summary>
-public abstract class SharedArmorSystem : EntitySystem
+public abstract partial class SharedArmorSystem : EntitySystem
 {
-    [Dependency] private readonly ExamineSystemShared _examine = default!;
+    [Dependency] private ExamineSystemShared _examine = default!;
 
     /// <inheritdoc />
     public override void Initialize()
@@ -43,13 +44,15 @@ public abstract class SharedArmorSystem : EntitySystem
 
     private void OnDamageModify(EntityUid uid, ArmorComponent component, InventoryRelayedEvent<DamageModifyEvent> args)
     {
-        args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage, component.Modifiers);
+        args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage,
+            DamageSpecifier.PenetrateArmor(component.Modifiers, args.Args.ArmorPenetration)); // Goobstation added ArmorPenetration
     }
 
     private void OnBorgDamageModify(EntityUid uid, ArmorComponent component,
         ref BorgModuleRelayedEvent<DamageModifyEvent> args)
     {
-        args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage, component.Modifiers);
+        args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage,
+            DamageSpecifier.PenetrateArmor(component.Modifiers, args.Args.ArmorPenetration)); // Goobstation added ArmorPenetration
     }
 
     private void OnArmorVerbExamine(EntityUid uid, ArmorComponent component, GetVerbsEvent<ExamineVerb> args)
@@ -68,6 +71,21 @@ public abstract class SharedArmorSystem : EntitySystem
         _examine.AddDetailedExamineVerb(args, component, examineMarkup,
             Loc.GetString("armor-examinable-verb-text"), "/Textures/Interface/VerbIcons/dot.svg.192dpi.png",
             Loc.GetString("armor-examinable-verb-message"));
+    }
+
+    /// <summary>
+    /// Horizon: armor resist text as shown by the detailed examine verb, for callers that cannot use verbs
+    /// (e.g. items inside the marketplace storage). Null if the item hides its armor values.
+    /// </summary>
+    public FormattedMessage? GetArmorExamineText(EntityUid uid, ArmorComponent? component = null)
+    {
+        if (!Resolve(uid, ref component, false) || !component.ShowArmorOnExamine)
+            return null;
+
+        var examineMarkup = GetArmorExamine(component.Modifiers);
+        var ev = new ArmorExamineEvent(examineMarkup);
+        RaiseLocalEvent(uid, ref ev);
+        return examineMarkup;
     }
 
     private FormattedMessage GetArmorExamine(DamageModifierSet armorModifiers)

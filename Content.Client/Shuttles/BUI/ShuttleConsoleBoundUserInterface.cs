@@ -1,4 +1,5 @@
 using Content.Client.Shuttles.UI;
+using Content.Shared._Horizon.Shuttles.Events; // Horizon
 using Content.Shared._Mono.Shuttles;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Events;
@@ -29,6 +30,7 @@ public sealed partial class ShuttleConsoleBoundUserInterface : BoundUserInterfac
         _window.RequestAutopilot += OnAutopilotRequest; // Mono
         _window.DockRequest += OnDockRequest;
         _window.UndockRequest += OnUndockRequest;
+        // Horizon
         _window.UndockAllRequest += OnUndockAllRequest;
         // Lua: fire control
         _window.NavContainer.NavRadar.OnRadarClick += (coords) =>
@@ -52,15 +54,22 @@ public sealed partial class ShuttleConsoleBoundUserInterface : BoundUserInterfac
         { SendMessage(new ShuttleConsoleRefreshFireControlMessage()); };
         // End Lua
         NfOpen(); // Frontier
+        // Horizon: landing pads
+        _window.NavContainer.OnLandingRequest += land =>
+        {
+            SendMessage(new ShuttleConsoleLandingRequest { Land = land });
+        };
+        // End Horizon
     }
 
     // Mono
-    private void OnAutopilotRequest(MapCoordinates coords, Angle angle)
+    private void OnAutopilotRequest(MapCoordinates coords, Angle angle, float safety)
     {
         SendMessage(new ShuttleConsoleAutopilotPositionMessage()
         {
             Coordinates = coords,
             Angle = angle,
+            Safety = safety, // Horizon
         });
     }
 
@@ -68,6 +77,7 @@ public sealed partial class ShuttleConsoleBoundUserInterface : BoundUserInterfac
     {
         SendMessage(new UndockAllRequestMessage(dockEntities));
     }
+// Horizon
 
     private void OnUndockRequest(NetEntity entity)
     {

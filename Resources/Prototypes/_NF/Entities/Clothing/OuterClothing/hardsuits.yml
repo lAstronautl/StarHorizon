@@ -62,14 +62,10 @@
   - type: Armor
     modifiers:
       coefficients:
-        Blunt: 0.9
-        Slash: 0.9
-        Piercing: 0.9
         Radiation: 0.3
         Caustic: 0.8
   - type: ClothingSpeedModifier
-    walkModifier: 0.9
-    sprintModifier: 0.8
+    sprintModifier: 0.9
   - type: HeldSpeedModifier
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitPilot
@@ -159,27 +155,29 @@
   description: The standard-issue NFSD space proof suit for patrol duty. This bronze variant has cadet rank markings.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_bronze.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_bronze.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_bronze.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_bronze.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_bronze.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_bronze.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdBronze
   - type: ExplosionResistance
     damageCoefficient: 0.5
   - type: StaminaResistance
     damageCoefficient: 0.5
-  - type: Armor #horizon
+# HORIZON EDIT
+  - type: Armor
     modifiers:
      coefficients:
-        Blunt: 0.50
-        Slash: 0.55
-        Piercing: 0.55
-        Heat: 0.5
+        Blunt: 0.65
+        Slash: 0.65
+        Piercing: 0.65
+        Heat: 0.7
         Radiation: 0.55
         Caustic: 0.75
-  - type: ClothingSpeedModifier #horizon
+  - type: ClothingSpeedModifier
     walkModifier: 0.90
     sprintModifier: 0.90
+#EDIT END
 
 - type: entity
   parent: ClothingOuterHardsuitNfsdBronze
@@ -188,9 +186,9 @@
   description: The standard-issue NFSD space proof suit for patrol duty. This silver variant has officer rank markings.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_silver.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_silver.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_silver.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_silver.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_silver.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_silver.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdSilver
 
@@ -201,22 +199,22 @@
   description: The standard-issue NFSD space proof suit for patrol duty. This gold variant has supervisor rank markings.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_gold.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_gold.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_gold.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_gold.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_gold.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_gold.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdGold
 
 - type: entity
-  parent: ClothingOuterHardsuitNfsdBronze
+  parent: ClothingOuterHardsuitNfsdCommand
   id: ClothingOuterHardsuitNfsdSheriff
   name: NFSD sheriff patrol suit
   description: The standard-issue NFSD space proof suit for patrol duty. This gold variant has sheriff rank markings.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_sheriff.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_sheriff.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_sheriff.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_sheriff.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_sheriff.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_sheriff.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdSheriff
 
@@ -227,9 +225,9 @@
   description: The standard-issue NFSD space proof suit for patrol duty. This brighter variant has brigmedic rank markings.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_brigmed.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_brigmed.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_brigmed.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_brigmed.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_brigmed.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_brigmed.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdBrigmedic
 
@@ -273,9 +271,9 @@
   description: A heavily armored NFSD suit. Space proof, with thick armor plating at the expense of mobility.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_combat.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_combat.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_combat.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_combat.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_combat.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_combat.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdCombat
   - type: ExplosionResistance
@@ -286,14 +284,13 @@
     modifiers:
       coefficients:
         Blunt: 0.5
-        Slash: 0.5
-        Piercing: 0.5
+        Slash: 0.6
+        Piercing: 0.6
         Heat: 0.6
         Radiation: 0.5
-        Caustic: 0.4
+        Caustic: 0.7
   - type: ClothingSpeedModifier
-    walkModifier: 0.9
-    sprintModifier: 0.9
+    sprintModifier: 0.85
 
 #Security Command Hardsuit
 - type: entity
@@ -303,9 +300,9 @@
   description: A heavily armored NFSD suit. Space proof, with thick armor plating at the expense of mobility. This variant has supervisor rank markings.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_command.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_command.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_command.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/nfsd_command.rsi
+    sprite: _Horizon/Clothing/OuterClothing/Hardsuits/NFSDSuits/nfsd_command.rsi #_NF/Clothing/OuterClothing/Hardsuits/nfsd_command.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitNfsdCommand
   - type: ExplosionResistance
@@ -317,13 +314,12 @@
       coefficients:
         Blunt: 0.5
         Slash: 0.5
-        Piercing: 0.3
-        Heat: 0.6
-        Radiation: 0.25
-        Caustic: 0.4
+        Piercing: 0.5
+        Heat: 0.5
+        Radiation: 0.4
+        Caustic: 0.6
   - type: ClothingSpeedModifier
-    walkModifier: 0.9
-    sprintModifier: 0.9
+    sprintModifier: 0.85
 
 # SCAF hardsuit
 - type: entity
@@ -400,9 +396,9 @@
   description: An ancient elite armored hardsuit, designed by an unknown bearded man and built like a brick house.
   components:
   - type: Sprite
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/pirate_elite.rsi
+    sprite: _Horizon/_Fractions/Pirate/Clothing/OuterClothing/Hardsuits/pirate_elite.rsi #_NF/Clothing/OuterClothing/Hardsuits/pirate_elite.rsi
   - type: Clothing
-    sprite: _NF/Clothing/OuterClothing/Hardsuits/pirate_elite.rsi
+    sprite: _Horizon/_Fractions/Pirate/Clothing/OuterClothing/Hardsuits/pirate_elite.rsi #_NF/Clothing/OuterClothing/Hardsuits/pirate_elite.rsi
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitPirateElite
   - type: ExplosionResistance
@@ -421,6 +417,100 @@
   - type: ClothingSpeedModifier
     walkModifier: 0.85
     sprintModifier: 0.75
+
+#Rogue Suit
+- type: entity
+  parent: [BaseC3PirateContraband, ClothingOuterHardsuitBaseNF, ContrabandClothing]
+  id: ClothingOuterHardsuitRogue
+  name: rogue suit
+  description: For when you really need to put the dashing into dashing rogue.
+  components:
+  - type: Sprite
+    sprite: _NF/Clothing/OuterClothing/Hardsuits/rogue.rsi
+  - type: Clothing
+    sprite: _NF/Clothing/OuterClothing/Hardsuits/rogue.rsi
+  - type: ExplosionResistance
+    damageCoefficient: 0.5
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.7
+        Slash: 0.7
+        Piercing: 0.7
+        Heat: 0.7
+        Radiation: 0.55
+        Caustic: 0.75
+  - type: ClothingSpeedModifier
+    walkModifier: 0.95
+    sprintModifier: 0.9
+  - type: HeldSpeedModifier
+  - type: ToggleableClothing
+    clothingPrototype: ClothingHeadHardsuitRogue
+    
+#Rogue Suit - Pirate Lord variant, admeme only
+- type: entity
+  parent: [BaseC3PirateContraband, ClothingOuterHardsuitBaseNF, ContrabandClothing]
+  id: ClothingOuterHardsuitPirateLord
+  name: pirate lord's hardsuit
+  description: Reinforced with plastitanium alloy and draped in victorian red, this modified rogue suit is fit for a lord.
+  components:
+  - type: Sprite
+    sprite: _NF/Clothing/OuterClothing/Hardsuits/rogue_piratelord.rsi
+  - type: Clothing
+    sprite: _NF/Clothing/OuterClothing/Hardsuits/rogue_piratelord.rsi
+  - type: ExplosionResistance
+    damageCoefficient: 0.25
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.4
+        Slash: 0.4
+        Piercing: 0.4
+        Heat: 0.4
+        Radiation: 0.25
+        Caustic: 0.4
+  - type: ClothingSpeedModifier
+    walkModifier: 0.95
+    sprintModifier: 0.95
+  - type: HeldSpeedModifier
+  - type: ToggleableClothing
+    clothingPrototype: ClothingHeadHardsuitPirateLord
+
+# Pirate Aurecorsa Hardsuit
+- type: entity
+  parent: [BaseC3PirateContraband, ClothingOuterHardsuitBaseNF]
+  id: ClothingOuterHardsuitPirateAurecorsa
+  name: aurecorsa pirate hardsuit
+  description: An ornamental hardsuit befitting an admiral, its design "appropriated" from cutting-edge megacorporate technology and redecorated in the style of a freelancer. Equipped with kinetic amplifiers and micro-actuators in the arms, it delivers more punishing close-quarters strikes while sacrificing armor for greater agility and fluid movement.
+  components:
+  - type: Sprite
+    sprite: _NF/Clothing/OuterClothing/Hardsuits/pirate_aurecorsa.rsi
+  - type: Clothing
+    sprite: _NF/Clothing/OuterClothing/Hardsuits/pirate_aurecorsa.rsi
+  - type: ToggleableClothing
+    clothingPrototype: ClothingHeadHelmetHardsuitPirateAurecorsa
+  - type: ExplosionResistance
+    damageCoefficient: 0.75
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.8
+        Slash: 0.8
+        Piercing: 0.9
+        Heat: 0.85
+        Radiation: 0.85
+  - type: ClothingSpeedModifier
+    walkModifier: 0.95
+    sprintModifier: 0.9
+  - type: ClothingDamageModifier
+    affects:
+      - Melee
+    damageModifierSet:
+      coefficients:
+        Blunt: 1.25
+        Slash: 1.25
+        Heat: 1.25
+  
 
 #Wizard Hardsuit
 - type: entity

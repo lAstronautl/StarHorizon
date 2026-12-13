@@ -4,12 +4,10 @@
   parent: RadioHandheld
   id: RadioHandheldNF
   components:
-  - type: RadioMicrophone
-    broadcastChannel: Handheld
-    toggleOnInteract: false # Nuclear-14
-    frequency: 1330 # Nuclear-14
-  - type: RadioSpeaker
-    toggleOnInteract: false # Nuclear-14
+  - type: HandheldRadio
+    channel: Handheld
+  - type: ActiveListener
+  - type: ActiveRadio
   - type: Sprite
     sprite: _NF/Objects/Devices/communication.rsi
     layers:
@@ -26,12 +24,13 @@
     sprite: _NF/Objects/Devices/communication.rsi
     heldPrefix: walkietalkie
   # Nuclear-14-Start
+  # Horizon
   - type: ActivatableUI
-    key: enum.HandheldRadioUiKey.Key
+    key: enum.Content.Shared._NF.Radio.HandheldRadioUiKey.Key
   - type: UserInterface
     interfaces:
-      enum.HandheldRadioUiKey.Key:
-        type: HandheldRadioBoundUserInterface
+      enum.Content.Shared._NF.Radio.HandheldRadioUiKey.Key:
+        type: NFHandheldRadioBoundUserInterface
   # Nuclear-14-End
   - type: Appearance
   - type: GenericVisualizer

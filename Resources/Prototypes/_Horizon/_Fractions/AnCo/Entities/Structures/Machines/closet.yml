@@ -6,7 +6,6 @@
   suffix: StarHorizon, AnCo, Structure
   components:
   - type: ResistLocker
-    noRot: true
   - type: Sprite
     noRot: true
     sprite: _Horizon/_Fractions/AnCo/Structures/Storage/Closets/closet.rsi
@@ -72,7 +71,7 @@
     stateDoorClosed: ancocloset_door
   - type: StaticPrice
     price: 100
-    vendPrise: 500
+    vendPrice: 500
   - type: Construction
     graph: ClosetAnCo
     node: closet

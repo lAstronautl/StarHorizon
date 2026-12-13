@@ -49,6 +49,14 @@
   whitelisted: false # Horizon TempTweak
 
 - type: ghostRole
+  id: CatCaddy
+  name: ghost-role-information-caddy-name
+  description: ghost-role-information-caddy-description
+  rules: ghost-role-information-emotional-support-rules
+  entityPrototype: MobCatCaddy
+  whitelisted: true
+
+- type: ghostRole
   id: CatMistake
   name: ghost-role-information-mistake-name
   description: ghost-role-information-mistake-description
@@ -77,7 +85,7 @@
   name: ghost-role-information-artifact-name
   description: ghost-role-information-artifact-description
   rules: ghost-role-information-freeagent-rules
-  entityPrototype: VariedXenoArtifactItem # Don't spawn this.  FIXME: entity has no ghost role component.
+  entityPrototype: ComplexXenoArtifactItem # Don't spawn this.  FIXME: entity has no ghost role component.
   whitelisted: false # Horizon TempTweak
 
 - type: ghostRole

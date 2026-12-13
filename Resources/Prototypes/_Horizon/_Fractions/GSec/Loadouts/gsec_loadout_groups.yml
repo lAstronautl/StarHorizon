@@ -1,0 +1,413 @@
+# СТАРТОВОЕ СНАРЯЖЕНИЕ
+#=============================================================================================
+# ОФИЦЕР
+#=============================================================================================
+- type: startingGear
+  id: BaseGSecOfficerGear
+  equipment:
+    outerClothing: ClothingOuterHardsuitGSecOfficer
+    pocket2: CoordinatesDiskGSec
+    eyes: ClothingEyesHudGSecSpecial
+
+
+# МЕДИК
+#=============================================================================================
+
+- type: startingGear
+  id: BaseGSecMedicGear
+  equipment:
+    outerClothing: ClothingOuterHardsuitMedicGSec
+    pocket2: PouchGSecMedical
+    eyes: ClothingEyesHudGSecMedical
+
+# ТЕХНИК
+#=============================================================================================
+
+- type: startingGear
+  id: BaseGSecTechGear
+  equipment:
+    outerClothing: ClothingOuterHardsuitGSec
+    pocket2: NFPouchUtility
+    eyes: ClothingEyesHudGSecBallistic
+
+# АГЕНТ
+#=============================================================================================
+
+- type: startingGear
+  id: BaseGSecAgentGear
+  equipment:
+    outerClothing: ClothingOuterHardsuitGSec
+    pocket2: NFPouchMercenary
+    eyes: ClothingEyesHudGSec
+
+# РЕКРУТ
+#=============================================================================================
+
+- type: startingGear
+  id: BaseGSecRecruitGear
+  equipment:
+    outerClothing: ClothingOuterHardsuitGSec
+    pocket2: NFHyperlinkBookSpaceLaw
+    eyes: ClothingEyesHudGSecBallistic
+
+# СНАРЯЖЕНИЕ
+#=============================================================================================
+
+#УНИФОРМА
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecOfficerJumpsuit
+  name: loadout-group-g-sec-officer-jumpsuit-name
+  loadouts:
+  - LoadoutSuitGSecOfficer
+  - LoadoutSuitGSec
+  - MercenaryClothingUniformJumpsuitMercenary
+  - MercenaryClothingUniformJumpskirtMercenary
+  - MercenaryClothingUniformJumpsuitMilitaryTurtleneckMercenaryCaptain
+  fallbacks:
+  - LoadoutSuitGSecOfficer
+
+- type: loadoutGroup
+  id: GSecTechJumpsuit
+  name: loadout-group-g-sec-tech-jumpsuit-name
+  loadouts:
+  - LoadoutSuitGSecTech
+  - LoadoutSuitGSec
+  - MercenaryClothingUniformJumpsuitMercenary
+  - MercenaryClothingUniformJumpskirtMercenary
+  - MercenaryClothingUniformJumpsuitMilitaryTurtleneckMercenary
+  fallbacks:
+  - LoadoutSuitGSecTech
+
+- type: loadoutGroup
+  id: GSecMedicJumpsuit
+  name: loadout-group-g-sec-tech-jumpsuit-name
+  loadouts:
+  - LoadoutSuitGSecMedic
+  - LoadoutSuitGSec
+  - MercenaryClothingUniformJumpsuitMercenary
+  - MercenaryClothingUniformJumpskirtMercenary
+  - MercenaryClothingUniformJumpsuitMilitaryTurtleneckMercenaryMedic
+  fallbacks:
+  - LoadoutSuitGSecMedic
+
+- type: loadoutGroup
+  id: GSecAgentJumpsuit
+  name: loadout-group-g-sec-tech-jumpsuit-name
+  loadouts:
+  - LoadoutSuitGSec
+  - MercenaryClothingUniformJumpsuitMercenary
+  - MercenaryClothingUniformJumpskirtMercenary
+  - MercenaryClothingUniformJumpsuitMilitaryTurtleneckMercenary
+  fallbacks:
+  - LoadoutSuitGSec
+
+- type: loadoutGroup
+  id: GSecRecruitJumpsuit
+  name: loadout-group-g-sec-tech-jumpsuit-name
+  loadouts:
+  - LoadoutSuitGSecRecruit
+  - MercenaryClothingUniformJumpsuitMercenary
+  - MercenaryClothingUniformJumpskirtMercenary
+  - MercenaryClothingUniformJumpsuitMilitaryTurtleneckMercenary
+  fallbacks:
+  - LoadoutSuitGSecRecruit
+
+#РЮКЗАК
+#=============================================================================================
+- type: loadoutGroup
+  id: GSecBackpack
+  name: loadout-group-g-sec-backpack-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutMessengerGsec
+  - LoadoutBackpackGSec
+  - LoadoutBackpackDuffelGSec
+  fallbacks:
+  - LoadoutBackpackGSec
+
+#ОБУВЬ
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecShoes
+  name: loadout-group-g-sec-shoes-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - MercenaryClothingShoesBootsCombat
+  - MercenaryClothingShoesBootsJack
+  - ContractorClothingShoesBootsWork
+  fallbacks:
+  - MercenaryClothingShoesBootsCombat
+
+#ГОЛОВА
+#=============================================================================================
+- type: loadoutGroup
+  id: GSecHead
+  name: loadout-group-g-sec-head-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutBeretGSec
+  - ContractorClothingHeadHatCorpsoft
+
+- type: loadoutGroup
+  id: GSecHeadTech
+  name: loadout-group-g-sec-head-tech-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutHardhatGSec
+  - ContractorClothingHeadHatCorpsoft
+
+- type: loadoutGroup
+  id: GSecHeadOfficer
+  name: loadout-group-g-sec-head-tech-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutBeretGSec
+  - LoadoutBeretBlackGSec
+
+- type: loadoutGroup
+  id: GSecHeadMedic
+  name: loadout-group-g-sec-head-tech-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutBeretMedicGSec
+  - LoadoutBeretGSecOld
+
+#ГАРНИТУРА
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecEars
+  name: loadout-group-g-sec-ears-name
+  minLimit: 1
+  maxLimit: 1
+  loadouts:
+  - LoadoutHeadsetAltGSec
+  - LoadoutHeadsetGSec
+  fallbacks:
+  -  LoadoutHeadsetGSec
+
+- type: loadoutGroup
+  id: GSecEarsMedic
+  name: loadout-group-g-sec-ears-medic-name
+  minLimit: 1
+  maxLimit: 1
+  loadouts:
+  - LoadoutHeadsetAltGSec
+  - LoadoutHeadsetGSec
+  - LoadoutHeadsetMedicGSec
+  fallbacks:
+  - LoadoutHeadsetGSec
+
+#ПЕРЧАТКИ
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecGloves
+  name: loadout-group-g-sec-gloves-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutGlovesGSec
+  - MercenaryClothingHandsGlovesMercFingerless
+  - MercenaryClothingHandsMercenaryGlovesCombat
+  - MercenaryClothingHandsGlovesCombat
+
+- type: loadoutGroup
+  id: GSecGlovesMedic
+  name: loadout-group-g-sec-gloves-medic-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutGlovesGSec
+  - LoadoutGlovesGSecMedic
+  - MercenaryClothingHandsGlovesMercFingerless
+  - MercenaryClothingHandsMercenaryGlovesCombat
+  - MercenaryClothingHandsGlovesCombat
+
+#КПК
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecPDAOfficer
+  name: loadout-group-g-sec-pda-officer-name
+  loadouts:
+  - LoadoutPDAGSecOfficer
+  fallbacks:
+  - LoadoutPDAGSecOfficer
+
+- type: loadoutGroup
+  id: GSecPDAMedic
+  name: loadout-group-g-sec-pda-medic-name
+  loadouts:
+  - LoadoutPDAGSecMedic
+  fallbacks:
+  - LoadoutPDAGSecMedic
+
+- type: loadoutGroup
+  id: GSecPDATech
+  name: loadout-group-g-sec-pda-medic-name
+  loadouts:
+  - LoadoutPDAGSecTech
+  fallbacks:
+  - LoadoutPDAGSecTech
+
+- type: loadoutGroup
+  id: GSecPDAAgent
+  name: loadout-group-g-sec-pda-medic-name
+  loadouts:
+  - LoadoutPDAGSecAgent
+  fallbacks:
+  - LoadoutPDAGSecAgent
+
+- type: loadoutGroup
+  id: GSecPDARecruit
+  name: loadout-group-g-sec-pda-medic-name
+  loadouts:
+  - LoadoutPDAGSecRecruit
+  fallbacks:
+  - LoadoutPDAGSecRecruit
+
+#ЛИЦО
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecFace
+  name: loadout-group-g-sec-face-name
+  minLimit: 0
+  loadouts:
+  - MercenaryClothingMaskGasMercenary
+  - MercenaryClothingMaskGasSecurity
+  - LoadoutMaskBalaclavaTactical
+  - LoadoutMaskGSecAgent
+  fallbacks:
+  - LoadoutMaskGSecAgent
+
+- type: loadoutGroup
+  id: GSecFaceMedic
+  name: loadout-group-g-sec-face-medic-name
+  minLimit: 0
+  loadouts:
+  - MercenaryClothingMaskGasMercenary
+  - MercenaryClothingMaskGasSecurity
+  - LoadoutMaskBalaclavaTactical
+  - LoadoutMaskGSecAgent
+  - LoadoutMaskGSecMedic
+  fallbacks:
+  - LoadoutMaskGSecMedic
+
+#ПОЯС
+#=============================================================================================
+
+- type: loadoutGroup
+  id: GSecBelt
+  name: loadout-group-g-sec-belt-name
+  loadouts:
+  - SecurityWebbing
+  - MercenaryClothingBeltMercenaryWebbing
+  - MercenaryClothingBeltMilitaryWebbing
+  - LoadoutBeltGSecWebbing
+
+- type: loadoutGroup
+  id: GSecBeltMedic
+  name: loadout-group-g-sec-belt-medic-name
+  loadouts:
+  - SecurityWebbing
+  - MercenaryClothingBeltMercenaryWebbing
+  - MercenaryClothingBeltMilitaryWebbing
+  - LoadoutBeltGSecWebbing
+  - LoadoutBeltWebbingMedic
+
+- type: loadoutGroup
+  id: GSecBeltOfficer
+  name: loadout-group-g-sec-belt-medic-name
+  loadouts:
+  - SecurityWebbing
+  - MercenaryClothingBeltMercenaryWebbing
+  - MercenaryClothingBeltMilitaryWebbing
+  - LoadoutBeltGSecWebbing
+  - LoadoutBeltWebbingOld
+
+
+#ВЕРХ
+#=============================================================================================
+- type: loadoutGroup
+  id: GSecTop
+  name: loadout-group-g-sec-top-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutTopGSec
+  subgroups:
+  - Top
+
+- type: loadoutGroup
+  id: GSecTopMedic
+  name: loadout-group-g-sec-top-medic-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutTopGSec
+  - LoadoutTopGSecMedic
+  subgroups:
+  - Top
+
+#НИЗ
+#=============================================================================================
+- type: loadoutGroup
+  id: GSecBottom
+  name: loadout-group-g-sec-bottom-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutBottomBoxersGSec
+  - LoadoutBottomPantiesGSec
+  subgroups:
+  - Bottom
+
+- type: loadoutGroup
+  id: GSecBottomMedic
+  name: loadout-group-g-sec-bottom-medic-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutBottomBoxersGSec
+  - LoadoutBottomPantiesGSec
+  - LoadoutBottomBoxersGSecMedic
+  - LoadoutBottomPantiesGSecMedic
+  subgroups:
+  - Bottom
+
+#НОСКИ
+#=============================================================================================
+- type: loadoutGroup
+  id: GSecSocks
+  name: loadout-group-g-sec-socks-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutSocksGSec
+  - LoadoutThighGSec
+  subgroups:
+  - Socks
+
+- type: loadoutGroup
+  id: GSecSocksMedic
+  name: loadout-group-g-sec-socks-medic-name
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - LoadoutSocksGSec
+  - LoadoutThighGSec
+  - LoadoutSocksGSecMedic
+  - LoadoutThighGSecMedic
+  subgroups:
+  - Socks

@@ -95,7 +95,7 @@
   - UplinkAmmo
 
 - type: listing
-  id: UplinkNFPistol.30Magazine
+  id: UplinkNFMagazineRifle30
   name: магазин для винтовок .30
   description: Магазин для автоматических и полу-автоматических винтовок калибра .30 на 30 патрон.
   icon: { sprite: /Textures/Objects/Weapons/Guns/Ammunition/Magazine/LightRifle/light_rifle_mag.rsi, state: base }
@@ -237,5 +237,16 @@
   icon: { sprite: Objects/Vehicles/syndicatesegway.rsi, state: vehicle }
   cost:
     Telecrystal: 25
+  categories:
+    - UplinkPointless
+
+- type: listing
+  id: UplinkSyndicateSprayPainter
+  name: uplink-syndicate-spray-painter-name
+  description: uplink-syndicate-spray-painter-desc
+  productEntity: SprayPainterSyndicate
+  icon: { sprite: _NF/Objects/Tools/spray_painter_syndicate.rsi, state: spray_painter_syndicate }
+  cost:
+    Telecrystal: 1
   categories:
     - UplinkPointless

@@ -121,7 +121,7 @@ namespace Content.Server._Horizon.SponsorManager
                 if (rootDir == null)
                 {
                     _sawmill.Info("Cannot start file watcher: UserData.RootDir is null (virtual provider). " +
-                                     "Sponsor hot-reload will not be available.");
+                                  "Sponsor hot-reload will not be available.");
                     return;
                 }
 

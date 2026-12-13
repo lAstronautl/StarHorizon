@@ -14,7 +14,6 @@
       whitelist:
         tags:
         - Write
-    state: pda
   - type: PdaBorderColor
     borderColor: "#2b2f35"
   - type: FactionClothing
@@ -89,3 +88,12 @@
   components:
   - type: Pda
     id: AnCoCounselorID
+
+- type: entity
+  parent: PDAAnCo
+  id: PDAContractorAnCo
+  suffix: StarHorizon, AnCo
+  name: кпк наемника АнКо
+  components:
+  - type: Pda
+    id: AnCoContractorID

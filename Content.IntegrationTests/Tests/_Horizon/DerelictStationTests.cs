@@ -612,6 +612,7 @@ public sealed class DerelictStationTests
                 entMan.System<ShuttleSystem>(),
                 salvage,
                 station,
+                EntityUid.Invalid, // no shuttle
                 null,
                 missionParams!,
                 CancellationToken.None);

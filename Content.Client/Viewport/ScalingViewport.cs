@@ -19,11 +19,11 @@ namespace Content.Client.Viewport
     /// <summary>
     ///     Viewport control that has a fixed viewport size and scales it appropriately.
     /// </summary>
-    public sealed class ScalingViewport : Control, IViewportControl
+    public sealed partial class ScalingViewport : Control, IViewportControl
     {
-        [Dependency] private readonly IClyde _clyde = default!;
-        [Dependency] private readonly IEntityManager _entityManager = default!;
-        [Dependency] private readonly IInputManager _inputManager = default!;
+        [Dependency] private IClyde _clyde = default!;
+        [Dependency] private IEntityManager _entityManager = default!;
+        [Dependency] private IInputManager _inputManager = default!;
 
         // Internal viewport creation is deferred.
         private IClydeViewport? _viewport;
@@ -133,6 +133,21 @@ namespace Content.Client.Viewport
 
             _inputManager.ViewportKeyEvent(this, args);
         }
+
+        // Horizon start
+        /// <summary>
+        ///     Вызывается при прокрутке колеса мыши над вьюпортом. Обработчик может пометить событие обработанным.
+        /// </summary>
+        public static event Action<ScalingViewport, GUIMouseWheelEventArgs>? WheelScrolled;
+
+        protected override void MouseWheel(GUIMouseWheelEventArgs args)
+        {
+            base.MouseWheel(args);
+
+            if (!args.Handled)
+                WheelScrolled?.Invoke(this, args);
+        }
+        // Horizon end
 
         protected override void KeyBindUp(GUIBoundKeyEventArgs args)
         {

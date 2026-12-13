@@ -120,6 +120,8 @@
         range: 1, 2
     - !type:NestedSelector
       tableId: RandomInstrumentTable
+    - !type:NestedSelector # Horizon
+      tableId: SalvageWeaponWrapsCommon # Horizon
 
 - type: entityTable
   id: SalvageTreasureUncommon
@@ -190,11 +192,19 @@
       weight: 0.25 # Frontier
     - id: ScrapGenericMachineAncient # Frontier
       weight: 0.1 # Frontier
+    # Horizon
     # Horizon start
     - id: ClothingBeltCursedKatanaSheathFilled
       weight: 0.005 # Horizon - 5 in 1000
+    - !type:NestedSelector
+      tableId: SalvageArmorPlatesRare
+    - !type:NestedSelector
+      tableId: SalvageWeaponWrapsRare
     - !type:GroupSelector
       children:
+      - id: BackmanShotgunWeaponBlueprint
+      - id: BackmanPistolWeaponBlueprint
+      - id: BackmanAmmoBlueprint
       - id: WeaponProtoKineticPistol
       - id: WeaponProtoKineticRepeater
       - id: WeaponProtoKineticRailgun
@@ -232,8 +242,19 @@
     # Horizon start
     - id: ClothingBeltCursedKatanaSheathFilled
       weight: 0.01 # Horizon - 1 in 100
+    - !type:NestedSelector
+      tableId: SalvageArmorPlatesLegendary
+    - !type:NestedSelector
+      tableId: SalvageWeaponWrapsLegendary
     - !type:GroupSelector
       children:
+      - id: BackmanShotgunWeaponBlueprint
+      - id: BackmanRifleWeaponBlueprint
+      - id: BackmanSmgWeaponBlueprint
+      - id: BackmanSniperWeaponBlueprint
+      - id: BackmanPistolWeaponBlueprint
+      - id: BackmanAmmoAdvBlueprint
+      - id: BackmanAmmoBlueprint
       - id: WeaponProtoKineticPistol
       - id: WeaponProtoKineticRepeater
       - id: WeaponProtoKineticRailgun
@@ -292,6 +313,7 @@
       weight: 0.5
     - id: OxygenTankFilled
     - id: WelderIndustrial
+    - id: BackmanAmmoBlueprint
     - id: WeaponGrapplingGun
     - !type:GroupSelector
       children:
@@ -304,6 +326,8 @@
         weight: 0.1
     - id: ClothingBeltQuiverCrossbowFilledBolt # Frontier
     - id: NFGlowshroom # Frontier
+    - !type:NestedSelector # Horizon
+      tableId: SalvageArmorPlatesUncommon # Horizon
 
 - type: entityTable
   id: SalvageEquipmentRare
@@ -332,8 +356,13 @@
     - id: CrossbowModernHand # Frontier
     - id: NFWeaponHoloflareGun # Frontier
   # Horizon start
+    - !type:NestedSelector
+      tableId: SalvageArmorPlatesRare
     - !type:GroupSelector
       children:
+      - id: BackmanAmmoBlueprint
+      - id: BackmanPistolWeaponBlueprint
+      - id: BackmanShotgunWeaponBlueprint
       - id: WeaponProtoKineticPistol
       - id: WeaponProtoKineticRepeater
       - id: WeaponProtoKineticRailgun
@@ -363,32 +392,27 @@
       children:
       - id: JetpackBlueFilled
       - id: JetpackMiniFilled # Frontier JetpackBlackFilled<JetpackMiniFilled
-    # - !type:GroupSelector # Frontier
-    #   children: # Frontier
-    #   - id: PKAUpgradeDamage # Frontier
-    #   - id: PKAUpgradeRange # Frontier
-    #   - id: PKAUpgradeFireRate # Frontier
-    - id: PowerCellAntiqueProto # Frontier
-    - id: NFShovel # Frontier
+      - id: PowerCellAntiqueProto # Frontier
+      - id: NFShovel # Frontier
+      - id: BackmanShotgunWeaponBlueprint
+      - id: BackmanRifleWeaponBlueprint
+      - id: BackmanSmgWeaponBlueprint
+      - id: BackmanSniperWeaponBlueprint
+      - id: BackmanPistolWeaponBlueprint
+      - id: BackmanAmmoAdvBlueprint
+      - id: BackmanAmmoBlueprint
   # Horizon start
+    - !type:NestedSelector
+      tableId: SalvageArmorPlatesLegendary
     - !type:GroupSelector
       children:
-      - id: BackmanAmmoBlueprint
-      - id: BackmanWeaponBlueprint
+      - id: BackmanShotgunWeaponBlueprint
+      - id: BackmanRifleWeaponBlueprint
+      - id: BackmanSmgWeaponBlueprint
+      - id: BackmanSniperWeaponBlueprint
+      - id: BackmanPistolWeaponBlueprint
       - id: BackmanAmmoAdvBlueprint
-      - id: WeaponProtoKineticPistol
-      - id: WeaponProtoKineticRepeater
-      - id: WeaponProtoKineticRailgun
-      - id: WeaponProtoKineticShotgun
-      - id: WeaponKineticSpear
-      - id: WeaponKineticHammer
-      - id: WeaponKineticClaws
-      - id: WeaponKineticMachete
-      - id: ClothingBackpackDuffelSyndicateFilledRailAttachments
-      - id: ClothingBackpackDuffelSyndicateFilledBarrelAttachments
-      - id: ClothingBackpackDuffelSyndicateFilledUnderAttachments
-      - id: ClothingBackpackDuffelSyndicateFilledLethalGrenades
-      - id: ClothingBackpackDuffelSyndicateFilledNonLethalGrenades
+      - id: BackmanAmmoBlueprint
   # Horizon end
 
 - type: entityTable

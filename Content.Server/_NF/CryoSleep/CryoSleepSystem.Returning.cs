@@ -17,8 +17,8 @@ namespace Content.Server._NF.CryoSleep;
 
 public sealed partial class CryoSleepSystem
 {
-    [Dependency] private readonly IConfigurationManager _configurationManager = default!;
-    [Dependency] private readonly IAdminLogManager _adminLogger = default!;
+    [Dependency] private IConfigurationManager _configurationManager = default!;
+    [Dependency] private IAdminLogManager _adminLogger = default!;
 
     private void InitReturning()
     {
@@ -118,6 +118,8 @@ public sealed partial class CryoSleepSystem
             QueueDel(body.Value.Body);
         }
     }
+
+    public int GetCryosleepingCount() => _storedBodies.Count;
 
     public bool HasCryosleepingBody(NetUserId id)
     {

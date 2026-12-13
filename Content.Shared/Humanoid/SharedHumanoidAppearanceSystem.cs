@@ -34,8 +34,9 @@ namespace Content.Shared.Humanoid;
 ///     you still need a local copy so that players can set up their
 ///     characters.
 /// </summary>
-public abstract class SharedHumanoidAppearanceSystem : EntitySystem
+public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
 {
+    // Horizon
     [Dependency] private readonly IConfigurationManager _cfgManager = default!;
     [Dependency] private readonly INetManager _netManager = default!;
     [Dependency] private readonly IPrototypeManager _proto = default!;
@@ -45,7 +46,7 @@ public abstract class SharedHumanoidAppearanceSystem : EntitySystem
     [Dependency] private readonly SharedIdentitySystem _identity = default!;
     [Dependency] private readonly SharedLanguageSystem _language = default!;    // Horizon
 
-    [ValidatePrototypeId<SpeciesPrototype>]
+    [ValidatePrototypeId<BarkPrototype>] // Horizon: was SpeciesPrototype by mistake
     public const string DefaultBark = "Human1"; // _Horizon
     public static readonly ProtoId<SpeciesPrototype> DefaultSpecies = "Human";
 

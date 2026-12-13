@@ -14,6 +14,7 @@ using Content.Shared.Ghost.Roles; // Frontier: ghost role whitelists
 using Content.Shared.Roles;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Prometheus;
@@ -405,7 +406,7 @@ namespace Content.Server.Database
         public string? Payload { get; set; }
     }
 
-    public sealed class ServerDbManager : IServerDbManager
+    public sealed partial class ServerDbManager : IServerDbManager
     {
         public static readonly Counter DbReadOpsMetric = Metrics.CreateCounter(
             "db_read_ops",
@@ -419,9 +420,9 @@ namespace Content.Server.Database
             "db_executing_ops",
             "Amount of active database operations. Note that some operations may be waiting for a database connection.");
 
-        [Dependency] private readonly IConfigurationManager _cfg = default!;
-        [Dependency] private readonly IResourceManager _res = default!;
-        [Dependency] private readonly ILogManager _logMgr = default!;
+        [Dependency] private IConfigurationManager _cfg = default!;
+        [Dependency] private IResourceManager _res = default!;
+        [Dependency] private ILogManager _logMgr = default!;
 
         private ServerDbBase _db = default!;
         private LoggingProvider _msLogProvider = default!;
@@ -1264,6 +1265,12 @@ namespace Content.Server.Database
             {
                 var builder = new DbContextOptionsBuilder<SqliteServerDbContext>();
                 builder.UseSqlite(getConnection());
+                // EF Core 9 warns about SQLite table rebuilds in old migrations (PRAGMA foreign_keys outside a transaction,
+                // data operations while a rebuild is pending). These are expected for our historical SQLite migrations
+                // and would otherwise fail integration tests / the YAML linter.
+                builder.ConfigureWarnings(w => w.Ignore(
+                    RelationalEventId.NonTransactionalMigrationOperationWarning,
+                    SqliteEventId.TableRebuildPendingWarning));
                 SetupLogging(builder);
                 return builder.Options;
             };

@@ -11,7 +11,7 @@
     - Snout
 #    - HeadTop # WWDP - Because visible horns its cool
     - HeadSide
-    undergarmentBottom: UndergarmentBottomBoxersReptilian
+    - Tail
   - type: Hunger
   - type: Puller
     needsHands: false
@@ -76,6 +76,7 @@
       jumpsuit:
         sizeMaps:
           32:
+            # Horizon
             sprite: _White/Mobs/Species/displacement.rsi
             state: jumpsuit-female
       shoes:
@@ -116,7 +117,6 @@
     - Snout
 #    - HeadTop # WWDP - Because visible horns its cool
     - HeadSide
-    undergarmentBottom: UndergarmentBottomBoxersReptilian
   - type: Inventory
     speciesId: reptilian
     # WWDP-Edit-Start
@@ -124,6 +124,7 @@
       jumpsuit:
         sizeMaps:
           32:
+            # Horizon
             sprite: _White/Mobs/Species/displacement.rsi
             state: jumpsuit-female
       shoes:

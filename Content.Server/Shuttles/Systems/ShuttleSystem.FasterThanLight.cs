@@ -1,7 +1,9 @@
+using Content.Server._Horizon.Shuttles; // Horizon
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
 using Content.Server._NF.Shuttles.Components; // Frontier: FTL knockdown immunity
+using Content.Shared._NF.Shuttles.Components; // Frontier: Make FTL on shuttles work with ShuttleFTL component
 using Content.Shared._NF.Atmos.Components; // Frontier
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
@@ -12,6 +14,8 @@ using Content.Shared.Database;
 using Content.Shared.Ghost;
 using Content.Shared.Maps;
 using Content.Shared.Parallax;
+using Content.Server._Horizon.SpaceHazards; // Horizon
+using Content.Server._Horizon.Shuttles.Events; // Horizon
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.Systems;
 using Content.Shared.StatusEffect;
@@ -24,6 +28,7 @@ using Robust.Shared.Collections;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
+using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Utility;
@@ -80,6 +85,8 @@ public sealed partial class ShuttleSystem
     /// </summary>
     private const float CoordRollover = 40000f;
     // End Frontier: coordinate rollover
+
+    [Dependency] private readonly ITileDefinitionManager _tileDefs = default!; // Horizon
 
     private readonly HashSet<EntityUid> _lookupEnts = new();
     private readonly HashSet<EntityUid> _immuneEnts = new();
@@ -142,6 +149,10 @@ public sealed partial class ShuttleSystem
 
         while (query.MoveNext(out var uid, out _))
         {
+            // Horizon: transit maps (singularity) are separate hyperspace maps, not the shared one.
+            if (HasComp<SingularityTransitMapComponent>(uid))
+                continue;
+
             return uid;
         }
 
@@ -244,7 +255,8 @@ public sealed partial class ShuttleSystem
             return false;
         }
 
-        if (TryComp<PhysicsComponent>(shuttleUid, out var shuttlePhysics))
+        if (TryComp<PhysicsComponent>(shuttleUid, out var shuttlePhysics) &&
+            !HasComp<ShuttleFTLComponent>(shuttleUid)) // Frontier: ShuttleFTLComponent bypasses mass check
         {
 
             // Too large to FTL
@@ -285,13 +297,22 @@ public sealed partial class ShuttleSystem
         Angle angle,
         float? startupTime = null,
         float? hyperspaceTime = null,
-        string? priorityTag = null)
+        string? priorityTag = null,
+        EntityUid? transitMap = null) // Horizon: optional custom hyperspace map
     {
+        if (!coordinates.IsValid(EntityManager) || !double.IsFinite(angle.Theta))
+        {
+            Log.Error($"Found invalid FTL destination with coordinates {coordinates} and angle {angle} for shuttle {shuttleUid}");
+            return;
+        }
+
         if (!TrySetupFTL(shuttleUid, component, out var hyperspace))
             return;
 
         startupTime ??= DefaultStartupTime;
         hyperspaceTime ??= DefaultTravelTime;
+
+        hyperspace.TransitMap = transitMap; // Horizon
 
         hyperspace.StartupTime = startupTime.Value;
         hyperspace.TravelTime = hyperspaceTime.Value;
@@ -415,7 +436,8 @@ public sealed partial class ShuttleSystem
         var fromRotation = _transform.GetWorldRotation(xform);
 
         var (width, shuttleCenter) = GetFTLBounds(uid);
-        var ftlMap = EnsureFTLMap();
+        // Horizon: a custom transit map (singularity) replaces the shared hyperspace map
+        var ftlMap = comp.TransitMap is { } customMap && Exists(customMap) ? customMap : EnsureFTLMap();
         var body = _physicsQuery.GetComponent(entity);
 
         // Leave audio at the old spot
@@ -437,6 +459,10 @@ public sealed partial class ShuttleSystem
         // Setting the entity to map directly may run grid traversal (at least at time of writing this).
         var oldMapUid = xform.MapUid;
         var oldGridMatrix = _transform.GetWorldMatrix(xform);
+        // Horizon start
+        var changingEv = new FTLGridMapChangingEvent(uid);
+        RaiseLocalEvent(uid, ref changingEv, true);
+        // Horizon end
         _transform.SetCoordinates(entity.Owner, ftlStart);
         LeaveNoFTLBehind((entity.Owner, xform), oldGridMatrix, oldMapUid);
 
@@ -516,6 +542,11 @@ public sealed partial class ShuttleSystem
 
         QueueDel(comp.VisualizerEntity);
         comp.VisualizerEntity = null;
+
+        // Horizon start
+        var changingEv = new FTLGridMapChangingEvent(uid);
+        RaiseLocalEvent(uid, ref changingEv, true);
+        // Horizon end
 
         if (!Exists(comp.TargetCoordinates.EntityId))
         {
@@ -1064,15 +1095,33 @@ public sealed partial class ShuttleSystem
         var aabbs = new List<Box2>(manager.Fixtures.Count);
         var tileSet = new List<(Vector2i, Tile)>();
 
+        // Horizon: landing pad tiles have no fixtures, flatten under them too.
+        var shapes = new List<IPhysShape>(manager.Fixtures.Count);
+
         foreach (var fixture in manager.Fixtures.Values)
+        {
+            if (fixture.Hard)
+                shapes.Add(fixture.Shape);
+        }
+
+        var padBoxes = new List<Box2>();
+        if (LandingPadTiles.GetPadBoxes((uid, grid), _mapSystem, _tileDefs, padBoxes))
+        {
+            foreach (var box in padBoxes)
+            {
+                var poly = new PolygonShape();
+                poly.SetAsBox(box);
+                shapes.Add(poly);
+            }
+        }
+        // End Horizon
+
+        foreach (var shape in shapes) // Horizon: fixtures<shapes
         {
             if (xform.MapID == _ticker.DefaultMap)
                 break; //Frontier - FTL is too buggy to let it just fucking gib people wtf - so we disable for frontier's z-level
 
-            if (!fixture.Hard)
-                continue;
-
-            var aabb = fixture.Shape.ComputeAABB(transform, 0);
+            var aabb = shape.ComputeAABB(transform, 0);
 
             // Shift it slightly
             // Create a small border around it.
@@ -1085,7 +1134,7 @@ public sealed partial class ShuttleSystem
             _lookupEnts.Clear();
             _immuneEnts.Clear();
             // TODO: Ideally we'd query first BEFORE moving grid but needs adjustments above.
-            _lookup.GetLocalEntitiesIntersecting(xform.MapUid.Value, fixture.Shape, transform, _lookupEnts, flags: LookupFlags.Uncontained, lookup: lookup);
+            _lookup.GetLocalEntitiesIntersecting(xform.MapUid.Value, shape, transform, _lookupEnts, flags: LookupFlags.Uncontained, lookup: lookup);
 
             foreach (var ent in _lookupEnts)
             {
