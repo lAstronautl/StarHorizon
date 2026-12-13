@@ -3,7 +3,9 @@ using System.Threading.Tasks;
 using Content.Shared.Maps;
 using Content.Shared.Procedural;
 using Content.Shared.Procedural.PostGeneration;
+using System.Runtime.InteropServices;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server.Procedural.DungeonJob;
 
@@ -53,7 +55,7 @@ public sealed partial class DungeonJob
             }
         }
 
-        random.Shuffle(candidates);
+        random.Shuffle(CollectionsMarshal.AsSpan(candidates));
         var count = random.Next(gen.MinCount, gen.MaxCount + 1);
         var placed = new List<Vector2i>();
 
