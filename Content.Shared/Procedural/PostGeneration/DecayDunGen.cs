@@ -32,6 +32,18 @@ public sealed partial class DecayDunGen : IDunGenLayer
     public bool Asteroid = true;
 
     /// <summary>
+    /// Crater epicenters land on the hull, not anywhere in the bounding box (shaped stations are mostly empty box).
+    /// </summary>
+    [DataField]
+    public bool EpicentersOnFloor = true;
+
+    /// <summary>
+    /// Crater cores blow out walls and windows too, so breaches are real holes in the hull.
+    /// </summary>
+    [DataField]
+    public bool BreachWalls = true;
+
+    /// <summary>
     /// Chance for the layer to run at all.
     /// </summary>
     [DataField]

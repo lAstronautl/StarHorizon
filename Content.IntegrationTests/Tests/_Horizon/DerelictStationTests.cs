@@ -12,6 +12,7 @@ using Content.Server.Parallax;
 using Content.Server.Procedural;
 using Content.Server.Salvage;
 using Content.Server.Salvage.Expeditions;
+using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared.Atmos.Components;
@@ -118,6 +119,9 @@ public sealed class DerelictStationTests
     width: 3
     tile: FloorSteel
     contents: NFBaseAirlock
+  - !type:DockingPortDunGen
+    minCount: 2
+    maxCount: 3
   - !type:PrototypeDunGen
     proto: HorizonDerelictFurnishWreck
     inheritDungeons: Last
@@ -185,6 +189,7 @@ public sealed class DerelictStationTests
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var protoMan = server.ResolveDependency<IPrototypeManager>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
 
         await server.WaitAssertion(() =>
         {
@@ -285,6 +290,12 @@ public sealed class DerelictStationTests
                 }
 
                 CheckTable(arch.ID, arch.GapFiller);
+
+                foreach (var floor in arch.Floors)
+                {
+                    if (!tileDefMan.TryGetDefinition(floor, out _))
+                        problems.Add($"{arch.ID}: floor tile '{floor}' does not exist");
+                }
 
                 foreach (var rule in arch.Decals.Concat(arch.Stories.SelectMany(s => s.Decals)))
                 {
@@ -490,6 +501,27 @@ public sealed class DerelictStationTests
                         lightsWrong++;
                 }
 
+                // Docks: each docking airlock faces open space and has an airlock behind it.
+                var docks = 0;
+                var docksWrong = 0;
+                var dockQuery = entMan.EntityQueryEnumerator<DockingComponent, TransformComponent>();
+
+                while (dockQuery.MoveNext(out _, out _, out var dockXform))
+                {
+                    if (dockXform.GridUid != result.Grid)
+                        continue;
+
+                    docks++;
+                    var dockTile = mapSystem.LocalToTile(result.Grid, grid, dockXform.Coordinates);
+                    var outward = dockXform.LocalRotation.RotateVec(new Vector2(0f, -1f));
+                    var step = new Vector2i((int) MathF.Round(outward.X), (int) MathF.Round(outward.Y));
+
+                    if (floor.Contains(dockTile + step) || !HasAnchored(dockTile - step, IsDoor))
+                        docksWrong++;
+                }
+
+                report.AppendLine($"seed {seed}: docks {docks} (wrong: {docksWrong})");
+
                 report.AppendLine($"seed {seed}: {dungeon.Rooms.Count} rooms, room floor reachable {reach:P1} " +
                                   $"({roomReached}/{roomFree.Count}), entrances {entrances.Count} (without door: {doorless}), " +
                                   $"door+wall on one tile: {doorInWall}");
@@ -498,6 +530,8 @@ public sealed class DerelictStationTests
                 {
                     Assert.That(doorless, Is.EqualTo(0), $"seed {seed}: room entrances without a door");
                     Assert.That(doorInWall, Is.EqualTo(0), $"seed {seed}: a door and a wall on the same tile");
+                    Assert.That(docks, Is.GreaterThanOrEqualTo(2), $"seed {seed}: no docking port on the hull");
+                    Assert.That(docksWrong, Is.EqualTo(0), $"seed {seed}: a dock does not face space or has no airlock behind");
                 });
             });
         }

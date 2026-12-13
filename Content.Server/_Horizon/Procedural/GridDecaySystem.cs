@@ -34,6 +34,18 @@ public sealed class GridDecayOptions
     public int? Epicenters;
 
     /// <summary>
+    /// Put crater epicenters on existing floor tiles instead of anywhere in the bounding box. Shaped stations
+    /// (rings, crosses) are mostly empty space inside their box, so random spots there would miss the hull.
+    /// </summary>
+    public bool EpicentersOnFloor;
+
+    /// <summary>
+    /// The core of a crater also blows out walls and windows, so breaches read as holes in the hull and not
+    /// as a missing floor between intact walls.
+    /// </summary>
+    public bool BreachWalls;
+
+    /// <summary>
     /// Bite a grazing asteroid out of one side of the hull.
     /// </summary>
     public bool Asteroid = true;
@@ -214,7 +226,22 @@ public sealed class GridDecaySystem : EntitySystem
 
         var bluntDamage = _protoManager.Index<DamageTypePrototype>("Blunt");
 
-        var epicenters = GenerateEpicenters(gridComp, options.Epicenters, intensity, random);
+        List<Vector2i>? floorTiles = null;
+
+        if (options.EpicentersOnFloor)
+        {
+            floorTiles = new List<Vector2i>();
+
+            foreach (var tileRef in _mapSystem.GetAllTiles(grid, gridComp))
+            {
+                floorTiles.Add(tileRef.GridIndices);
+            }
+
+            // Sorted so a seed always gives the same wreck.
+            floorTiles.Sort((a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y));
+        }
+
+        var epicenters = GenerateEpicenters(gridComp, options.Epicenters, intensity, random, floorTiles);
         var asteroidSpot = options.Asteroid ? GenerateAsteroidSpot(gridComp, random) : null;
 
         // Tiles with a standing wall on them (rusted/reinforced/grille/asteroid rock) are left
@@ -248,7 +275,19 @@ public sealed class GridDecaySystem : EntitySystem
         foreach (var tileRef in _mapSystem.GetAllTiles(grid, gridComp))
         {
             if (wallTiles.Contains(tileRef.GridIndices))
+            {
+                if (options.BreachWalls && GetDecayLevel(tileRef.GridIndices, epicenters) == DecayLevel.Space)
+                {
+                    tileChanges.Add((tileRef.GridIndices, Tile.Empty));
+                    spaceTiles.Add(tileRef.GridIndices);
+                }
+
                 continue;
+            }
+
+            // Only plain steel turns grimy; department floors (white, dark, wood) keep their look and get
+            // dirt decals instead.
+            var plainSteel = _tileDefManager[tileRef.Tile.TypeId].ID == "FloorSteel";
 
             var asteroidLevel = asteroidSpot == null ? null : GetAsteroidLevel(tileRef.GridIndices, asteroidSpot);
             if (asteroidLevel is not null)
@@ -273,7 +312,7 @@ public sealed class GridDecaySystem : EntitySystem
             {
                 case null:
                     // Untouched by any epicenter: still has a small chance to just be grimy from age.
-                    if (random.Prob(Scale(AmbientDirtyFloorChance)))
+                    if (plainSteel && random.Prob(Scale(AmbientDirtyFloorChance)))
                         tileChanges.Add((tileRef.GridIndices, new Tile(_tileDefManager["FloorSteelDirty"].TileId)));
                     break;
                 case DecayLevel.Space:
@@ -297,7 +336,7 @@ public sealed class GridDecaySystem : EntitySystem
                     junkTiles.Add(tileRef.GridIndices);
                     tileItemTiles.Add(tileRef.GridIndices);
                     break;
-                case DecayLevel.Dirty:
+                case DecayLevel.Dirty when plainSteel:
                     tileChanges.Add((tileRef.GridIndices, new Tile(_tileDefManager["FloorSteelDirty"].TileId)));
                     break;
             }
@@ -500,7 +539,7 @@ public sealed class GridDecaySystem : EntitySystem
             tileItemsSpawned);
     }
 
-    private List<Epicenter> GenerateEpicenters(MapGridComponent gridComp, int? epicenterCount, float intensity, IRobustRandom random)
+    private List<Epicenter> GenerateEpicenters(MapGridComponent gridComp, int? epicenterCount, float intensity, IRobustRandom random, List<Vector2i>? floorTiles = null)
     {
         if (epicenterCount == 0)
             return [];
@@ -511,9 +550,11 @@ public sealed class GridDecaySystem : EntitySystem
 
         for (var i = 0; i < count; i++)
         {
-            var center = new Vector2(
-                random.NextFloat(aabb.Left, aabb.Right),
-                random.NextFloat(aabb.Bottom, aabb.Top));
+            var center = floorTiles is { Count: > 0 }
+                ? floorTiles[random.Next(floorTiles.Count)] + new Vector2(random.NextFloat(), random.NextFloat())
+                : new Vector2(
+                    random.NextFloat(aabb.Left, aabb.Right),
+                    random.NextFloat(aabb.Bottom, aabb.Top));
 
             epicenters.Add(new Epicenter
             {

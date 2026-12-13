@@ -237,6 +237,9 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
             case CorridorLightsDunGen corridorLights:
                 await PostGen(corridorLights, dungeons[^1], reservedTiles, random);
                 break;
+            case DockingPortDunGen docking:
+                await PostGen(docking, dungeons[^1], reservedTiles, random);
+                break;
             case DecayDunGen decay:
                 await PostGen(decay, dungeons[^1], reservedTiles, random);
                 break;

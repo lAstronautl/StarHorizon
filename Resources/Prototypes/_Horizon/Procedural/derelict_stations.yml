@@ -128,6 +128,12 @@
     tile: FloorSteel
     contents: NFBaseAirlock
 
+  # Docking arms where corridors meet the hull, so ships can dock to the station.
+  - !type:DockingPortDunGen
+    minCount: 1
+    maxCount: 3
+    wall: WallSolid
+
   - !type:PrototypeDunGen
     proto: HorizonDerelictFurnishResearch
     inheritDungeons: Last
@@ -161,7 +167,7 @@
 
   # Last: wreck everything that was built (same pass as the `decaygrid` admin command).
   - !type:DecayDunGen
-    intensity: 0.8
+    intensity: 1.3
     spread: 0.3
 
 - type: salvageDungeonMod
@@ -253,6 +259,12 @@
     tile: FloorSteel
     contents: NFBaseAirlock
 
+  # Docking arms where corridors meet the hull, so ships can dock to the station.
+  - !type:DockingPortDunGen
+    minCount: 1
+    maxCount: 3
+    wall: WallSolid
+
   - !type:PrototypeDunGen
     proto: HorizonDerelictFurnishMilitary
     inheritDungeons: Last
@@ -286,7 +298,7 @@
 
   # Last: wreck everything that was built (same pass as the `decaygrid` admin command).
   - !type:DecayDunGen
-    intensity: 1.2
+    intensity: 1.6
     spread: 0.3
 
 - type: salvageDungeonMod
@@ -371,6 +383,12 @@
     tile: FloorSteel
     contents: NFBaseAirlock
 
+  # Docking arms where corridors meet the hull, so ships can dock to the station.
+  - !type:DockingPortDunGen
+    minCount: 1
+    maxCount: 3
+    wall: WallSolid
+
   - !type:PrototypeDunGen
     proto: HorizonDerelictFurnishIndustrial
     inheritDungeons: Last
@@ -404,7 +422,7 @@
 
   # Last: wreck everything that was built (same pass as the `decaygrid` admin command).
   - !type:DecayDunGen
-    intensity: 1.0
+    intensity: 1.5
     spread: 0.3
 
 - type: salvageDungeonMod
@@ -511,6 +529,12 @@
     tile: FloorSteel
     contents: NFBaseAirlock
 
+  # Docking arms where corridors meet the hull, so ships can dock to the station.
+  - !type:DockingPortDunGen
+    minCount: 1
+    maxCount: 3
+    wall: WallSolid
+
   - !type:PrototypeDunGen
     proto: HorizonDerelictFurnishHabitat
     inheritDungeons: Last
@@ -544,7 +568,7 @@
 
   # Last: wreck everything that was built (same pass as the `decaygrid` admin command).
   - !type:DecayDunGen
-    intensity: 0.7
+    intensity: 1.2
     spread: 0.3
 
 - type: salvageDungeonMod
@@ -708,6 +732,12 @@
     tile: FloorSteel
     contents: NFBaseAirlock
 
+  # Docking arms where corridors meet the hull, so ships can dock to the station.
+  - !type:DockingPortDunGen
+    minCount: 1
+    maxCount: 2
+    wall: WallSolid
+
   - !type:PrototypeDunGen
     proto: HorizonDerelictFurnishWreck
     inheritDungeons: Last
@@ -741,7 +771,7 @@
 
   # Last: wreck everything that was built (same pass as the `decaygrid` admin command).
   - !type:DecayDunGen
-    intensity: 1.8
+    intensity: 2.2
     spread: 0.4
 
 - type: salvageDungeonMod

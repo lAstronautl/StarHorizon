@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Shared.Decals;
+using Content.Shared.Maps;
 using Content.Shared.Placeable;
 using Content.Shared.Procedural;
 using Content.Shared.Procedural.Furnish;
@@ -219,6 +220,33 @@ public sealed partial class DungeonJob
 
     #region Furnishing
 
+    /// <summary>
+    /// Re-lays the room floor with the department tile. Doorways are not room tiles, so the door keeps the
+    /// corridor floor and the room edge stays crisp.
+    /// </summary>
+    private void FurnishFloor(FurnishContext ctx, RoomArchetypePrototype arch, Random random)
+    {
+        if (arch.Floors.Count == 0)
+            return;
+
+        var id = arch.Floors[random.Next(arch.Floors.Count)];
+
+        if (!_tileDefManager.TryGetDefinition(id, out var def) || def is not ContentTileDefinition tileDef)
+        {
+            _sawmill.Error($"Unknown floor tile {id} in room archetype {arch.ID}");
+            return;
+        }
+
+        var tiles = new List<(Vector2i, Tile)>(ctx.TileList.Count);
+
+        foreach (var tile in ctx.TileList)
+        {
+            tiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
+        }
+
+        _maps.SetTiles(_gridUid, _grid, tiles);
+    }
+
     private async Task FurnishRoom(DungeonRoom room, RoomArchetypePrototype arch, Random random)
     {
         var ctx = new FurnishContext
@@ -230,6 +258,8 @@ public sealed partial class DungeonJob
 
         ctx.FloorScale = arch.FloorScale;
         ctx.TableChance = arch.TableChance;
+
+        FurnishFloor(ctx, arch, random);
 
         foreach (var door in room.Entrances)
         {

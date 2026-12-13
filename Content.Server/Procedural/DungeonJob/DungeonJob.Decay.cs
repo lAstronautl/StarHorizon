@@ -22,6 +22,8 @@ public sealed partial class DungeonJob
             Intensity = intensity,
             Epicenters = gen.Epicenters,
             Asteroid = gen.Asteroid,
+            EpicentersOnFloor = gen.EpicentersOnFloor,
+            BreachWalls = gen.BreachWalls,
         };
 
         // Same seeded stream as the rest of the dungeon, so a seed always gives the same wreck.

@@ -225,6 +225,13 @@ public sealed partial class RoomArchetypePrototype : IPrototype
     public List<FurnishEntry> Entries = new();
 
     /// <summary>
+    /// Floor tiles for the room (one is picked per room), so departments read at a glance: white medbay,
+    /// dark security, wooden quarters. Empty = keep the floor the generator laid.
+    /// </summary>
+    [DataField]
+    public List<string> Floors = new();
+
+    /// <summary>
     /// Floor decals for the room.
     /// </summary>
     [DataField]
