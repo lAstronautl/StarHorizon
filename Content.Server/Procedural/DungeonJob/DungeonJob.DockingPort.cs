@@ -19,13 +19,44 @@ public sealed partial class DungeonJob
         var dirs = new[] { new Vector2i(0, 1), new Vector2i(1, 0), new Vector2i(0, -1), new Vector2i(-1, 0) };
         var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
 
-        bool Occupied(Vector2i tile)
+        // The hull line itself (k == 1) is the exterior wall the dock replaces; further out any wall means
+        // another part of the station is in the way.
+        bool Occupied(Vector2i tile, int k)
         {
-            return dungeon.AllTiles.Contains(tile) || dungeon.Entrances.Contains(tile) || reservedTiles.Contains(tile);
+            if (dungeon.RoomTiles.Contains(tile) || dungeon.CorridorTiles.Contains(tile) ||
+                dungeon.Entrances.Contains(tile) || reservedTiles.Contains(tile))
+            {
+                return true;
+            }
+
+            return k > 1 && (dungeon.RoomExteriorTiles.Contains(tile) || dungeon.CorridorExteriorTiles.Contains(tile));
         }
 
-        // A spot is the middle tile of a 3-wide corridor end that touches the hull, with open space in front.
-        var candidates = new List<(Vector2i Center, Vector2i Out)>();
+        // Free strip in front of a tile: `half` tiles to each side for the 2 tiles of the dock itself,
+        // the dock's own column for the approach.
+        bool Open(Vector2i tile, Vector2i dir, int half)
+        {
+            var side = new Vector2i(dir.Y, -dir.X);
+
+            for (var k = 1; k <= gen.Clearance; k++)
+            {
+                var reach = k <= 2 ? half : Math.Min(half, 1);
+
+                for (var s = -reach; s <= reach; s++)
+                {
+                    if (Occupied(tile + dir * k + side * s, k))
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        // Pairs: the middle tile of a 3-wide corridor that touches the hull.
+        // Singles: any corridor tile at the hull; last resort, a room tile at the hull (the dock opens the room).
+        var pairs = new List<(Vector2i Center, Vector2i Out)>();
+        var singles = new List<(Vector2i Center, Vector2i Out)>();
+        var roomSingles = new List<(Vector2i Center, Vector2i Out)>();
 
         foreach (var tile in dungeon.CorridorTiles.OrderBy(t => t.X).ThenBy(t => t.Y))
         {
@@ -33,50 +64,71 @@ public sealed partial class DungeonJob
             {
                 var side = new Vector2i(dir.Y, -dir.X);
 
-                if (!dungeon.CorridorTiles.Contains(tile + side) || !dungeon.CorridorTiles.Contains(tile - side))
-                    continue;
-
-                var open = true;
-
-                for (var k = 1; k <= gen.Clearance && open; k++)
-                {
-                    for (var s = -2; s <= 2; s++)
-                    {
-                        if (Occupied(tile + dir * k + side * s))
-                        {
-                            open = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (open)
-                    candidates.Add((tile, dir));
+                if (dungeon.CorridorTiles.Contains(tile + side) && dungeon.CorridorTiles.Contains(tile - side) && Open(tile, dir, 2))
+                    pairs.Add((tile, dir));
+                else if (Open(tile, dir, 1))
+                    singles.Add((tile, dir));
             }
         }
 
-        random.Shuffle(CollectionsMarshal.AsSpan(candidates));
+        foreach (var tile in dungeon.RoomTiles.OrderBy(t => t.X).ThenBy(t => t.Y))
+        {
+            foreach (var dir in dirs)
+            {
+                var side = new Vector2i(dir.Y, -dir.X);
+
+                // Not at a room corner, so the inner airlock sits in a straight wall.
+                if (dungeon.RoomTiles.Contains(tile + side) && dungeon.RoomTiles.Contains(tile - side) && Open(tile, dir, 1))
+                    roomSingles.Add((tile, dir));
+            }
+        }
+
+        random.Shuffle(CollectionsMarshal.AsSpan(pairs));
+        random.Shuffle(CollectionsMarshal.AsSpan(singles));
+        random.Shuffle(CollectionsMarshal.AsSpan(roomSingles));
         var count = random.Next(gen.MinCount, gen.MaxCount + 1);
         var placed = new List<Vector2i>();
 
-        foreach (var (center, dir) in candidates)
+        bool TooClose(Vector2i center)
+        {
+            return placed.Any(p => Math.Max(Math.Abs(p.X - center.X), Math.Abs(p.Y - center.Y)) < gen.Spacing);
+        }
+
+        foreach (var (center, dir) in pairs)
         {
             if (placed.Count >= count)
                 break;
 
-            if (placed.Any(p => Math.Max(Math.Abs(p.X - center.X), Math.Abs(p.Y - center.Y)) < gen.Spacing))
+            if (TooClose(center))
                 continue;
 
             placed.Add(center);
-            BuildDockPair(gen, tileDef, center, dir, reservedTiles, random);
+            BuildDock(gen, tileDef, center, dir, true, reservedTiles, random);
         }
 
-        _sawmill.Debug($"Placed {placed.Count} dock pairs out of {candidates.Count} hull spots");
+        // Fill up to the minimum with single docks.
+        foreach (var (center, dir) in singles.Concat(roomSingles))
+        {
+            if (placed.Count >= gen.MinCount)
+                break;
+
+            // A room tile may already have been taken by a corridor dock through the same wall.
+            if (TooClose(center) || reservedTiles.Contains(center + dir))
+                continue;
+
+            placed.Add(center);
+            BuildDock(gen, tileDef, center, dir, false, reservedTiles, random);
+        }
+
+        _sawmill.Debug($"Placed {placed.Count} docks ({pairs.Count} pair spots, {singles.Count} corridor and {roomSingles.Count} room single spots)");
         await SuspendDungeon();
     }
 
-    private void BuildDockPair(DockingPortDunGen gen, ContentTileDefinition tileDef, Vector2i center, Vector2i dir,
-        HashSet<Vector2i> reservedTiles, Random random)
+    /// <summary>
+    /// Pair: two docks at side offsets -1 and +1 split by a wall. Single: one dock in the middle.
+    /// </summary>
+    private void BuildDock(DockingPortDunGen gen, ContentTileDefinition tileDef, Vector2i center, Vector2i dir,
+        bool pair, HashSet<Vector2i> reservedTiles, Random random)
     {
         var side = new Vector2i(dir.Y, -dir.X);
 
@@ -91,13 +143,16 @@ public sealed partial class DungeonJob
 
         for (var k = 1; k <= 2; k++)
         {
-            for (var s = -2; s <= 2; s++)
+            var half = pair ? 2 : 1;
+
+            for (var s = -half; s <= half; s++)
             {
                 var tile = center + dir * k + side * s;
                 tiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
                 reservedTiles.Add(tile);
 
-                var proto = Math.Abs(s) != 1 ? gen.Wall : k == 1 ? gen.Airlock : gen.Dock;
+                var door = pair ? Math.Abs(s) == 1 : s == 0;
+                var proto = !door ? gen.Wall : k == 1 ? gen.Airlock : gen.Dock;
                 layout.Add((tile, proto));
             }
         }

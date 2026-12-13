@@ -47,5 +47,5 @@ public sealed partial class DockingPortDunGen : IDunGenLayer
     /// Free space needed in front of a dock, so a ship can actually come alongside.
     /// </summary>
     [DataField]
-    public int Clearance = 6;
+    public int Clearance = 4;
 }

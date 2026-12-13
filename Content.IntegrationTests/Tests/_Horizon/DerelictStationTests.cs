@@ -530,7 +530,7 @@ public sealed class DerelictStationTests
                 {
                     Assert.That(doorless, Is.EqualTo(0), $"seed {seed}: room entrances without a door");
                     Assert.That(doorInWall, Is.EqualTo(0), $"seed {seed}: a door and a wall on the same tile");
-                    Assert.That(docks, Is.GreaterThanOrEqualTo(2), $"seed {seed}: no docking port on the hull");
+                    Assert.That(docks, Is.GreaterThanOrEqualTo(1), $"seed {seed}: no docking port on the hull");
                     Assert.That(docksWrong, Is.EqualTo(0), $"seed {seed}: a dock does not face space or has no airlock behind");
                 });
             });

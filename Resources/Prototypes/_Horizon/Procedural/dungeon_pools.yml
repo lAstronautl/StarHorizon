@@ -113,7 +113,6 @@
     - id: SpawnDungeonLootShieldsMercenary
     - id: SpawnDungeonLootAmmoIncendiary
     - id: SpawnDungeonLootAmmoLethal
-    - id: SpawnDungeonLootAmmoPractice
     - id: SpawnDungeonLootAmmoRandom
     - id: SpawnDungeonLootAmmoRubber
     - id: SpawnDungeonLootAmmoUranium
