@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._Horizon;
 [TestFixture]
 public sealed class DungeonEditorTests
 {
-    private const string Room = "SnowyLab17x5a";
+    private const string Room = "NFSnowyLab17x5a";
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
 
     [Test]
@@ -69,7 +69,7 @@ public sealed class DungeonEditorTests
                     $"room {room.Id} has no floor in the middle");
             }
 
-            bool Has(Vector2i tile, System.Func<EntityUid, bool> pred)
+            bool HasAnchored(Vector2i tile, System.Func<EntityUid, bool> pred)
             {
                 var anchored = mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
 
@@ -82,35 +82,53 @@ public sealed class DungeonEditorTests
                 return false;
             }
 
-            var doorCount = doors.Count(d => Has(d, e => entMan.HasComponent<DoorComponent>(e)));
+            var doorCount = doors.Count(d => HasAnchored(d, e => entMan.HasComponent<DoorComponent>(e)));
             Assert.That(doorCount, Is.EqualTo(doors.Count), "a planned door has no airlock");
 
-            // Walk the corridor from one door to all others without crossing a wall.
+            // Walk the corridor from every door without crossing a wall; rooms whose doors meet are joined.
+            // All rooms must end up joined (doors of one room connect through the room itself).
             var passable = corridor.Concat(doors).ToHashSet();
-            var start = doors.First();
-            var seen = new HashSet<Vector2i> { start };
-            var queue = new Queue<Vector2i>();
-            queue.Enqueue(start);
+            var rects = rooms.Select(editor.GetRect).ToList();
+            var group = Enumerable.Range(0, rooms.Count).ToArray();
 
-            while (queue.Count > 0)
+            int Find(int i) => group[i] == i ? i : group[i] = Find(group[i]);
+
+            int RoomOf(Vector2i door) => rects.FindIndex(r => r.ContainsTile(door));
+
+            foreach (var start in doors)
             {
-                var tile = queue.Dequeue();
+                var seen = new HashSet<Vector2i> { start };
+                var queue = new Queue<Vector2i>();
+                queue.Enqueue(start);
 
-                foreach (var dir in new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) })
+                while (queue.Count > 0)
                 {
-                    var next = tile + dir;
+                    var tile = queue.Dequeue();
 
-                    if (!passable.Contains(next) || !seen.Add(next))
-                        continue;
+                    foreach (var dir in new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) })
+                    {
+                        var next = tile + dir;
 
-                    if (Has(next, e => tags.HasTag(e, WallTag)))
-                        continue;
+                        if (!passable.Contains(next) || !seen.Add(next))
+                            continue;
 
-                    queue.Enqueue(next);
+                        if (HasAnchored(next, e => tags.HasTag(e, WallTag)))
+                            continue;
+
+                        // Stop at doors: the corridor leads into that room.
+                        if (doors.Contains(next))
+                        {
+                            group[Find(RoomOf(start))] = Find(RoomOf(next));
+                            continue;
+                        }
+
+                        queue.Enqueue(next);
+                    }
                 }
             }
 
-            Assert.That(doors.All(seen.Contains), "the corridors do not join every door");
+            Assert.That(Enumerable.Range(0, rooms.Count).Select(Find).Distinct().Count(), Is.EqualTo(1),
+                "the corridors do not join every room");
 
             // Painting manual corridors: painted tiles become corridor, painted room edges become doors.
             var edge = new Vector2i(8, 4);
@@ -157,8 +175,13 @@ public sealed class DungeonEditorTests
         {
             var tiles = mapSystem.GetAllTiles(grid.Owner, grid.Comp).Count();
             Assert.That(tiles, Is.GreaterThan(1000), "the preset did not generate");
-            Assert.That(mapSystem.TryGetTileRef(grid.Owner, grid.Comp, new Vector2i(98, 2), out var tile) && !tile.Tile.IsEmpty,
-                "the room next to the preset is missing");
+            // Nothing connects the lone room to the preset, so after the build it splits off into its own grid.
+            var mapId = entMan.GetComponent<TransformComponent>(grid.Owner).MapID;
+            var roomPoint = new System.Numerics.Vector2(98.5f, 2.5f);
+            var found = mapManager.TryFindGridAt(mapId, roomPoint, out var roomGrid, out var roomGridComp) &&
+                        mapSystem.TryGetTileRef(roomGrid, roomGridComp, mapSystem.WorldToTile(roomGrid, roomGridComp, roomPoint), out var tile) &&
+                        !tile.Tile.IsEmpty;
+            Assert.That(found, "the room next to the preset is missing");
         });
 
         await pair.CleanReturnAsync();

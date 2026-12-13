@@ -5,6 +5,7 @@ using Content.Server.Procedural;
 using Content.Shared._Horizon.DungeonEditor;
 using Content.Shared.Maps;
 using Content.Shared.Procedural;
+using Robust.Server.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -22,6 +23,7 @@ public sealed class DungeonEditorSystem : EntitySystem
     [Dependency] private readonly DungeonSystem _dungeon = default!;
     [Dependency] private readonly SharedMapSystem _maps = default!;
     [Dependency] private readonly SharedTransformSystem _transform = default!;
+    [Dependency] private readonly GridFixtureSystem _gridFixture = default!;
 
     public static readonly EntProtoId CorridorWall = "WallSolid";
     public static readonly EntProtoId CorridorDoor = "Airlock";
@@ -52,6 +54,9 @@ public sealed class DungeonEditorSystem : EntitySystem
     /// </summary>
     public void BuildRooms(EntityUid gridUid, MapGridComponent grid, IEnumerable<DungeonEditorRoom> rooms, Vector2i offset)
     {
+        // Rooms are islands until the corridors join them: a split now would move half the room to another grid.
+        grid.CanSplit = false;
+
         foreach (var room in rooms)
         {
             if (!_proto.TryIndex<DungeonRoomPrototype>(room.Proto, out var proto))
@@ -255,9 +260,10 @@ public sealed class DungeonEditorSystem : EntitySystem
             }
         }
 
+        // Deleted now, not queued: the airlocks below go onto the same tiles in this tick.
         foreach (var ent in toDelete)
         {
-            QueueDel(ent);
+            Del(ent);
         }
 
         _maps.SetTiles(gridUid, grid, tiles);
@@ -298,6 +304,10 @@ public sealed class DungeonEditorSystem : EntitySystem
         BuildRooms(gridUid, grid, rooms, offset);
         var (corridor, doors) = PlanCorridors(rooms, mode, width, painted);
         BuildCorridors(gridUid, grid, rooms, corridor, doors, offset);
+
+        // Done: parts nothing connects become their own grids, like generated dungeons.
+        grid.CanSplit = true;
+        _gridFixture.CheckSplits(gridUid);
     }
 
     private static bool IsEdge(Box2i rect, Vector2i tile)
