@@ -103,14 +103,22 @@ public sealed partial class DungeonJob
         }
 
         // The hull wall or window that was there goes away.
+        var toDelete = new List<EntityUid>();
+
         foreach (var (tile, _) in layout)
         {
             var anchored = _maps.GetAnchoredEntitiesEnumerator(_gridUid, _grid, tile);
 
             while (anchored.MoveNext(out var ent))
             {
-                _entManager.DeleteEntity(ent.Value);
+                toDelete.Add(ent.Value);
             }
+        }
+
+        // Deleted after the scan: deleting unanchors and changes the list being enumerated.
+        foreach (var ent in toDelete)
+        {
+            _entManager.DeleteEntity(ent);
         }
 
         _maps.SetTiles(_gridUid, _grid, tiles);
