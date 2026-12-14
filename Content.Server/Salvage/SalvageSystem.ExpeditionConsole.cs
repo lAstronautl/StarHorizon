@@ -1,5 +1,7 @@
+using System.Linq; // Horizon
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Procedural;
+using Content.Shared.Salvage; // Horizon
 using Content.Shared.Salvage.Expeditions;
 using Content.Shared.Salvage.Expeditions.Modifiers; // Horizon
 using Content.Shared.Dataset;
@@ -25,6 +27,10 @@ public sealed partial class SalvageSystem
 {
     private TimeSpan _planetPoolNext; // Horizon: when all planet offer pools re-roll
     private ushort _planetMissionIndex = 1; // Horizon: indices of planet offers
+    private SalvageMissionParams? _spaceMission; // Horizon: the single open-space offer, available anywhere
+
+    /// <summary>Horizon: biome of open-space expeditions (a derelict station, no planet).</summary>
+    public static readonly ProtoId<SalvageBiomeModPrototype> SpaceBiome = "HorizonSpace";
 
     public static readonly EntProtoId CoordinatesDisk = "CoordinatesDisk";
     public static readonly ProtoId<LocalizedDatasetPrototype> PlanetNames = "NamesBorer";
@@ -42,10 +48,16 @@ public sealed partial class SalvageSystem
         if (!TryComp<SalvageExpeditionDataComponent>(station, out var data) || data.Claimed)
             return;
 
-        // Horizon: expeditions can only be started next to a planet; the planet has its own pool of offers and decides the biome.
+        // Horizon: planet expeditions can only be started next to a planet; the planet has its own pool of offers and
+        // decides the biome. The single open-space offer can be taken anywhere.
         SalvageMissionParams missionparams;
-        Entity<ExpeditionPlanetComponent>? claimedPlanet = null;
-        if (!component.Debug)
+        var pooled = false;
+        if (!component.Debug && _spaceMission != null && _spaceMission.Index == args.Index)
+        {
+            missionparams = _spaceMission;
+            pooled = true;
+        }
+        else if (!component.Debug)
         {
             if (!_expeditionPlanets.TryGetPlanetNear(uid, out var planet))
             {
@@ -61,7 +73,7 @@ public sealed partial class SalvageSystem
                 return;
 
             missionparams = planet.Comp.Missions[found] with { Biome = planet.Comp.BiomeId };
-            claimedPlanet = planet;
+            pooled = true;
         }
         else if (!data.Missions.TryGetValue(args.Index, out missionparams!))
         {
@@ -117,12 +129,17 @@ public sealed partial class SalvageSystem
             }
             // Horizon: the nearby-grid (FTL proximity) check moved to the regular FTL jump (ShuttleConsoleSystem.ConsoleFTL).
         }
+        // Horizon: remember where we left from, the shuttle comes back near this point
+        var gridXform = Transform(ourGrid);
+        data.ReturnMap = gridXform.MapUid;
+        data.ReturnPosition = _transform.GetWorldPosition(gridXform);
+        // End Horizon
         SpawnMission(missionparams, station.Value, ourGrid, null);
         #endregion Frontier FTL changes
         // End Frontier
 
-        // Horizon: the station's list now only holds the claimed mission; the planet's pool only re-rolls on the global timer
-        if (claimedPlanet != null)
+        // Horizon: the station's list now only holds the claimed mission; the pools only re-roll on the global timer
+        if (pooled)
         {
             data.Missions.Clear();
             data.Missions[args.Index] = missionparams;
@@ -270,21 +287,57 @@ public sealed partial class SalvageSystem
         if (comp.Debug || state.Claimed)
             return;
 
+        state.Missions = new List<SalvageMissionParams>();
         if (_expeditionPlanets.TryGetPlanetNear(console, out var planet))
         {
             state.PlanetBiome = planet.Comp.BiomeId;
             EnsurePlanetMissions(planet.Comp);
-            state.Missions = new List<SalvageMissionParams>(planet.Comp.Missions);
-            state.NextOffer = _planetPoolNext;
-            state.CooldownTime = TimeSpan.FromSeconds(_cooldown);
+            state.Missions.AddRange(planet.Comp.Missions);
         }
-        else
-        {
-            state.NoPlanet = true;
-            state.Missions = new List<SalvageMissionParams>(); // no planet, no offers
+
+        // The open-space offer is there wherever the ship is.
+        if (EnsureSpaceMission() is { } space)
+            state.Missions.Add(space);
+
+        state.NoPlanet = state.Missions.Count == 0;
+        if (state.NoPlanet)
             state.Cooldown = true;
-        }
+
+        state.NextOffer = _planetPoolNext;
+        state.CooldownTime = TimeSpan.FromSeconds(_cooldown);
     }
+
+    /// <summary>Rolls the single open-space offer if there is none yet. Every console anywhere sees the same one.</summary>
+    private SalvageMissionParams? EnsureSpaceMission()
+    {
+        if (_spaceMission != null)
+            return _spaceMission;
+
+        if (!_prototypeManager.HasIndex(SpaceBiome))
+            return null;
+
+        var pickable = _missionDifficulties.Where(d => BiomeFitsDifficulty(SpaceBiome, d.id)).ToList();
+        if (pickable.Count == 0)
+            return null;
+
+        var difficulty = pickable[_random.Next(pickable.Count)].id;
+        var missionType = difficulty == "Inferno"
+            ? SalvageMissionType.Combined
+            : (SalvageMissionType) _random.NextByte((byte) SalvageMissionType.Max + 1);
+
+        _spaceMission = new SalvageMissionParams
+        {
+            Index = _planetMissionIndex++,
+            MissionType = missionType,
+            Seed = _random.Next(),
+            Difficulty = difficulty,
+            Biome = SpaceBiome,
+        };
+        return _spaceMission;
+    }
+
+    /// <summary>The current open-space offer (rolled on demand).</summary>
+    public SalvageMissionParams? GetSpaceMission() => EnsureSpaceMission();
 
     /// <summary>Rolls the planet's offers if it has none yet. Every console near the planet sees this same list.</summary>
     private void EnsurePlanetMissions(ExpeditionPlanetComponent planet)

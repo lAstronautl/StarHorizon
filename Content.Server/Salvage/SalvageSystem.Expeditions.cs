@@ -172,6 +172,7 @@ public sealed partial class SalvageSystem
             {
                 planetComp.Missions.Clear();
             }
+            _spaceMission = null;
             RefreshAllConsoles();
         }
         // End Horizon

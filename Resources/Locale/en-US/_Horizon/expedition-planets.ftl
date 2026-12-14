@@ -5,3 +5,4 @@ sector-map-planet = Planet
 sector-map-black-hole = Black hole (danger)
 sector-map-star = Star (danger)
 sector-map-star-boost = Star: panels x{ $multiplier }, dangerous up close
+salvage-expedition-space-title = Space: { $type }

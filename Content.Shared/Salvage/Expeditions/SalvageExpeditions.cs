@@ -119,6 +119,16 @@ public sealed partial class SalvageExpeditionDataComponent : Component
     [ViewVariables(VVAccess.ReadWrite), DataField]
     public TimeSpan CooldownTime;
     // End Frontier: early finish, failure vs. success cooldowns
+
+    // Horizon: where the expedition was started from; shuttles come back near this point when it ends.
+    /// <summary>Map the console's shuttle was on when the expedition was claimed.</summary>
+    [ViewVariables]
+    public EntityUid? ReturnMap;
+
+    /// <summary>World position of the shuttle when the expedition was claimed.</summary>
+    [ViewVariables]
+    public System.Numerics.Vector2 ReturnPosition;
+    // End Horizon
 }
 
 [Serializable, NetSerializable]

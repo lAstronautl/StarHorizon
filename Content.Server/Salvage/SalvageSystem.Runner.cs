@@ -209,6 +209,83 @@ public sealed partial class SalvageSystem
         QueueDel(ev.FromMapUid.Value);
     }
 
+    // Horizon: return point for shuttles leaving an expedition
+    /// <summary>
+    /// Where a shuttle leaving an expedition of <paramref name="station"/> should drop out of FTL: near the point the
+    /// expedition was started from, or (if that map is gone) a random free spot of the sector like before.
+    /// </summary>
+    public bool TryGetReturnLocation(EntityUid station, out EntityUid mapUid, out Vector2 location)
+    {
+        location = default;
+
+        if (TryComp<SalvageExpeditionDataComponent>(station, out var data)
+            && data.ReturnMap is { } returnMap
+            && !TerminatingOrDeleted(returnMap)
+            && HasComp<MapComponent>(returnMap)
+            && !HasComp<SalvageExpeditionComponent>(returnMap))
+        {
+            mapUid = returnMap;
+            location = PickFreeLocation(mapUid, data.ReturnPosition, ReturnMinRange, ReturnMaxRange, ReturnClearance);
+            return true;
+        }
+
+        // Frontier fallback: a random spot of the sector away from other grids.
+        if (!_mapSystem.TryGetMap(_gameTicker.DefaultMap, out var defaultMap))
+        {
+            mapUid = default;
+            return false;
+        }
+
+        mapUid = defaultMap.Value;
+        location = PickFreeLocation(mapUid, Vector2.Zero, 750f, 3500f, 200f);
+        return true;
+    }
+
+    /// <summary>Shuttles come back between these distances (m) from where the expedition was started.</summary>
+    public const float ReturnMinRange = 60f;
+    public const float ReturnMaxRange = 200f;
+    /// <summary>Minimum distance (m) from other grids for the return point.</summary>
+    public const float ReturnClearance = 120f;
+
+    private Vector2 PickFreeLocation(EntityUid mapUid, Vector2 center, float minRange, float maxRange, float clearance)
+    {
+        const int retries = 20;
+
+        var gridCoords = new List<Vector2>();
+        var gridQuery = AllEntityQuery<MapGridComponent, TransformComponent>();
+        while (gridQuery.MoveNext(out var gridUid, out _, out var xform))
+        {
+            // Skip the map itself (planet-like maps are grids too).
+            if (xform.MapUid == mapUid && gridUid != mapUid)
+                gridCoords.Add(_transform.GetWorldPosition(xform));
+        }
+
+        var best = center + _random.NextVector2(minRange, maxRange);
+        var bestDist = -1f;
+        for (var i = 0; i < retries; i++)
+        {
+            // Widen the ring a bit on every failed try so crowded spots still find room.
+            var spread = 1f + i * 0.15f;
+            var candidate = center + _random.NextVector2(minRange, maxRange * spread);
+
+            var nearest = float.MaxValue;
+            foreach (var grid in gridCoords)
+                nearest = MathF.Min(nearest, Vector2.Distance(grid, candidate));
+
+            if (nearest >= clearance)
+                return candidate;
+
+            if (nearest > bestDist)
+            {
+                bestDist = nearest;
+                best = candidate;
+            }
+        }
+
+        return best;
+    }
+    // End Horizon
+
     // Runs the expedition
     private void UpdateRunner()
     {
@@ -264,50 +341,14 @@ public sealed partial class SalvageSystem
                             if (shuttleXform.MapUid != uid || HasComp<FTLComponent>(shuttleUid))
                                 continue;
 
-                            // Frontier: try to find a potential destination for ship that doesn't collide with other grids.
-                            var mapId = _gameTicker.DefaultMap;
-                            if (!_mapSystem.TryGetMap(mapId, out var mapUid))
+                            // Horizon: come back near the point the expedition was started from (planet or open space).
+                            if (!TryGetReturnLocation(comp.Station, out var mapUid, out var dropLocation))
                             {
-                                Log.Error($"Could not get DefaultMap EntityUID, shuttle {shuttleUid} may be stuck on expedition.");
+                                Log.Error($"Could not find a return point, shuttle {shuttleUid} may be stuck on expedition.");
                                 continue;
                             }
-
-                            // Destination generator parameters (move to CVAR?)
-                            int numRetries = 20; // Maximum number of retries
-                            float minDistance = 200f; // Minimum distance from another object, in meters
-                            float minRange = 750f; // Minimum distance from sector centre, in meters
-                            float maxRange = 3500f; // Maximum distance from sector centre, in meters
-
-                            // Get a list of all grid positions on the destination map
-                            List<Vector2> gridCoords = new();
-                            var gridQuery = EntityManager.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
-                            while (gridQuery.MoveNext(out var _, out _, out var xform))
-                            {
-                                if (xform.MapID == mapId)
-                                    gridCoords.Add(_transform.GetWorldPosition(xform));
-                            }
-
-                            Vector2 dropLocation = _random.NextVector2(minRange, maxRange);
-                            for (int i = 0; i < numRetries; i++)
-                            {
-                                bool positionIsValid = true;
-                                foreach (var station in gridCoords)
-                                {
-                                    if (Vector2.Distance(station, dropLocation) < minDistance)
-                                    {
-                                        positionIsValid = false;
-                                        break;
-                                    }
-                                }
-
-                                if (positionIsValid)
-                                    break;
-
-                                // No good position yet, pick another random position.
-                                dropLocation = _random.NextVector2(minRange, maxRange);
-                            }
-
-                            _shuttle.FTLToCoordinates(shuttleUid, shuttle, new EntityCoordinates(mapUid.Value, dropLocation), 0f, ftlTime, TravelTime);
+                            // End Horizon
+                            _shuttle.FTLToCoordinates(shuttleUid, shuttle, new EntityCoordinates(mapUid, dropLocation), 0f, ftlTime, TravelTime);
                             // End Frontier:  try to find a potential destination for ship that doesn't collide with other grids.
                             //_shuttle.FTLToDock(shuttleUid, shuttle, member, ftlTime); // Frontier: use above instead
                         }

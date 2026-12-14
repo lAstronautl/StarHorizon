@@ -91,7 +91,13 @@ public sealed partial class SalvageExpeditionConsoleBoundUserInterface : BoundUs
             var difficultyId = missionParams.Difficulty; // Frontier: Moderate<missionParams.Difficulty
             var difficultyProto = _protoManager.Index<SalvageDifficultyPrototype>(difficultyId);
             // TODO: Selectable difficulty soon.
-            var mission = salvage.GetMission(missionParams.MissionType, difficultyProto, missionParams.Seed, current.PlanetBiome); // Frontier: add missionParams.MissionType; Horizon: planet biome
+            var mission = salvage.GetMission(missionParams.MissionType, difficultyProto, missionParams.Seed, missionParams.Biome ?? current.PlanetBiome); // Frontier: add missionParams.MissionType; Horizon: offer's own biome (open space) or the planet's
+
+            // Horizon: the open-space offer is marked so it stands out from the planet's
+            if (missionParams.Biome != null && missionParams.Biome != current.PlanetBiome)
+            {
+                offering.Title = Loc.GetString("salvage-expedition-space-title", ("type", offering.Title));
+            }
 
             // Difficulty
             // Details

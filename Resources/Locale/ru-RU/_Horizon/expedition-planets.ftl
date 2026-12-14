@@ -5,3 +5,4 @@ sector-map-planet = Планета
 sector-map-black-hole = Чёрная дыра
 sector-map-star = Звезда
 sector-map-star-boost = Звезда
+salvage-expedition-space-title = Космос: { $type }
