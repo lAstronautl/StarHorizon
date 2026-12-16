@@ -30,6 +30,10 @@ public sealed class DungeonEditorEui : BaseEui
         _window.OnCorridorSettings += (mode, width) =>
             SendMessage(new DungeonEditorCorridorSettingsMessage { Mode = mode, Width = width });
         _window.OnApply += target => SendMessage(new DungeonEditorApplyMessage { Target = target });
+        _window.OnPreview += proto => SendMessage(new DungeonEditorPreviewRoomMessage { Proto = proto });
+        _window.OnClearShape += () => SendMessage(new DungeonEditorShapeMessage { Clear = true });
+        _window.Canvas.OnShape += (tiles, erase) =>
+            SendMessage(new DungeonEditorShapeMessage { Tiles = tiles, Erase = erase });
 
         _window.Canvas.OnPlace += (proto, origin, rotation) =>
             SendMessage(new DungeonEditorPlaceRoomMessage { Proto = proto, Origin = origin, Rotation = rotation });
@@ -49,6 +53,7 @@ public sealed class DungeonEditorEui : BaseEui
     public override void Closed()
     {
         base.Closed();
+        _window.RestoreMarkers();
         _window.Close();
     }
 
@@ -73,7 +78,7 @@ public sealed class DungeonEditorEui : BaseEui
         if (_entMan.TryGetEntity(_pendingMap.Map, out var map) &&
             _entMan.TryGetComponent<MapComponent>(map, out var mapComp))
         {
-            _window.Canvas.SetMap(mapComp.MapId);
+            _window.SetMap(mapComp.MapId);
             _pendingMap = null;
         }
     }

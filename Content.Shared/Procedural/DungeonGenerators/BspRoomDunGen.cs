@@ -93,6 +93,14 @@ public sealed partial class BspRoomDunGen : IDunGenLayer
     public int MinRooms = 5;
 
     /// <summary>
+    /// Corridor mode only: a hand-drawn outline (tiles relative to the dungeon position, e.g. from the admin dungeon
+    /// editor). When set it replaces <see cref="Shapes"/> and <see cref="Size"/>: the area is the mask's bounds, rooms
+    /// and corridors are kept only inside it, nothing is rotated or mirrored.
+    /// </summary>
+    [DataField]
+    public List<Vector2i>? Mask;
+
+    /// <summary>
     /// Chance that two neighbouring rooms which are not connected through the BSP tree also get a door between them
     /// (loops, so the complex is not a pure tree).
     /// </summary>

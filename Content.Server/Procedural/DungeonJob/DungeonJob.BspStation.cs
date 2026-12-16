@@ -22,6 +22,8 @@ public sealed partial class DungeonJob
         BspNode root,
         int areaX,
         int areaY,
+        Vector2i size,
+        HashSet<Vector2i>? mask,
         int corridorWidth,
         ContentTileDefinition tileDef,
         HashSet<Vector2i> reservedTiles,
@@ -31,20 +33,28 @@ public sealed partial class DungeonJob
         BspLeaves(root, leaves);
 
         var fullCorridor = new HashSet<Vector2i>();
-        BspCarve(root, areaX, areaY, gen.Size.X, gen.Size.Y, corridorWidth, fullCorridor);
+        BspCarve(root, areaX, areaY, size.X, size.Y, corridorWidth, fullCorridor);
         fullCorridor.ExceptWith(reservedTiles);
 
         var shape = gen.Shapes.Count > 0 ? gen.Shapes[random.Next(gen.Shapes.Count)] : BspStationShape.Rectangle;
         var rotation = random.Next(4);
         var mirror = random.Prob(0.5f);
 
-        var layout = BspStationLayout(gen, leaves, fullCorridor, areaX, areaY, shape, rotation, mirror, reservedTiles, random);
+        // Horizon: a hand-drawn outline is used as drawn.
+        if (mask != null)
+        {
+            rotation = 0;
+            mirror = false;
+        }
+
+        var layout = BspStationLayout(gen, leaves, fullCorridor, areaX, areaY, size, mask, shape, rotation, mirror, reservedTiles, random);
 
         // A shape that leaves too little of the station falls back to the full rectangle.
-        if (layout.Rooms.Count < gen.MinRooms && shape != BspStationShape.Rectangle)
+        // A hand-drawn one only does when nothing at all fits in it.
+        if (mask == null ? layout.Rooms.Count < gen.MinRooms && shape != BspStationShape.Rectangle : layout.Rooms.Count == 0)
         {
-            _sawmill.Debug($"Station shape {shape} kept only {layout.Rooms.Count} rooms, using the full rectangle");
-            layout = BspStationLayout(gen, leaves, fullCorridor, areaX, areaY, BspStationShape.Rectangle, 0, false, reservedTiles, random);
+            _sawmill.Debug($"Station shape {(mask != null ? "custom" : shape)} kept only {layout.Rooms.Count} rooms, using the full rectangle");
+            layout = BspStationLayout(gen, leaves, fullCorridor, areaX, areaY, size, null, BspStationShape.Rectangle, 0, false, reservedTiles, random);
         }
 
         var dungeon = new Dungeon();
@@ -141,20 +151,42 @@ public sealed partial class DungeonJob
         HashSet<Vector2i> fullCorridor,
         int areaX,
         int areaY,
+        Vector2i size,
+        HashSet<Vector2i>? mask,
         BspStationShape shape,
         int rotation,
         bool mirror,
         HashSet<Vector2i> reservedTiles,
         Random random)
     {
-        var halfW = gen.Size.X / 2f;
-        var halfH = gen.Size.Y / 2f;
+        var halfW = size.X / 2f;
+        var halfH = size.Y / 2f;
         var cx = areaX + halfW;
         var cy = areaY + halfH;
 
         // margin > 0 grows the shape a little (corridors may run just outside the rooms' outline).
         bool Inside(float x, float y, float margin)
         {
+            // Horizon: hand-drawn outline; with a margin, corridors may run one tile outside it.
+            if (mask != null)
+            {
+                var tile = new Vector2i((int) MathF.Floor(x), (int) MathF.Floor(y));
+
+                if (mask.Contains(tile))
+                    return true;
+
+                if (margin <= 0f)
+                    return false;
+
+                foreach (var dir in BspCardinals)
+                {
+                    if (mask.Contains(tile + dir))
+                        return true;
+                }
+
+                return false;
+            }
+
             var u = (x - cx) / halfW / (1f + margin);
             var v = (y - cy) / halfH / (1f + margin);
 
@@ -176,6 +208,24 @@ public sealed partial class DungeonJob
         {
             if (!Inside(leaf.RoomX + leaf.RoomW / 2f, leaf.RoomY + leaf.RoomH / 2f, 0f))
                 continue;
+
+            // Horizon: with a drawn outline most of the room has to be inside it, not just its centre.
+            if (mask != null)
+            {
+                var inside = 0;
+
+                for (var x = 0; x < leaf.RoomW; x++)
+                {
+                    for (var y = 0; y < leaf.RoomH; y++)
+                    {
+                        if (mask.Contains(new Vector2i(leaf.RoomX + x, leaf.RoomY + y)))
+                            inside++;
+                    }
+                }
+
+                if (inside * 10 < leaf.RoomW * leaf.RoomH * 7)
+                    continue;
+            }
 
             var blocked = false;
 

@@ -82,10 +82,19 @@ public sealed class DungeonEditorEuiState : EuiStateBase
     public List<DungeonEditorRoom> Rooms = new();
     public List<Vector2i> Painted = new();
     public List<Vector2i> Corridors = new();
+
+    /// <summary>Hand-drawn outline of the station; presets with station corridors are generated inside it.</summary>
+    public List<Vector2i> Shape = new();
     public DungeonEditorCorridorMode Mode;
     public int CorridorWidth = 3;
     public bool Busy;
     public string Status = string.Empty;
+
+    /// <summary>Room shown in the side preview, spawned on its own grid of the preview map.</summary>
+    public string? PreviewRoom;
+
+    /// <summary>Map position of the middle of <see cref="PreviewRoom"/>.</summary>
+    public System.Numerics.Vector2 PreviewCenter;
 }
 
 [Serializable, NetSerializable]
@@ -144,4 +153,24 @@ public sealed class DungeonEditorPaintMessage : EuiMessageBase
 public sealed class DungeonEditorApplyMessage : EuiMessageBase
 {
     public DungeonEditorApplyTarget Target;
+}
+
+/// <summary>
+/// Shows a room from the database in the side preview without placing it. A null proto clears the preview.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class DungeonEditorPreviewRoomMessage : EuiMessageBase
+{
+    public string? Proto;
+}
+
+/// <summary>
+/// Draws (or erases) tiles of the station outline. <see cref="Clear"/> removes the whole outline.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class DungeonEditorShapeMessage : EuiMessageBase
+{
+    public List<Vector2i> Tiles = new();
+    public bool Erase;
+    public bool Clear;
 }

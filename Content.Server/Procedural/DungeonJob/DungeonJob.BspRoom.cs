@@ -45,13 +45,37 @@ public sealed partial class DungeonJob
         var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
         var corridorWidth = Math.Max(0, gen.CorridorWidth);
 
-        var areaX = position.X - gen.Size.X / 2;
-        var areaY = position.Y - gen.Size.Y / 2;
-        var root = BspBuild(gen, areaX, areaY, gen.Size.X, gen.Size.Y, random, 0, corridorWidth);
+        var size = gen.Size;
+        var areaX = position.X - size.X / 2;
+        var areaY = position.Y - size.Y / 2;
+
+        // Horizon: a hand-drawn outline decides the area (its bounds plus room for the outer corridors).
+        HashSet<Vector2i>? mask = null;
+        if (corridorWidth > 0 && gen.Mask is { Count: > 0 })
+        {
+            mask = new HashSet<Vector2i>(gen.Mask.Count);
+            var min = new Vector2i(int.MaxValue, int.MaxValue);
+            var max = new Vector2i(int.MinValue, int.MinValue);
+
+            foreach (var tile in gen.Mask)
+            {
+                var abs = tile + position;
+                mask.Add(abs);
+                min = Vector2i.ComponentMin(min, abs);
+                max = Vector2i.ComponentMax(max, abs);
+            }
+
+            var pad = corridorWidth;
+            areaX = min.X - pad;
+            areaY = min.Y - pad;
+            size = max - min + Vector2i.One + new Vector2i(pad * 2, pad * 2);
+        }
+
+        var root = BspBuild(gen, areaX, areaY, size.X, size.Y, random, 0, corridorWidth);
 
         // Corridor mode: a station with hallways, cut to a shape.
         if (corridorWidth > 0)
-            return await GenerateBspStation(gen, root, areaX, areaY, corridorWidth, tileDef, reservedTiles, random);
+            return await GenerateBspStation(gen, root, areaX, areaY, size, mask, corridorWidth, tileDef, reservedTiles, random);
 
         var leaves = new List<BspNode>();
         BspLeaves(root, leaves);

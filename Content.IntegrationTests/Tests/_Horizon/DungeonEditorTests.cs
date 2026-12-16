@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Client._Horizon.DungeonEditor;
+using Content.Client.Markers;
+using Robust.Client.UserInterface;
 using Content.IntegrationTests.Pair;
 using Content.Server._Horizon.DungeonEditor;
 using Content.Shared._Horizon.DungeonEditor;
@@ -188,6 +190,87 @@ public sealed class DungeonEditorTests
     }
 
     [Test]
+    public async Task PresetFollowsDrawnShape()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true, FailureLogLevel = LogLevel.Error });
+        var server = pair.Server;
+        var entMan = server.ResolveDependency<IEntityManager>();
+        var mapManager = server.ResolveDependency<IMapManager>();
+        var mapSystem = entMan.System<SharedMapSystem>();
+        var xforms = entMan.System<SharedTransformSystem>();
+        var editor = entMan.System<DungeonEditorSystem>();
+
+        // A long thin hull: 100 x 19 tiles, something no random shape of the preset looks like.
+        var shape = new HashSet<Vector2i>();
+        for (var x = -50; x < 50; x++)
+        {
+            for (var y = -9; y <= 9; y++)
+            {
+                shape.Add(new Vector2i(x, y));
+            }
+        }
+
+        const string preset = "HorizonDerelictResearch";
+        Task? build = null;
+        MapId mapId = default;
+
+        await server.WaitPost(() =>
+        {
+            Assert.That(editor.SupportsShape(preset));
+            mapSystem.CreateMap(out mapId);
+            var grid = mapManager.CreateGridEntity(mapId);
+            build = editor.GeneratePreset(grid.Owner, grid.Comp, preset, 3, Vector2i.Zero, shape);
+        });
+
+        for (var i = 0; i < 4000 && !build!.IsCompleted; i++)
+        {
+            await server.WaitRunTicks(1);
+        }
+
+        Assert.That(build!.IsCompleted, "the shaped preset did not finish");
+        await build;
+
+        await server.WaitAssertion(() =>
+        {
+            var tiles = new List<Vector2i>();
+            var query = entMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+
+            while (query.MoveNext(out var uid, out var grid, out var xform))
+            {
+                if (xform.MapID != mapId)
+                    continue;
+
+                foreach (var tile in mapSystem.GetAllTiles(uid, grid))
+                {
+                    var world = xforms.GetWorldMatrix(xform);
+                    var pos = System.Numerics.Vector2.Transform(new System.Numerics.Vector2(tile.GridIndices.X + 0.5f, tile.GridIndices.Y + 0.5f), world);
+                    tiles.Add(new Vector2i((int) MathF.Floor(pos.X), (int) MathF.Floor(pos.Y)));
+                }
+            }
+
+            Assert.That(tiles, Has.Count.GreaterThan(400), "the station did not generate");
+
+            var minY = tiles.Min(t => t.Y);
+            var maxY = tiles.Max(t => t.Y);
+            var minX = tiles.Min(t => t.X);
+            var maxX = tiles.Max(t => t.X);
+            TestContext.Out.WriteLine($"Shaped station: {tiles.Count} tiles, x {minX}..{maxX}, y {minY}..{maxY}");
+
+            Assert.Multiple(() =>
+            {
+                // Walls, the corridor just outside the outline and docks add a few tiles; a 60x60 shape would not fit.
+                Assert.That(maxY - minY, Is.LessThanOrEqualTo(40), "the station is not cut to the drawn shape");
+                Assert.That(maxX - minX, Is.GreaterThanOrEqualTo(60), "the station does not fill the drawn shape");
+
+                var near = tiles.Count(t => t.X >= -55 && t.X < 55 && t.Y >= -15 && t.Y <= 15);
+                Assert.That(near, Is.GreaterThanOrEqualTo(tiles.Count * 9 / 10), "too much of the station is outside the shape");
+            });
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task EditorOpensWithPreview()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true, Connected = true, FailureLogLevel = LogLevel.Error });
@@ -202,6 +285,7 @@ public sealed class DungeonEditorTests
             var window = new DungeonEditorWindow();
             window.OpenCentered();
             window.Close();
+            window.RestoreMarkers();
         });
 
         // The admin command opens the editor; the preview map must exist and be sent to this client.
@@ -229,6 +313,53 @@ public sealed class DungeonEditorTests
         {
             Assert.That(clientEnt.TryGetEntity(netMap, out _), "the preview map was not sent to the admin");
         });
+
+        // Room preview: picking a room in the list spawns it on its own grid, away from the layout.
+        var ui = client.ResolveDependency<IUserInterfaceManager>();
+        var markers = client.System<MarkerSystem>();
+        DungeonEditorWindow? editor = null;
+
+        await client.WaitPost(() =>
+        {
+            editor = ui.WindowRoot.Children.OfType<DungeonEditorWindow>().FirstOrDefault();
+            Assert.That(editor, Is.Not.Null, "the editor window is not open");
+            Assert.That(markers.MarkersVisible, "markers should be shown while the editor is open");
+            editor!.SetMarkersShown(false);
+            Assert.That(markers.MarkersVisible, Is.False);
+            editor.SetMarkersShown(true);
+            editor.RequestPreview(Room);
+        });
+        await pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var room = serverEnt.System<SharedMapSystem>();
+            var xforms = serverEnt.System<SharedTransformSystem>();
+            var found = false;
+            var query = serverEnt.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+
+            while (query.MoveNext(out var gridUid, out var grid, out var xform))
+            {
+                if (xform.MapUid != previewMap || xforms.GetWorldPosition(xform) != Content.Server._Horizon.DungeonEditor.DungeonEditorEui.PreviewOffset)
+                    continue;
+
+                found = true;
+                Assert.That(room.GetAllTiles(gridUid, grid).Count(), Is.GreaterThan(0), "the previewed room has no tiles");
+                Assert.That(xform.ChildCount, Is.GreaterThan(0), "the previewed room has no entities");
+            }
+
+            Assert.That(found, "no preview grid for the picked room");
+        });
+
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(editor!.PreviewRoom, Is.EqualTo(Room));
+        });
+
+        // Closing the editor puts the marker setting back.
+        await client.WaitPost(() => editor!.Close());
+        await pair.RunTicksSync(10);
+        await client.WaitAssertion(() => Assert.That(markers.MarkersVisible, Is.False));
 
         await pair.CleanReturnAsync();
     }

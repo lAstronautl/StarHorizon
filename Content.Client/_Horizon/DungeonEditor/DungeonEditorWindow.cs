@@ -1,11 +1,13 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client.Markers;
 using Content.Client.Viewport;
 using Content.Shared._Horizon.DungeonEditor;
 using Content.Shared.Procedural;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
@@ -19,8 +21,10 @@ public sealed class DungeonEditorWindow : DefaultWindow
 {
     [Dependency] private readonly IPrototypeManager _proto = default!;
     [Dependency] private readonly IRobustRandom _random = default!;
+    [Dependency] private readonly IEntityManager _entMan = default!;
 
     public readonly DungeonEditorCanvas Canvas;
+    public readonly DungeonEditorRoomPreview Preview = new();
 
     public event Action<string?, int>? OnGenerate;
     public event Action? OnClear;
@@ -28,13 +32,15 @@ public sealed class DungeonEditorWindow : DefaultWindow
     public event Action<int, Vector2i, int>? OnRotate;
     public event Action<DungeonEditorCorridorMode, int>? OnCorridorSettings;
     public event Action<DungeonEditorApplyTarget>? OnApply;
+    public event Action<string?>? OnPreview;
+    public event Action? OnClearShape;
 
     private readonly OptionButton _preset = new() { HorizontalExpand = true };
     private readonly LineEdit _seed = new() { PlaceHolder = "seed", MinWidth = 90 };
     private readonly Button _generate = new();
     private readonly LineEdit _search = new() { HorizontalExpand = true };
     private readonly OptionButton _atlas = new() { HorizontalExpand = true };
-    private readonly ItemList _rooms = new() { VerticalExpand = true, SelectMode = ItemList.ItemListSelectMode.Single };
+    private readonly ItemList _rooms = new() { VerticalExpand = true, MinHeight = 180, SelectMode = ItemList.ItemListSelectMode.Single };
     private readonly Label _selected = new();
     private readonly Button _rotate = new();
     private readonly Button _delete = new();
@@ -44,9 +50,21 @@ public sealed class DungeonEditorWindow : DefaultWindow
     private readonly Button _select = new() { ToggleMode = true, HorizontalExpand = true };
     private readonly Button _brush = new() { ToggleMode = true, HorizontalExpand = true };
     private readonly Button _eraser = new() { ToggleMode = true, HorizontalExpand = true };
+    private readonly Button _shapeBrush = new() { ToggleMode = true, HorizontalExpand = true };
+    private readonly Button _shapeEraser = new() { ToggleMode = true, HorizontalExpand = true };
+    private readonly Button _shapeRect = new() { ToggleMode = true, HorizontalExpand = true };
+    private readonly Button _shapeEllipse = new() { ToggleMode = true, HorizontalExpand = true };
+    private readonly OptionButton _brushSize = new() { HorizontalExpand = true };
+    private readonly Label _shapeInfo = new() { FontColorOverride = Color.Gray };
     private readonly Button _applyNew = new() { HorizontalExpand = true };
     private readonly Button _applyHere = new() { HorizontalExpand = true };
     private readonly Label _status = new() { FontColorOverride = Color.LightGray };
+    private readonly Label _previewInfo = new() { FontColorOverride = Color.Gray, ClipText = true };
+    private readonly CheckBox _markers = new();
+    private readonly CheckBox _outlines = new() { Pressed = true };
+
+    /// <summary>Marker visibility before the editor opened, put back when it closes.</summary>
+    private readonly bool _markersBefore;
 
     private readonly List<string> _presets;
     private readonly List<string> _atlases;
@@ -126,8 +144,23 @@ public sealed class DungeonEditorWindow : DefaultWindow
         _rooms.OnItemSelected += args =>
         {
             if (_rooms[args.ItemIndex].Metadata is string id)
+            {
                 Canvas.BeginPlacing(id);
+                OnPreview?.Invoke(id);
+            }
         };
+
+        // Spawners and other markers: the preview map is never initialised, so they stay markers and show
+        // what the room will spawn. Shown by default while the editor is open.
+        var markers = _entMan.System<MarkerSystem>();
+        _markersBefore = markers.MarkersVisible;
+        _markers.Text = Loc.GetString("dungeon-editor-show-markers");
+        _markers.Pressed = true;
+        markers.MarkersVisible = true;
+        _markers.OnToggled += args => _entMan.System<MarkerSystem>().MarkersVisible = args.Pressed;
+
+        _outlines.Text = Loc.GetString("dungeon-editor-show-outlines");
+        _outlines.OnToggled += args => Canvas.ShowOutlines = args.Pressed;
 
         _rotate.Text = Loc.GetString("dungeon-editor-rotate");
         _rotate.OnPressed += _ =>
@@ -166,12 +199,47 @@ public sealed class DungeonEditorWindow : DefaultWindow
         _brush.OnPressed += _ => SetTool(DungeonEditorTool.Brush);
         _eraser.OnPressed += _ => SetTool(DungeonEditorTool.Eraser);
 
+        // Station outline: presets that build stations with corridors are generated inside it.
+        _shapeBrush.Text = Loc.GetString("dungeon-editor-tool-shape-brush");
+        _shapeEraser.Text = Loc.GetString("dungeon-editor-tool-shape-eraser");
+        _shapeRect.Text = Loc.GetString("dungeon-editor-tool-shape-rect");
+        _shapeEllipse.Text = Loc.GetString("dungeon-editor-tool-shape-ellipse");
+        _shapeBrush.OnPressed += _ => SetTool(DungeonEditorTool.ShapeBrush);
+        _shapeEraser.OnPressed += _ => SetTool(DungeonEditorTool.ShapeEraser);
+        _shapeRect.OnPressed += _ => SetTool(DungeonEditorTool.ShapeRect);
+        _shapeEllipse.OnPressed += _ => SetTool(DungeonEditorTool.ShapeEllipse);
+
+        foreach (var radius in new[] { 0, 1, 2, 4, 7 })
+        {
+            _brushSize.AddItem(Loc.GetString("dungeon-editor-brush-size", ("size", radius * 2 + 1)), radius);
+        }
+
+        _brushSize.SelectId(Canvas.BrushRadius);
+        _brushSize.OnItemSelected += args =>
+        {
+            _brushSize.SelectId(args.Id);
+            Canvas.BrushRadius = args.Id;
+        };
+
+        var clearShape = new Button { Text = Loc.GetString("dungeon-editor-shape-clear"), HorizontalExpand = true };
+        clearShape.OnPressed += _ =>
+        {
+            Canvas.Shape.Clear();
+            OnClearShape?.Invoke();
+        };
+
         _applyNew.Text = Loc.GetString("dungeon-editor-apply-new-map");
         _applyHere.Text = Loc.GetString("dungeon-editor-apply-here");
         _applyNew.OnPressed += _ => OnApply?.Invoke(DungeonEditorApplyTarget.NewMap);
         _applyHere.OnPressed += _ => OnApply?.Invoke(DungeonEditorApplyTarget.AtAdmin);
 
-        Canvas.OnSelect += _ => UpdateSelected();
+        Canvas.OnSelect += _ =>
+        {
+            UpdateSelected();
+
+            if (Canvas.Selected is { } selected && Canvas.Rooms.FirstOrDefault(r => r.Id == selected) is { } picked)
+                OnPreview?.Invoke(picked.Proto);
+        };
 
         var side = new BoxContainer
         {
@@ -190,6 +258,8 @@ public sealed class DungeonEditorWindow : DefaultWindow
         side.AddChild(_search);
         side.AddChild(_atlas);
         side.AddChild(_rooms);
+        side.AddChild(Preview);
+        side.AddChild(_previewInfo);
         side.AddChild(_selected);
         side.AddChild(Row(_rotate, _delete));
 
@@ -197,6 +267,15 @@ public sealed class DungeonEditorWindow : DefaultWindow
         side.AddChild(Row(_auto, _manual));
         side.AddChild(Row(new Label { Text = Loc.GetString("dungeon-editor-corridor-width") }, _width));
         side.AddChild(Row(_select, _brush, _eraser));
+
+        side.AddChild(Header("dungeon-editor-shape"));
+        side.AddChild(Row(_shapeBrush, _shapeEraser));
+        side.AddChild(Row(_shapeRect, _shapeEllipse));
+        side.AddChild(Row(_brushSize, clearShape));
+        side.AddChild(_shapeInfo);
+
+        side.AddChild(Header("dungeon-editor-view"));
+        side.AddChild(Row(_markers, _outlines));
 
         side.AddChild(Header("dungeon-editor-apply"));
         side.AddChild(Row(_applyNew, _applyHere));
@@ -208,7 +287,10 @@ public sealed class DungeonEditorWindow : DefaultWindow
         });
 
         var root = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
-        root.AddChild(side);
+        // The side panel grew taller than small windows: let it scroll instead of squashing the room list.
+        var sideScroll = new ScrollContainer { HScrollEnabled = false, MinWidth = 345, MaxWidth = 345, VerticalExpand = true };
+        sideScroll.AddChild(side);
+        root.AddChild(sideScroll);
         root.AddChild(view);
         Contents.AddChild(root);
 
@@ -241,9 +323,13 @@ public sealed class DungeonEditorWindow : DefaultWindow
         _select.Pressed = tool == DungeonEditorTool.Select;
         _brush.Pressed = tool == DungeonEditorTool.Brush;
         _eraser.Pressed = tool == DungeonEditorTool.Eraser;
+        _shapeBrush.Pressed = tool == DungeonEditorTool.ShapeBrush;
+        _shapeEraser.Pressed = tool == DungeonEditorTool.ShapeEraser;
+        _shapeRect.Pressed = tool == DungeonEditorTool.ShapeRect;
+        _shapeEllipse.Pressed = tool == DungeonEditorTool.ShapeEllipse;
 
-        // Painting only makes sense with manual corridors.
-        if (tool != DungeonEditorTool.Select && _mode != DungeonEditorCorridorMode.Manual)
+        // Painting corridors only makes sense with manual corridors.
+        if (tool is DungeonEditorTool.Brush or DungeonEditorTool.Eraser && _mode != DungeonEditorCorridorMode.Manual)
             SetCorridors(DungeonEditorCorridorMode.Manual, _corridorWidth);
     }
 
@@ -289,11 +375,62 @@ public sealed class DungeonEditorWindow : DefaultWindow
         _delete.Disabled = room == null;
     }
 
+    /// <summary>Asks the server to show <paramref name="proto"/> in the side preview.</summary>
+    public void RequestPreview(string? proto)
+    {
+        OnPreview?.Invoke(proto);
+    }
+
+    /// <summary>Room currently shown in the side preview.</summary>
+    public string? PreviewRoom { get; private set; }
+
+    public bool MarkersShown => _markers.Pressed;
+
+    public void SetMarkersShown(bool shown)
+    {
+        _markers.Pressed = shown;
+        _entMan.System<MarkerSystem>().MarkersVisible = shown;
+    }
+
+    public void SetMap(MapId map)
+    {
+        Canvas.SetMap(map);
+        Preview.SetMap(map);
+    }
+
+    /// <summary>Puts marker visibility back the way it was before the editor opened.</summary>
+    public void RestoreMarkers()
+    {
+        _entMan.System<MarkerSystem>().MarkersVisible = _markersBefore;
+    }
+
+    private void UpdatePreview(DungeonEditorEuiState state)
+    {
+        PreviewRoom = state.PreviewRoom;
+        if (state.PreviewRoom != null && _proto.TryIndex<DungeonRoomPrototype>(state.PreviewRoom, out var room))
+        {
+            Preview.Show(room.ID, state.PreviewCenter, room.Size);
+            var tags = room.Tags.Count > 0 ? string.Join(", ", room.Tags.Select(t => t.Id)) : "-";
+            _previewInfo.Text = Loc.GetString("dungeon-editor-preview-info",
+                ("room", room.ID), ("x", room.Size.X), ("y", room.Size.Y), ("atlas", room.AtlasPath.FilenameWithoutExtension), ("tags", tags));
+        }
+        else
+        {
+            Preview.Show(null, state.PreviewCenter, Vector2i.One);
+            _previewInfo.Text = string.Empty;
+        }
+    }
+
     public void ApplyState(DungeonEditorEuiState state)
     {
+        UpdatePreview(state);
         Canvas.Rooms = state.Rooms;
         Canvas.Painted = state.Painted.ToHashSet();
         Canvas.Corridors = state.Corridors.ToHashSet();
+        Canvas.Shape = state.Shape.ToHashSet();
+        _shapeInfo.Text = state.Shape.Count == 0
+            ? Loc.GetString("dungeon-editor-shape-none")
+            : Loc.GetString("dungeon-editor-shape-tiles", ("tiles", state.Shape.Count));
 
         if (Canvas.Selected is { } id && state.Rooms.All(r => r.Id != id))
             Canvas.Selected = null;

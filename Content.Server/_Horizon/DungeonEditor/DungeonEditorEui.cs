@@ -36,11 +36,20 @@ public sealed class DungeonEditorEui : BaseEui
     private EntityUid? _map;
     private EntityUid? _presetGrid;
     private EntityUid? _editGrid;
+    private EntityUid? _previewGrid;
+    private string? _previewRoom;
+
+    /// <summary>The single-room preview lives far away from the layout so the two never overlap.</summary>
+    public static readonly Vector2 PreviewOffset = new(-10000f, 0f);
 
     private string? _preset;
     private int _seed;
     private readonly List<DungeonEditorRoom> _rooms = new();
     private readonly HashSet<Vector2i> _painted = new();
+    private readonly HashSet<Vector2i> _shape = new();
+
+    /// <summary>Upper bound of the drawn outline, so a station stays a sane size.</summary>
+    public const int MaxShapeTiles = 40000;
     private HashSet<Vector2i> _corridors = new();
     private DungeonEditorCorridorMode _mode = DungeonEditorCorridorMode.Auto;
     private int _width = 3;
@@ -98,10 +107,13 @@ public sealed class DungeonEditorEui : BaseEui
             Rooms = _rooms.Select(r => new DungeonEditorRoom(r.Id, r.Proto, r.Origin, r.Rotation)).ToList(),
             Painted = _painted.ToList(),
             Corridors = _corridors.ToList(),
+            Shape = _shape.ToList(),
             Mode = _mode,
             CorridorWidth = _width,
             Busy = _busy,
             Status = _status,
+            PreviewRoom = _previewRoom,
+            PreviewCenter = PreviewCenter(),
         };
     }
 
@@ -165,12 +177,35 @@ public sealed class DungeonEditorEui : BaseEui
                 _preset = null;
                 _rooms.Clear();
                 _painted.Clear();
+                _shape.Clear();
                 RecreateGrid(ref _presetGrid);
                 RebuildEditable();
                 break;
 
             case DungeonEditorGenerateMessage generate:
                 GeneratePreset(generate.Preset, generate.Seed);
+                break;
+
+            case DungeonEditorShapeMessage shape:
+                if (shape.Clear)
+                    _shape.Clear();
+
+                foreach (var tile in shape.Tiles.Take(4096))
+                {
+                    if (shape.Erase)
+                        _shape.Remove(tile);
+                    else if (_shape.Count < MaxShapeTiles)
+                        _shape.Add(tile);
+                }
+
+                _status = _shape.Count == 0
+                    ? Loc.GetString("dungeon-editor-status-shape-cleared")
+                    : Loc.GetString("dungeon-editor-status-shape", ("tiles", _shape.Count));
+                StateDirty();
+                break;
+
+            case DungeonEditorPreviewRoomMessage preview:
+                ShowPreview(preview.Proto);
                 break;
 
             case DungeonEditorApplyMessage apply:
@@ -188,6 +223,45 @@ public sealed class DungeonEditorEui : BaseEui
             _entMan.DeleteEntity(grid.Value);
 
         grid = _mapManager.CreateGridEntity(_entMan.GetComponent<MapComponent>(_map.Value).MapId).Owner;
+    }
+
+    /// <summary>
+    /// Spawns one atlas room on its own grid so the admin sees what is inside it before placing it.
+    /// </summary>
+    private void ShowPreview(string? proto)
+    {
+        if (proto != null && !_proto.HasIndex<DungeonRoomPrototype>(proto))
+            return;
+
+        if (proto == _previewRoom && _previewGrid != null)
+            return;
+
+        _previewRoom = proto;
+
+        if (_previewGrid != null)
+        {
+            _entMan.DeleteEntity(_previewGrid.Value);
+            _previewGrid = null;
+        }
+
+        if (proto != null && _map != null)
+        {
+            RecreateGrid(ref _previewGrid);
+            var gridUid = _previewGrid!.Value;
+            _transform.SetWorldPosition(gridUid, PreviewOffset);
+            _editor.BuildRooms(gridUid, _entMan.GetComponent<MapGridComponent>(gridUid),
+                new[] { new DungeonEditorRoom(0, proto, Vector2i.Zero, 0) }, Vector2i.Zero);
+        }
+
+        StateDirty();
+    }
+
+    private Vector2 PreviewCenter()
+    {
+        if (_previewRoom == null || !_proto.TryIndex<DungeonRoomPrototype>(_previewRoom, out var room))
+            return PreviewOffset;
+
+        return PreviewOffset + (Vector2) room.Size / 2f;
     }
 
     /// <summary>
@@ -231,8 +305,15 @@ public sealed class DungeonEditorEui : BaseEui
 
         try
         {
-            await _editor.GeneratePreset(gridUid, _entMan.GetComponent<MapGridComponent>(gridUid), preset, seed, Vector2i.Zero);
+            var shaped = _shape.Count > 0 && _editor.SupportsShape(preset);
+            await _editor.GeneratePreset(gridUid, _entMan.GetComponent<MapGridComponent>(gridUid), preset, seed, Vector2i.Zero,
+                shaped ? _shape : null);
             _status = Loc.GetString("dungeon-editor-status-generated", ("preset", preset), ("seed", seed));
+
+            if (shaped)
+                _status += "\n" + Loc.GetString("dungeon-editor-status-shaped", ("tiles", _shape.Count));
+            else if (_shape.Count > 0)
+                _status += "\n" + Loc.GetString("dungeon-editor-status-shape-unsupported");
         }
         catch (Exception e)
         {
@@ -294,7 +375,8 @@ public sealed class DungeonEditorEui : BaseEui
         try
         {
             await _editor.Build(gridUid, _entMan.GetComponent<MapGridComponent>(gridUid), _preset, _seed, _rooms,
-                _mode, _width, _painted, Vector2i.Zero);
+                _mode, _width, _painted, Vector2i.Zero,
+                _preset != null && _shape.Count > 0 && _editor.SupportsShape(_preset) ? _shape : null);
             _status = Loc.GetString("dungeon-editor-status-applied");
             _sawmill.Info($"{Player.Name} built a dungeon from the editor ({_rooms.Count} rooms, preset {_preset ?? "none"})");
         }

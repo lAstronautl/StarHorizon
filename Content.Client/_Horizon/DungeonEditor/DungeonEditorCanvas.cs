@@ -18,6 +18,14 @@ public enum DungeonEditorTool : byte
     Select,
     Brush,
     Eraser,
+
+    /// <summary>Draws the station outline with a round brush of <see cref="DungeonEditorCanvas.BrushRadius"/>.</summary>
+    ShapeBrush,
+    ShapeEraser,
+
+    /// <summary>Drag to add a filled rectangle / ellipse to the outline.</summary>
+    ShapeRect,
+    ShapeEllipse,
 }
 
 /// <summary>
@@ -38,12 +46,20 @@ public sealed class DungeonEditorCanvas : Control
     public List<DungeonEditorRoom> Rooms = new();
     public HashSet<Vector2i> Painted = new();
     public HashSet<Vector2i> Corridors = new();
+    public HashSet<Vector2i> Shape = new();
+
+    /// <summary>Radius in tiles of the outline brush/eraser (0 = one tile).</summary>
+    public int BrushRadius = 2;
     public int? Selected;
+
+    /// <summary>Draw corridor/painted tiles and room frames over the sprites.</summary>
+    public bool ShowOutlines = true;
 
     public event Action<string, Vector2i, int>? OnPlace;
     public event Action<int, Vector2i, int>? OnMove;
     public event Action<int?>? OnSelect;
     public event Action<List<Vector2i>, bool>? OnPaint;
+    public event Action<List<Vector2i>, bool>? OnShape;
     public event Action? OnFrame;
 
     /// <summary>Room from the list that follows the cursor until dropped.</summary>
@@ -62,6 +78,66 @@ public sealed class DungeonEditorCanvas : Control
 
     private readonly HashSet<Vector2i> _stroke = new();
     private bool _painting;
+
+    /// <summary>Start corner of a rectangle/ellipse being dragged out.</summary>
+    private Vector2i? _figureStart;
+
+    private bool ShapeTool => Tool is DungeonEditorTool.ShapeBrush or DungeonEditorTool.ShapeEraser
+        or DungeonEditorTool.ShapeRect or DungeonEditorTool.ShapeEllipse;
+
+    private bool Erasing => Tool is DungeonEditorTool.Eraser or DungeonEditorTool.ShapeEraser;
+
+    /// <summary>Tiles one dab of the current paint tool covers around <paramref name="center"/>.</summary>
+    private IEnumerable<Vector2i> Dab(Vector2i center)
+    {
+        if (Tool is not (DungeonEditorTool.ShapeBrush or DungeonEditorTool.ShapeEraser) || BrushRadius <= 0)
+        {
+            yield return center;
+            yield break;
+        }
+
+        var r = BrushRadius;
+
+        for (var x = -r; x <= r; x++)
+        {
+            for (var y = -r; y <= r; y++)
+            {
+                if (x * x + y * y <= r * r + r)
+                    yield return center + new Vector2i(x, y);
+            }
+        }
+    }
+
+    /// <summary>Filled rectangle or ellipse between two corners.</summary>
+    public static List<Vector2i> Figure(Vector2i a, Vector2i b, bool ellipse)
+    {
+        var min = Vector2i.ComponentMin(a, b);
+        var max = Vector2i.ComponentMax(a, b);
+        var tiles = new List<Vector2i>();
+        var cx = (min.X + max.X + 1) / 2f;
+        var cy = (min.Y + max.Y + 1) / 2f;
+        var rx = (max.X - min.X + 1) / 2f;
+        var ry = (max.Y - min.Y + 1) / 2f;
+
+        for (var x = min.X; x <= max.X; x++)
+        {
+            for (var y = min.Y; y <= max.Y; y++)
+            {
+                if (ellipse)
+                {
+                    var u = (x + 0.5f - cx) / rx;
+                    var v = (y + 0.5f - cy) / ry;
+
+                    if (u * u + v * v > 1f)
+                        continue;
+                }
+
+                tiles.Add(new Vector2i(x, y));
+            }
+        }
+
+        return tiles;
+    }
 
     private bool _hovering;
     private Vector2i _hoverTile;
@@ -199,9 +275,16 @@ public sealed class DungeonEditorCanvas : Control
 
             case DungeonEditorTool.Brush:
             case DungeonEditorTool.Eraser:
+            case DungeonEditorTool.ShapeBrush:
+            case DungeonEditorTool.ShapeEraser:
                 _painting = true;
                 _stroke.Clear();
-                _stroke.Add(tile.Value);
+                _stroke.UnionWith(Dab(tile.Value));
+                break;
+
+            case DungeonEditorTool.ShapeRect:
+            case DungeonEditorTool.ShapeEllipse:
+                _figureStart = tile.Value;
                 break;
         }
     }
@@ -239,13 +322,41 @@ public sealed class DungeonEditorCanvas : Control
         {
             _painting = false;
 
-            if (Tool == DungeonEditorTool.Eraser)
-                Painted.ExceptWith(_stroke);
+            if (ShapeTool)
+            {
+                SendShape(_stroke.ToList(), Erasing);
+            }
             else
-                Painted.UnionWith(_stroke);
+            {
+                if (Erasing)
+                    Painted.ExceptWith(_stroke);
+                else
+                    Painted.UnionWith(_stroke);
 
-            OnPaint?.Invoke(_stroke.ToList(), Tool == DungeonEditorTool.Eraser);
+                OnPaint?.Invoke(_stroke.ToList(), Erasing);
+            }
+
             _stroke.Clear();
+        }
+
+        if (_figureStart is { } start)
+        {
+            _figureStart = null;
+            SendShape(Figure(start, _hoverTile, Tool == DungeonEditorTool.ShapeEllipse), false);
+        }
+    }
+
+    /// <summary>Applies outline tiles locally right away and sends them in chunks the server accepts.</summary>
+    private void SendShape(List<Vector2i> tiles, bool erase)
+    {
+        if (erase)
+            Shape.ExceptWith(tiles);
+        else
+            Shape.UnionWith(tiles);
+
+        for (var i = 0; i < tiles.Count; i += 4000)
+        {
+            OnShape?.Invoke(tiles.GetRange(i, Math.Min(4000, tiles.Count - i)), erase);
         }
     }
 
@@ -281,7 +392,7 @@ public sealed class DungeonEditorCanvas : Control
             _hoverTile = tile;
 
             if (_painting)
-                _stroke.Add(tile);
+                _stroke.UnionWith(Dab(tile));
         }
     }
 
@@ -337,19 +448,44 @@ public sealed class DungeonEditorCanvas : Control
             return new UIBox2(Vector2.Min(a, b), Vector2.Max(a, b));
         }
 
-        foreach (var tile in Corridors)
+        // Station outline: always drawn while it is being edited, otherwise with the other outlines.
+        if (ShowOutlines || ShapeTool)
         {
-            handle.DrawRect(TileBox(tile, Vector2i.One), Color.SkyBlue.WithAlpha(0.12f));
+            var visible = new UIBox2(Vector2.Zero, PixelSize);
+
+            foreach (var tile in Shape)
+            {
+                var box = TileBox(tile, Vector2i.One);
+
+                if (visible.Intersects(box))
+                    handle.DrawRect(box, Color.MediumPurple.WithAlpha(0.22f));
+            }
         }
 
-        foreach (var tile in Painted)
+        if (_figureStart is { } figureStart && _hovering)
         {
-            handle.DrawRect(TileBox(tile, Vector2i.One), Color.Yellow.WithAlpha(0.25f));
+            foreach (var tile in Figure(figureStart, _hoverTile, Tool == DungeonEditorTool.ShapeEllipse))
+            {
+                handle.DrawRect(TileBox(tile, Vector2i.One), Color.Violet.WithAlpha(0.35f));
+            }
+        }
+
+        if (ShowOutlines)
+        {
+            foreach (var tile in Corridors)
+            {
+                handle.DrawRect(TileBox(tile, Vector2i.One), Color.SkyBlue.WithAlpha(0.12f));
+            }
+
+            foreach (var tile in Painted)
+            {
+                handle.DrawRect(TileBox(tile, Vector2i.One), Color.Yellow.WithAlpha(0.25f));
+            }
         }
 
         foreach (var tile in _stroke)
         {
-            var color = Tool == DungeonEditorTool.Eraser ? Color.Red : Color.Yellow;
+            var color = Erasing ? Color.Red : ShapeTool ? Color.Violet : Color.Yellow;
             handle.DrawRect(TileBox(tile, Vector2i.One), color.WithAlpha(0.4f));
         }
 
@@ -358,6 +494,11 @@ public sealed class DungeonEditorCanvas : Control
             var size = DungeonEditorRoom.Footprint(RoomSize(room.Proto), room.Rotation);
             var box = TileBox(room.Origin, size);
             var selected = room.Id == Selected;
+
+            // Without outlines only the selected room keeps its frame, so it is still clear what is picked.
+            if (!ShowOutlines && !selected)
+                continue;
+
             handle.DrawRect(box, (selected ? Color.Orange : Color.LimeGreen).WithAlpha(selected ? 0.9f : 0.6f), false);
             handle.DrawString(font, box.TopLeft + new Vector2(3, 2), room.Proto, Color.White);
         }
@@ -389,7 +530,10 @@ public sealed class DungeonEditorCanvas : Control
         }
         else if (_hovering && Tool != DungeonEditorTool.Select)
         {
-            handle.DrawRect(TileBox(_hoverTile, Vector2i.One), Color.White.WithAlpha(0.3f), false);
+            foreach (var tile in Dab(_hoverTile))
+            {
+                handle.DrawRect(TileBox(tile, Vector2i.One), Color.White.WithAlpha(0.3f), false);
+            }
         }
     }
 }

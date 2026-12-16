@@ -5,6 +5,8 @@ using Content.Server.Procedural;
 using Content.Shared._Horizon.DungeonEditor;
 using Content.Shared.Maps;
 using Content.Shared.Procedural;
+using Content.Shared.Procedural.DungeonGenerators;
+using Robust.Shared.Serialization.Manager;
 using Robust.Server.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -24,6 +26,7 @@ public sealed class DungeonEditorSystem : EntitySystem
     [Dependency] private readonly SharedMapSystem _maps = default!;
     [Dependency] private readonly SharedTransformSystem _transform = default!;
     [Dependency] private readonly GridFixtureSystem _gridFixture = default!;
+    [Dependency] private readonly ISerializationManager _serialization = default!;
 
     public static readonly EntProtoId CorridorWall = "WallSolid";
     public static readonly EntProtoId CorridorDoor = "Airlock";
@@ -43,10 +46,58 @@ public sealed class DungeonEditorSystem : EntitySystem
     /// <summary>
     /// Generates a dungeon config on the grid (the "preset" an editor layout can start from).
     /// </summary>
-    public Task<List<Dungeon>> GeneratePreset(EntityUid gridUid, MapGridComponent grid, string preset, int seed, Vector2i offset)
+    public Task<List<Dungeon>> GeneratePreset(EntityUid gridUid, MapGridComponent grid, string preset, int seed, Vector2i offset,
+        IReadOnlyCollection<Vector2i>? shape = null)
     {
-        var config = _proto.Index<DungeonConfigPrototype>(preset);
+        DungeonConfig config = _proto.Index<DungeonConfigPrototype>(preset);
+
+        if (shape is { Count: > 0 })
+            config = WithShape(config, shape, offset);
+
         return _dungeon.GenerateDungeonAsync(config, preset, gridUid, grid, offset, seed);
+    }
+
+    /// <summary>
+    /// True if the preset builds a station with corridors, i.e. it can be cut to a drawn outline.
+    /// </summary>
+    public bool SupportsShape(string preset)
+    {
+        return _proto.TryIndex<DungeonConfigPrototype>(preset, out var config)
+               && config.Layers.Any(l => l is BspRoomDunGen { CorridorWidth: > 0 });
+    }
+
+    /// <summary>
+    /// Copy of the config whose station generators (<see cref="BspRoomDunGen"/> in corridor mode) are cut to the
+    /// drawn outline instead of their random shapes. Shape tiles are in grid coordinates, the mask is relative to
+    /// <paramref name="offset"/> (where the dungeon is generated).
+    /// </summary>
+    public DungeonConfig WithShape(DungeonConfig source, IEnumerable<Vector2i> shape, Vector2i offset)
+    {
+        var mask = shape.Select(t => t - offset).ToList();
+        var copy = new DungeonConfig
+        {
+            ReserveTiles = source.ReserveTiles,
+            MinCount = source.MinCount,
+            MaxCount = source.MaxCount,
+            MinOffset = 0,
+            MaxOffset = 0,
+        };
+
+        foreach (var layer in source.Layers)
+        {
+            if (layer is BspRoomDunGen { CorridorWidth: > 0 } bsp)
+            {
+                var gen = _serialization.CreateCopy(bsp, notNullableOverride: true);
+                gen.Mask = mask;
+                copy.Layers.Add(gen);
+            }
+            else
+            {
+                copy.Layers.Add(layer);
+            }
+        }
+
+        return copy;
     }
 
     /// <summary>
@@ -296,10 +347,11 @@ public sealed class DungeonEditorSystem : EntitySystem
         DungeonEditorCorridorMode mode,
         int width,
         IEnumerable<Vector2i> painted,
-        Vector2i offset)
+        Vector2i offset,
+        IReadOnlyCollection<Vector2i>? shape = null)
     {
         if (preset != null)
-            await GeneratePreset(gridUid, grid, preset, seed, offset);
+            await GeneratePreset(gridUid, grid, preset, seed, offset, shape);
 
         BuildRooms(gridUid, grid, rooms, offset);
         var (corridor, doors) = PlanCorridors(rooms, mode, width, painted);
