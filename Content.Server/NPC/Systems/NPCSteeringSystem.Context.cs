@@ -269,7 +269,9 @@ public sealed partial class NPCSteeringSystem
 
                     if (needsDoAfter && body.LinearVelocity.LengthSquared() > 0.01f)
                     {
-                        return true;
+                        // Horizon: actually stand still (false = zero input), otherwise leftover interest from
+                        // previous ticks keeps pushing us around and we never come to a stop.
+                        return false;
                     }
 
                     status = TryHandleFlags(uid, steering, node);
@@ -288,7 +290,9 @@ public sealed partial class NPCSteeringSystem
                         return false;
                     case SteeringObstacleStatus.Continuing:
                         CheckPath(uid, steering, xform, needsPath, targetDistance);
-                        return true;
+                        // Horizon: stand still while climbing / prying / smashing. Leftover interest from previous
+                        // ticks used to make the NPC drift away, which cancels BreakOnMove do-afters (e.g. climbing).
+                        return false;
                     default:
                         throw new ArgumentOutOfRangeException();
                 }

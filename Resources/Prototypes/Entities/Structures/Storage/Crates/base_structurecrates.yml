@@ -25,6 +25,8 @@
     - state: paper
       sprite: Structures/Storage/Crates/labels.rsi
       map: ["enum.PaperLabelVisuals.Layer"]
+  - type: Climbable # Horizon: hostile NPCs climb over closet/crate barricades instead of getting stuck
+    npcOnly: true
   - type: InteractionOutline
   - type: Physics
   - type: Fixtures

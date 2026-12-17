@@ -1,11 +1,16 @@
+using System.Linq;
 using System.Numerics;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
+using Content.Server.NPC;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._Horizon.CCVar;
+using Content.Shared.Climbing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.NPC.Systems;
+using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -15,19 +20,67 @@ using Robust.Shared.Maths;
 namespace Content.IntegrationTests.Tests.NPC;
 
 /// <summary>
-/// Horizon: hostile NPCs must get through dynamic (unanchored) obstacles such as lockers or unanchored girders
-/// (by smashing or climbing) when those are the only way to their target. Otherwise a player can barricade himself with closets
-/// and be completely safe from mobs.
+/// Horizon: hostile NPCs must get through dynamic (unanchored) obstacles such as lockers, crates or unanchored girders
+/// (by climbing over or smashing them) when those are the only way to their target. Otherwise a player can
+/// barricade himself and be completely safe from mobs.
 /// </summary>
 [TestFixture]
 public sealed class NPCSmashDynamicObstacleTest
 {
     private const int MaxSeconds = 90;
 
+    /// <summary>
+    /// Mob with NavClimb and its normal damage climbs over the barricade.
+    /// </summary>
     [TestCase("LockerSteel", false)]
     [TestCase("ClosetEmergency", false)]
+    [TestCase("CrateGenericSteel", false)]
     [TestCase("Girder", true)]
-    public async Task HostileGetsThroughBarricade(string obstacleProto, bool unanchor)
+    public async Task HostileClimbsOverBarricade(string obstacleProto, bool unanchor)
+    {
+        await RunBarricade(obstacleProto, unanchor, canClimb: true);
+    }
+
+    /// <summary>
+    /// Mob that can't climb has to smash its way through instead.
+    /// </summary>
+    [TestCase("LockerSteel")]
+    [TestCase("ClosetEmergency")]
+    public async Task HostileSmashesBarricade(string obstacleProto)
+    {
+        await RunBarricade(obstacleProto, unanchor: false, canClimb: false);
+    }
+
+    /// <summary>
+    /// Lockers and crates are only climbable for NPCs, players don't get the climb verb.
+    /// </summary>
+    [Test]
+    public async Task PlayersCannotClimbLockers()
+    {
+        var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var user = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            var climbText = server.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().GetString("comp-climbable-verb-climb");
+
+            foreach (var proto in new[] { "LockerSteel", "CrateGenericSteel" })
+            {
+                var obstacle = entMan.SpawnEntity(proto, map.GridCoords.Offset(new Vector2(0.5f, 0f)));
+                Assert.That(entMan.GetComponent<ClimbableComponent>(obstacle).NpcOnly, Is.True, proto);
+
+                var verbs = entMan.System<SharedVerbSystem>().GetLocalVerbs(obstacle, user, typeof(AlternativeVerb));
+                Assert.That(verbs.Any(v => v.Text == climbText), Is.False, $"Players can climb {proto}");
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    private static async Task RunBarricade(string obstacleProto, bool unanchor, bool canClimb)
     {
         var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -85,29 +138,46 @@ public sealed class NPCSmashDynamicObstacleTest
                 "Test expects the obstacle to be a dynamic (unanchored) entity");
 
             npc = entMan.SpawnEntity("MobXeno", Coords(7, 0));
-            // This test is about the AI, not balance: make sure each hit actually gets through the
-            // locker's flat damage reduction (StructuralMetallic eats 10 of each brute type per hit).
-            entMan.GetComponent<MeleeWeaponComponent>(npc).Damage =
-                new DamageSpecifier(server.ProtoMan.Index<DamageTypePrototype>("Blunt"), 40);
+
+            if (!canClimb)
+            {
+                entMan.GetComponent<HTNComponent>(npc).Blackboard.SetValue(NPCBlackboard.NavClimb, false);
+
+                // This case is about the AI, not balance: make sure each hit actually gets through the
+                // locker's flat damage reduction (StructuralMetallic eats 10 of each brute type per hit).
+                entMan.GetComponent<MeleeWeaponComponent>(npc).Damage =
+                    new DamageSpecifier(server.ProtoMan.Index<DamageTypePrototype>("Blunt"), 40);
+            }
+
             entMan.System<NPCSystem>().WakeNPC(npc);
         });
 
         var damageable = entMan.GetComponent<DamageableComponent>(target);
-        var passed = false;
+        var smashed = false;
+        var hit = false;
 
-        // Either the barricade is gone, or the NPC got to the target some other way (e.g. climbed over it).
-        for (var i = 0; i < MaxSeconds && !passed; i++)
+        for (var i = 0; i < MaxSeconds && !smashed && !hit; i++)
         {
             await server.WaitRunTicks(30);
-            passed = entMan.Deleted(obstacle) ||
-                     damageable.Damage.DamageDict.TryGetValue("Blunt", out var blunt) && blunt > 0;
+            smashed = entMan.Deleted(obstacle);
+            hit = damageable.Damage.DamageDict.TryGetValue("Blunt", out var blunt) && blunt > 0;
         }
 
         await server.WaitAssertion(() =>
         {
             var npcPos = entMan.GetComponent<TransformComponent>(npc).Coordinates.Position;
-            Assert.That(passed, Is.True,
-                $"Hostile NPC did not get through the {obstacleProto} barricade in {MaxSeconds}s (npc at {npcPos})");
+
+            if (canClimb)
+            {
+                Assert.That(hit, Is.True,
+                    $"Hostile NPC did not get over the {obstacleProto} barricade in {MaxSeconds}s (npc at {npcPos})");
+                Assert.That(smashed, Is.False, $"NPC was expected to climb over the {obstacleProto}, not smash it");
+            }
+            else
+            {
+                Assert.That(smashed, Is.True,
+                    $"Hostile NPC did not smash the {obstacleProto} barricade in {MaxSeconds}s (npc at {npcPos})");
+            }
         });
 
         await server.WaitPost(() => server.CfgMan.SetCVar(HorizonCCVars.NpcPauseWhenNoPlayersInRange, true));

@@ -131,82 +131,89 @@ public sealed partial class NPCSteeringSystem
                 if (obstacleEnts.Count == 0)
                     return SteeringObstacleStatus.Completed;
             }
-            // Try climbing obstacles
-            else if ((component.Flags & PathFlags.Climbing) != 0x0 && isClimbable)
+            else
             {
-                if (TryComp<ClimbingComponent>(uid, out var climbing))
+                // Try climbing obstacles
+                if ((component.Flags & PathFlags.Climbing) != 0x0 && isClimbable)
                 {
-                    if (climbing.IsClimbing)
+                    if (TryComp<ClimbingComponent>(uid, out var climbing))
                     {
-                        return SteeringObstacleStatus.Completed;
-                    }
-                    else if (climbing.NextTransition != null)
-                    {
-                        return SteeringObstacleStatus.Continuing;
-                    }
-
-                    var climbableQuery = GetEntityQuery<ClimbableComponent>();
-
-                    // Get the relevant obstacle
-                    foreach (var ent in obstacleEnts)
-                    {
-                        if (climbableQuery.TryGetComponent(ent, out var table) &&
-                            _climb.CanVault(table, uid, uid, out _) &&
-                            _climb.TryClimb(uid, uid, ent, out id, table, climbing))
+                        if (climbing.IsClimbing)
                         {
-                            component.DoAfterId = id;
+                            return SteeringObstacleStatus.Completed;
+                        }
+                        else if (climbing.NextTransition != null)
+                        {
                             return SteeringObstacleStatus.Continuing;
                         }
+
+                        var climbableQuery = GetEntityQuery<ClimbableComponent>();
+
+                        // Get the relevant obstacle
+                        foreach (var ent in obstacleEnts)
+                        {
+                            if (climbableQuery.TryGetComponent(ent, out var table) &&
+                                _climb.CanVault(table, uid, uid, out _) &&
+                                _climb.TryClimb(uid, uid, ent, out id, table, climbing))
+                            {
+                                component.DoAfterId = id;
+                                return SteeringObstacleStatus.Continuing;
+                            }
+                        }
                     }
+
+                    if (obstacleEnts.Count == 0)
+                        return SteeringObstacleStatus.Completed;
+
+                    // Horizon: couldn't climb it (no hands, blocked...), fall through and try to smash it instead
+                    // of giving up on the path. Lockers and crates are climbable for NPCs now, so this matters.
                 }
 
-                if (obstacleEnts.Count == 0)
-                    return SteeringObstacleStatus.Completed;
-            }
-            // Try smashing obstacles.
-            else if ((component.Flags & PathFlags.Smashing) != 0x0)
-            {
-                // Horizon-Start: obstacle is already gone (destroyed or pushed away) so just keep walking.
-                if (obstacleEnts.Count == 0)
-                    return SteeringObstacleStatus.Completed;
-
-                if (!_melee.TryGetWeapon(uid, out _, out var meleeWeapon) ||
-                    !TryComp<CombatModeComponent>(uid, out var combatMode))
+                // Try smashing obstacles.
+                if ((component.Flags & PathFlags.Smashing) != 0x0)
                 {
-                    return SteeringObstacleStatus.Failed;
-                }
+                    // Horizon-Start: obstacle is already gone (destroyed or pushed away) so just keep walking.
+                    if (obstacleEnts.Count == 0)
+                        return SteeringObstacleStatus.Completed;
 
-                // Weapon is still on cooldown between swings: keep smashing instead of giving up on the path.
-                if (meleeWeapon.NextAttack > _timing.CurTime)
-                    return SteeringObstacleStatus.Continuing;
-                // Horizon-End
-
-                _combat.SetInCombatMode(uid, true, combatMode);
-                var destructibleQuery = GetEntityQuery<DestructibleComponent>();
-
-                // TODO: This is a hack around grilles and windows.
-                // Horizon-Start
-                System.Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(obstacleEnts));
-                // Horizon-End
-                var attackResult = false;
-
-                foreach (var ent in obstacleEnts)
-                {
-                    // TODO: Validate we can damage it
-                    if (destructibleQuery.HasComponent(ent))
+                    if (!_melee.TryGetWeapon(uid, out _, out var meleeWeapon) ||
+                        !TryComp<CombatModeComponent>(uid, out var combatMode))
                     {
-                        attackResult = _melee.AttemptLightAttack(uid, uid, meleeWeapon, ent);
-                        break;
+                        return SteeringObstacleStatus.Failed;
                     }
+
+                    // Weapon is still on cooldown between swings: keep smashing instead of giving up on the path.
+                    if (meleeWeapon.NextAttack > _timing.CurTime)
+                        return SteeringObstacleStatus.Continuing;
+                    // Horizon-End
+
+                    _combat.SetInCombatMode(uid, true, combatMode);
+                    var destructibleQuery = GetEntityQuery<DestructibleComponent>();
+
+                    // TODO: This is a hack around grilles and windows.
+                    // Horizon-Start
+                    System.Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(obstacleEnts));
+                    // Horizon-End
+                    var attackResult = false;
+
+                    foreach (var ent in obstacleEnts)
+                    {
+                        // TODO: Validate we can damage it
+                        if (destructibleQuery.HasComponent(ent))
+                        {
+                            attackResult = _melee.AttemptLightAttack(uid, uid, meleeWeapon, ent);
+                            break;
+                        }
+                    }
+
+                    _combat.SetInCombatMode(uid, false, combatMode);
+
+                    // Blocked or the likes?
+                    if (!attackResult)
+                        return SteeringObstacleStatus.Failed;
+
+                    return SteeringObstacleStatus.Continuing;
                 }
-
-                _combat.SetInCombatMode(uid, false, combatMode);
-
-                // Blocked or the likes?
-                if (!attackResult)
-                    return SteeringObstacleStatus.Failed;
-
-                return SteeringObstacleStatus.Continuing;
             }
 
             return SteeringObstacleStatus.Failed;

@@ -149,7 +149,7 @@ public sealed partial class ClimbSystem : VirtualController
 
     private void OnCanDragDropOn(EntityUid uid, ClimbableComponent component, ref CanDropTargetEvent args)
     {
-        if (args.Handled || !component.Vaultable)
+        if (args.Handled || !component.Vaultable || component.NpcOnly) // Horizon: NpcOnly
             return;
 
         // If already climbing then don't show outlines.
@@ -170,7 +170,7 @@ public sealed partial class ClimbSystem : VirtualController
 
     private void AddClimbableVerb(EntityUid uid, ClimbableComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
-        if (!args.CanAccess || !args.CanInteract || !_actionBlockerSystem.CanMove(args.User) || !component.Vaultable)
+        if (!args.CanAccess || !args.CanInteract || !_actionBlockerSystem.CanMove(args.User) || !component.Vaultable || component.NpcOnly) // Horizon: NpcOnly
             return;
 
         if (!TryComp(args.User, out ClimbingComponent? climbingComponent) || climbingComponent.IsClimbing || !climbingComponent.CanClimb)
@@ -189,7 +189,7 @@ public sealed partial class ClimbSystem : VirtualController
 
     private void OnClimbableDragDrop(EntityUid uid, ClimbableComponent component, ref DragDropTargetEvent args)
     {
-        if (args.Handled)
+        if (args.Handled || component.NpcOnly) // Horizon: NpcOnly
             return;
 
         args.Handled = TryClimb(args.User, args.Dragged, uid, out _, component); // Frontier
