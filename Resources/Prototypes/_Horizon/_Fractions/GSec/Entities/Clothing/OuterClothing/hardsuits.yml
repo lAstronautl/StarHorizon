@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ClothingOuterEVASuitBase, BaseC2Contraband, ContrabandClothing] # Frontier: added BaseC3SyndicateContraband, ContrabandClothing as parent
+  parent: [ClothingOuterEVASuitBase, BaseC1Contraband, ContrabandClothing] # Frontier: added BaseC3SyndicateContraband, ContrabandClothing as parent
   id: ClothingOuterEVASuitGSec
   name: скафандр EVA Горлекс
   description: "Проверенное решение для защиты от невзгод космоса и вражеского огня"
@@ -23,7 +23,6 @@
   - type: Tag
     tags:
     - SuitEVA
-    - MonkeyWearable
     - WhitelistChameleon
   - type: StaticPrice
     price: 5000 # 2000 for Helmet
@@ -99,7 +98,6 @@
         Heat: 0.5
         Radiation: 0.5
         Caustic: 0.5
-        Bleed: 0.5
         Poison: 0.5
   - type: ClothingSpeedModifier
     walkModifier: 0.9
@@ -142,7 +140,6 @@
         Heat: 0.4
         Radiation: 0.25
         Caustic: 0.4
-        Bleed: 0.6
   - type: ClothingSpeedModifier
     walkModifier: 0.9
     sprintModifier: 0.9

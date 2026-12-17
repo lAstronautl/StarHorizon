@@ -196,7 +196,7 @@
    ClothingUnderwearBottomBoxersGSec: 2
    ClothingUnderwearBottomPantiesGSec: 2
    ClothingUnderwearSocksNormGSec: 2
-   ClothingUnderwearSocksTighGSec: 2
+   ClothingUnderwearSocksThighGSec: 2
 
   emaggedInventory:
    ClothingNeckScarfStripedSyndieRed: 2
@@ -223,7 +223,6 @@
    ClothingMaskGasAgent: 4
 
    ClothingEyesHudGSecBallistic: 5
-   ClothingEyesHudGSec: 2
 
    ClothingOuterVestWebMercenary: 3
    ClothingOuterVestWebMercenaryBlack: 3

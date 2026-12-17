@@ -36,6 +36,7 @@
   category: NFEngineering
   entries:
   - item: CableApcStack
+    tag: CableCoil
     amount: 8
 
 - type: stationOrder
@@ -43,7 +44,7 @@
   description: station-order-description-grenades
   category: NFArsenalMercenary
   entries:
-  - item: GrenadeFrag
+  - item: NFGrenadeFlash
     amount: 4
 
 - type: stationOrder
@@ -82,6 +83,7 @@
   - item: LightBulb
     amount: 20
   - item: CableApcStack
+    tag: CableCoil
     amount: 10
 
 - type: stationOrder
@@ -90,12 +92,16 @@
   category: NFEngineering
   entries:
   - item: Wrench
+    tag: Wrench
     amount: 4
   - item: Screwdriver
+    tag: Screwdriver
     amount: 4
   - item: Crowbar
+    tag: Crowbar
     amount: 4
   - item: Wirecutter
+    tag: Wirecutter
     amount: 4
 
 - type: stationOrder
@@ -103,9 +109,9 @@
   description: station-order-description-gas-canisters
   category: NFEngineering
   entries:
-  - item: OxygenTank
+  - item: OxygenTankFilled
     amount: 8
-  - item: FuelTankFirethrower
+  - item: NitrogenTankFilled
     amount: 4
 
 - type: stationOrder
@@ -114,8 +120,10 @@
   category: NFEngineering
   entries:
   - item: Multitool
+    tag: Multitool
     amount: 6
   - item: Wirecutter
+    tag: Wirecutter
     amount: 6
 
 - type: stationOrder
@@ -126,6 +134,7 @@
   - item: ToolboxElectricalFilled
     amount: 6
   - item: CableApcStack
+    tag: CableCoil
     amount: 15
   - item: LightBulb
     amount: 10
@@ -138,8 +147,10 @@
   category: NFArsenalMercenary
   entries:
   - item: NFMagazinePistol35
+    tag: NFMagazinePistol35
     amount: 8
   - item: NFMagazinePistol45
+    tag: NFMagazinePistol45
     amount: 6
 
 - type: stationOrder
@@ -148,8 +159,10 @@
   category: NFArsenalMercenary
   entries:
   - item: NFMagazineRifle20
+    tag: NFMagazineRifle20
     amount: 6
   - item: NFMagazineRifle30
+    tag: NFMagazineRifle30
     amount: 6
 
 - type: stationOrder
@@ -169,7 +182,7 @@
   entries:
   - item: Handcuffs
     amount: 8
-  - item: WeaponTaser
+  - item: Stunbaton
     amount: 3
 
 - type: stationOrder
@@ -177,11 +190,11 @@
   description: station-order-description-grenade-cache
   category: NFArsenalMercenary
   entries:
-  - item: ExGrenade
+  - item: NFGrenadeEMP
     amount: 5
   - item: GrenadeFlashBang
     amount: 5
-  - item: MagazineGrenadeFrag
+  - item: NFGrenadeFlash
     amount: 3
 
 - type: stationOrder
@@ -190,8 +203,10 @@
   category: NFArsenalMercenary
   entries:
   - item: NFMagazineSubMachineGun35
+    tag: NFMagazineSubMachineGunPistol35
     amount: 6
-  - item: NFMagazineSubMachineGun45
+  - item: NFMagazineSubMachineGunTopMounted35Empty
+    tag: NFMagazineSubMachineGunTopMountedPistol35
     amount: 4
 
 # Science - bulk/varied orders
@@ -203,7 +218,8 @@
   entries:
   - item: PillCanister
     amount: 8
-  - item: PillBicaridine
+  - item: Pill
+    component: Pill
     amount: 20
 
 - type: stationOrder
@@ -232,7 +248,7 @@
   category: NFScience
   entries:
   - item: AnomalyCoreBluespace
-    amount: 8
+    amount: 4 
 
 - type: stationOrder
   id: StationOrderSyringeGunAmmo
@@ -300,10 +316,13 @@
   category: NFService
   entries:
   - item: Brutepack
+    tag: Brutepack
     amount: 8
   - item: Ointment
+    tag: Ointment
     amount: 8
   - item: Gauze
+    tag: Gauze
     amount: 10
 
 - type: stationOrder
@@ -315,7 +334,7 @@
     amount: 5
   - item: PlushieLizard
     amount: 5
-  - item: PlushieGhost
+  - item: PlushieMoth
     amount: 5
 
 - type: stationOrder
@@ -334,7 +353,7 @@
 
 - type: stationOrder
   id: StationOrderScienceNFTreasureTrophyXenoQueen
-  description: Ученым необходим материал для исследований.
+  description: station-order-station-order-science-nf-treasure-trophy-xeno-queen-description
   category: NFScience
   entries:
   - item: NFTreasureTrophyXenoQueen
@@ -342,7 +361,7 @@
 
 - type: stationOrder
   id: StationOrderScienceLaserAnCoGun
-  description: Ученые решили занятся обратной инженерией, и им требуется ценный экземпляр.
+  description: station-order-station-order-science-laser-an-co-gun-description
   category: NFScience
   entries:
   - item: LaserAnCoGun
@@ -350,7 +369,7 @@
 
 - type: stationOrder
   id: StationOrderScienceMobCockroach
-  description: Ученые захотели себе таракана на радио-управлении.
+  description: station-order-station-order-science-mob-cockroach-description
   category: NFScience
   entries:
   - item: MobCockroach
@@ -358,7 +377,7 @@
 
 - type: stationOrder
   id: StationOrderScienceProtolatheHyperConvection
-  description: Ученым стало необходимо экономить свои ресурсы.
+  description: station-order-station-order-science-protolathe-hyper-convection-description
   category: NFScience
   entries:
   - item: ProtolatheHyperConvection
@@ -366,7 +385,7 @@
 
 - type: stationOrder
   id: StationOrderScienceMachineArtifactCrusher
-  description: Ученые решили узнать необходимое давление для превращения человека в куб.
+  description: station-order-station-order-science-machine-artifact-crusher-description
   category: NFScience
   entries:
   - item: MachineArtifactCrusher
@@ -374,15 +393,16 @@
 
 - type: stationOrder
   id: StationOrderEngineeringMaterialBluespace1
-  description: Центральному командованию не хватает кристалла для запуска БС двигателя.
+  description: station-order-station-order-engineering-material-bluespace1-description
   category: NFEngineering
   entries:
   - item: MaterialBluespace1
+    tag: BluespaceCrystal
     amount: 1
 
 - type: stationOrder
   id: StationOrderEngineeringAmeController
-  description: Инженеры потеряли очень важную деталь на станции.
+  description: station-order-station-order-engineering-ame-controller-description
   category: NFEngineering
   entries:
   - item: AmeController
@@ -390,7 +410,7 @@
 
 - type: stationOrder
   id: StationOrderEngineeringThruster
-  description: Инженеры захотели покататься на обломке без водительских прав.
+  description: station-order-station-order-engineering-thruster-description
   category: NFEngineering
   entries:
   - item: Gyroscope
@@ -400,7 +420,7 @@
 
 - type: stationOrder
   id: StationOrderEngineeringClosetSmallAnCo
-  description: Инженерам необходимы крутые черные шкафы для хранения алкоголя
+  description: station-order-station-order-engineering-closet-small-an-co-description
   category: NFEngineering
   entries:
   - item: ClosetSmallAnCo
@@ -408,7 +428,7 @@
 
 - type: stationOrder
   id: StationOrderEngineeringTechnologyDiscDurandTechnology
-  description: Инженеры захотели покататься внутри механоидов. Не революция.
+  description: station-order-station-order-engineering-technology-disc-durand-technology-description
   category: NFEngineering
   entries:
   - item: TechnologyDiscDurandTechnology
@@ -416,7 +436,7 @@
 
 - type: stationOrder
   id: StationOrderArsenalClothingOuterHardsuitKnight
-  description: Высокопоставлену офицеру требуется защита.
+  description: station-order-station-order-arsenal-clothing-outer-hardsuit-knight-description
   category: NFArsenalMercenary
   entries:
   - item: ClothingOuterHardsuitKnight
@@ -424,15 +444,16 @@
 
 - type: stationOrder
   id: StationOrderArsenalNFMagazineDrumRifle20Empty
-  description: Отделу безопасности требуются расширенные магазины.
+  description: station-order-station-order-arsenal-nf-magazine-drum-rifle20-empty-description
   category: NFArsenalMercenary
   entries:
   - item: NFMagazineDrumRifle20Empty
+    tag: NFMagazineDrumRifle20
     amount: 10
 
 - type: stationOrder
   id: StationOrderArsenalWeaponTurretAsmgtNtPacked
-  description: Отделу безопасности требуется турель для клоуна.
+  description: station-order-station-order-arsenal-weapon-turret-asmgt-nt-packed-description
   category: NFArsenalMercenary
   entries:
   - item: WeaponTurretAsmgtNtPacked
@@ -440,7 +461,7 @@
 
 - type: stationOrder
   id: StationOrderArsenalBoxAmmoGranade
-  description: Отделу безопасности требуется наборы ракет. Они смогли засунуть ЭТО в пистолет.
+  description: station-order-station-order-arsenal-box-ammo-granade-description
   category: NFArsenalMercenary
   entries:
   - item: BoxAmmoGranade
@@ -448,7 +469,7 @@
 
 - type: stationOrder
   id: StationOrderArsenalClothingUniformJumpsuitSec
-  description: Отделу безопасности требуются новые комбенизоны. Прошлые были утеряны в борьбе с клоуном.
+  description: station-order-station-order-arsenal-clothing-uniform-jumpsuit-sec-description
   category: NFArsenalMercenary
   entries:
   - item: ClothingUniformJumpsuitSec
@@ -456,7 +477,7 @@
 
 - type: stationOrder
   id: StationOrderServiceFoodCucumber
-  description: Один из ученых превратил себя в огурец, и требуется его спрятать от СБ.
+  description: station-order-station-order-service-food-cucumber-description
   category: NFService
   entries:
   - item: FoodCucumber
@@ -464,7 +485,7 @@
 
 - type: stationOrder
   id: StationOrderServiceTrashBananaPeel
-  description: Одному из клоунов требуются банановые кожурки для революции.
+  description: station-order-station-order-service-trash-banana-peel-description
   category: NFService
   entries:
   - item: TrashBananaPeel
@@ -472,7 +493,7 @@
 
 - type: stationOrder
   id: StationOrderServiceMechDurand
-  description: Отправьте мне это быстрее пока краснопузые не проснулись.
+  description: station-order-station-order-service-mech-durand-description
   category: NFService
   entries:
   - item: MechDurand
@@ -484,7 +505,7 @@
 
 - type: stationOrder
   id: StationOrderServiceFoodGatfruit
-  description: Ботаник, спрашивает какой то гат.. Гатфрукт да. Два? Две штуки пожалуйста.
+  description: station-order-station-order-service-food-gatfruit-description
   category: NFService
   entries:
   - item: FoodGatfruit
@@ -492,7 +513,7 @@
 
 - type: stationOrder
   id: StationOrderServiceSyringe
-  description: Только медику и СБ не говорите, тссс.
+  description: station-order-station-order-service-syringe-description
   category: NFService
   entries:
   - item: Syringe

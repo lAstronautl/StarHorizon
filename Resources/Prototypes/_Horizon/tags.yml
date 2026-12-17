@@ -595,3 +595,21 @@
 
 - type: Tag
   id: DerelictDock
+
+- type: Tag
+  id: ArmorPlate
+
+- type: Tag
+  id: CartridgeRifle62
+
+- type: Tag
+  id: ActionCycleZoomLevel
+
+- type: Tag
+  id: ChipScrapRoomMarker
+
+- type: Tag
+  id: ChipScrapRoomMarkerLarge
+
+- type: Tag
+  id: LavaDungeon
