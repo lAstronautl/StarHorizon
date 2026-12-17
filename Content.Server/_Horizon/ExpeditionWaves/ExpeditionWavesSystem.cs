@@ -98,6 +98,8 @@ public sealed class ExpeditionWavesSystem : EntitySystem
             SpawnWave((map, comp, expedition));
         }
 
+        UpdateActiveWaves();
+
         var pods = EntityQueryEnumerator<ExpeditionWavePodComponent>();
         while (pods.MoveNext(out var uid, out var pod))
         {
@@ -141,7 +143,40 @@ public sealed class ExpeditionWavesSystem : EntitySystem
                 sent += cargo.Count;
         }
 
+        if (sent > 0)
+            EnsureComp<ExpeditionWaveActiveComponent>(map);
+
         return sent;
+    }
+
+    /// <summary>A wave is over once none of its pods or living mobs are left on the map.</summary>
+    private void UpdateActiveWaves()
+    {
+        var active = EntityQueryEnumerator<ExpeditionWaveActiveComponent>();
+        while (active.MoveNext(out var map, out _))
+        {
+            if (!WaveLeft(map))
+                RemCompDeferred<ExpeditionWaveActiveComponent>(map);
+        }
+    }
+
+    private bool WaveLeft(EntityUid map)
+    {
+        var pods = EntityQueryEnumerator<ExpeditionWavePodComponent, TransformComponent>();
+        while (pods.MoveNext(out _, out var xform))
+        {
+            if (xform.MapUid == map)
+                return true;
+        }
+
+        var mobs = EntityQueryEnumerator<ExpeditionWaveMobComponent, TransformComponent>();
+        while (mobs.MoveNext(out var uid, out _, out var xform))
+        {
+            if (xform.MapUid == map && _mobState.IsAlive(uid))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Mobs for one wave: the faction's mob groups bought with a share of the difficulty's mob budget.</summary>

@@ -1,6 +1,7 @@
 using Content.Client.Audio;
 using Content.Client.Salvage;
 using Content.Shared._Horizon.ExpeditionMusic;
+using Content.Shared._Horizon.ExpeditionWaves;
 using Content.Shared._NF.CCVar;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
@@ -56,6 +57,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         None,
         Rig,
         Ambient,
+        Wave,
         Extraction,
         Win,
     }
@@ -69,6 +71,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
     private EntityUid? _winStream;
     private List<string> _ambiance = new();
     private List<string> _extraction = new();
+    private List<string> _wave = new();
     private List<string> _loss = new();
 
     private TimeSpan _nextCheck;
@@ -132,6 +135,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
                 _tittle = Resolve(comp.Tittle);
                 _ambiance = Resolve(comp.Ambiance);
                 _extraction = Resolve(comp.Extraction);
+                _wave = Resolve(comp.Wave);
                 _win = Resolve(comp.Win);
                 _loss = Resolve(comp.Loss);
             }
@@ -206,7 +210,10 @@ public sealed class ExpeditionMusicSystem : EntitySystem
             return Scene.None;
         }
 
-        return expedition.Stage >= ExpeditionStage.MusicCountdown ? Scene.Extraction : Scene.Ambient;
+        if (expedition.Stage >= ExpeditionStage.MusicCountdown)
+            return Scene.Extraction;
+
+        return HasComp<ExpeditionWaveActiveComponent>(map) ? Scene.Wave : Scene.Ambient;
     }
 
     private void ChangeScene(Scene scene)
@@ -240,7 +247,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         }
 
         // Победная мелодия тоже выбирается и грузится заранее, пока игрок на экспедиции.
-        if (scene is Scene.Ambient or Scene.Extraction && _nextWin == null && _win.Count > 0)
+        if (scene is Scene.Ambient or Scene.Wave or Scene.Extraction && _nextWin == null && _win.Count > 0)
         {
             _nextWin = _random.Pick(_win);
             if (_preloaded.Add(_nextWin))
@@ -320,6 +327,7 @@ public sealed class ExpeditionMusicSystem : EntitySystem
         {
             Scene.Rig => _rig,
             Scene.Extraction => _extraction,
+            Scene.Wave when _wave.Count > 0 => _wave,
             _ => _ambiance,
         });
         _random.Shuffle(list);

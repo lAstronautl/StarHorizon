@@ -162,6 +162,7 @@ public sealed class ExpeditionWavesTest
             }
 
             Assert.That(entMan.EntityQuery<ExpeditionWavePodComponent>().Count(), Is.Zero, "все капсулы открылись");
+            Assert.That(entMan.HasComponent<Content.Shared._Horizon.ExpeditionWaves.ExpeditionWaveActiveComponent>(map), "волна идёт");
         });
         Assert.That(waveMobs, Is.Not.Empty);
 

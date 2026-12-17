@@ -121,6 +121,23 @@ public sealed class ExpeditionMusicTest
         await pair.RunSeconds(1.5f);
         Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Ambient));
 
+        // Идёт волна: музыка волны, пока жив её последний моб.
+        EntityUid waveMob = default;
+        await server.WaitPost(() =>
+        {
+            waveMob = server.EntMan.SpawnEntity("ExpeditionMusicTestMob", map.GridCoords);
+            server.EntMan.AddComponent<Content.Server._Horizon.ExpeditionWaves.ExpeditionWaveMobComponent>(waveMob);
+            server.EntMan.AddComponent<Content.Shared._Horizon.ExpeditionWaves.ExpeditionWaveActiveComponent>(map.MapUid);
+        });
+        await pair.RunSeconds(1.5f);
+        Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Wave));
+        Assert.That(music.CurrentTrack, Does.Contain("_WD_"));
+
+        await server.WaitPost(() => server.EntMan.DeleteEntity(waveMob));
+        await pair.RunSeconds(1.5f);
+        await server.WaitPost(() => Assert.That(server.EntMan.HasComponent<Content.Shared._Horizon.ExpeditionWaves.ExpeditionWaveActiveComponent>(map.MapUid), Is.False, "волна кончилась"));
+        Assert.That(music.CurrentScene, Is.EqualTo(ExpeditionMusicSystem.Scene.Ambient));
+
         await server.WaitPost(() =>
         {
             expedition.Stage = ExpeditionStage.MusicCountdown;

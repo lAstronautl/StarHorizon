@@ -22,6 +22,10 @@ public sealed partial class ExpeditionMusicKeyComponent : Component
     [DataField]
     public SoundSpecifier? Ambiance;
 
+    /// <summary>Идёт волна врагов, до финального отсчёта (перемешанно по кругу).</summary>
+    [DataField]
+    public SoundSpecifier? Wave;
+
     /// <summary>Финальный отсчёт экспедиции, вместо обычной музыки конца экспедиции (перемешанно по кругу).</summary>
     [DataField]
     public SoundSpecifier? Extraction;

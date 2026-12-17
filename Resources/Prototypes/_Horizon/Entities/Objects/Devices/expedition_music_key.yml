@@ -13,6 +13,8 @@
       collection: HorizonExpeditionTittle
     ambiance: !type:SoundCollectionSpecifier
       collection: HorizonExpeditionAmbiance
+    wave: !type:SoundCollectionSpecifier
+      collection: HorizonExpeditionWave
     extraction: !type:SoundCollectionSpecifier
       collection: HorizonExpeditionExtraction
     win: !type:SoundCollectionSpecifier
@@ -94,7 +96,7 @@
   - /Audio/_Horizon/PizzaTower/_WINSCREEN_Pizza_Tower_OST_-_Victorious_Degenerate_Rank_P.ogg
   - /Audio/_Horizon/PizzaTower/_WINSCREEN_Pizza_Tower_OST_-_Victorious_Degenerate_Rank_S.ogg
 
-# Заглушки: музыка волн врагов, пока нигде не играет.
+# Музыка волн врагов: играет, пока идёт волна.
 - type: soundCollection
   id: HorizonExpeditionWave
   files:
@@ -127,3 +129,11 @@
   - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_What_s_on_the_Kids_Menu.ogg
   - /Audio/_Horizon/PizzaTower/_CI_Pizza_Tower_OST_-_Yeehaw_DeliveryBoy.ogg
   - /Audio/_Horizon/PizzaTower/_CI_The_Runner_-_Pizza_Tower_Halloween_Update_OST.ogg
+
+# Заглушка: музыка волны с боссом (вступление, петля, тема босса), пока нигде не играет.
+- type: soundCollection
+  id: HorizonExpeditionWaveBoss
+  files:
+  - /Audio/_Horizon/PizzaTower/_WD-INTRONOISE_.ogg
+  - /Audio/_Horizon/PizzaTower/_WD-NOISEANTHEM-LOOP_.ogg
+  - /Audio/_Horizon/PizzaTower/_WD-BOSS_Pizza_Tower_OST_-_Spaghetti__Pizzascape_-_Unused_.ogg
