@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Client.Clothing;
+using Content.Client.Items;
 using Content.Client.Items.Systems;
 using Content.Client.Weapons.Ranged.Components;
 using Content.Client.Weapons.Ranged.Systems;
@@ -44,6 +45,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     {
         base.Initialize();
 
+        Subs.ItemStatus<WeaponWrapItemComponent>(ent => new WeaponWrapStackStatusControl(ent));
         SubscribeLocalEvent<WeaponWrapComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<WeaponWrapComponent, AfterAutoHandleStateEvent>(OnHandleState);
         SubscribeLocalEvent<WeaponWrapComponent, ComponentShutdown>(OnShutdown);

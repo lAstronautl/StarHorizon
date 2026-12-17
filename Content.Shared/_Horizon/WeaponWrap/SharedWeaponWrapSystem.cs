@@ -34,6 +34,8 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
         SubscribeLocalEvent<WeaponWrapItemComponent, AfterInteractEvent>(OnAfterInteract);
         SubscribeLocalEvent<WeaponWrapItemComponent, WeaponWrapApplyDoAfterEvent>(OnApplyDoAfter);
         SubscribeLocalEvent<WeaponWrapItemComponent, ExaminedEvent>(OnItemExamined);
+        SubscribeLocalEvent<WeaponWrapItemComponent, InteractUsingEvent>(OnItemInteractUsing);
+        SubscribeLocalEvent<WeaponWrapItemComponent, GetVerbsEvent<AlternativeVerb>>(OnItemGetVerbs);
 
         SubscribeLocalEvent<WeaponWrapComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<WeaponWrapComponent, GetVerbsEvent<Verb>>(OnGetVerbs);
@@ -135,7 +137,67 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
         SetWrap(target, ent.Comp.Wrap);
         _audio.PlayPredicted(ent.Comp.ApplySound, target, args.User);
         _popup.PopupClient(Loc.GetString("weapon-wrap-popup-applied", ("target", target)), target, args.User);
-        PredictedQueueDel(ent.Owner);
+        if (ent.Comp.Count > 1)
+            SetCount(ent, ent.Comp.Count - 1);
+        else
+            PredictedQueueDel(ent.Owner);
+    }
+
+    /// <summary>
+    /// Меняет число рулонов в стопке.
+    /// </summary>
+    public void SetCount(Entity<WeaponWrapItemComponent> ent, int count)
+    {
+        ent.Comp.Count = Math.Clamp(count, 1, Math.Max(1, ent.Comp.MaxCount));
+        Dirty(ent);
+    }
+
+    /// <summary>
+    /// Рулон, которым кликнули по стопке той же обёртки, вливается в неё.
+    /// </summary>
+    private void OnItemInteractUsing(Entity<WeaponWrapItemComponent> ent, ref InteractUsingEvent args)
+    {
+        if (args.Handled || args.Used == ent.Owner ||
+            !TryComp<WeaponWrapItemComponent>(args.Used, out var donor) || donor.Wrap != ent.Comp.Wrap)
+            return;
+
+        args.Handled = true;
+
+        var moved = Math.Min(donor.Count, ent.Comp.MaxCount - ent.Comp.Count);
+        if (moved <= 0)
+        {
+            _popup.PopupClient(Loc.GetString("weapon-wrap-stack-full"), ent, args.User);
+            return;
+        }
+
+        SetCount(ent, ent.Comp.Count + moved);
+        if (donor.Count - moved <= 0)
+            PredictedQueueDel(args.Used);
+        else
+            SetCount((args.Used, donor), donor.Count - moved);
+
+        _popup.PopupClient(Loc.GetString("weapon-wrap-stack-merged", ("count", ent.Comp.Count)), ent, args.User);
+    }
+
+    private void OnItemGetVerbs(Entity<WeaponWrapItemComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract || ent.Comp.Count <= 1)
+            return;
+
+        var user = args.User;
+        args.Verbs.Add(new AlternativeVerb
+        {
+            Text = Loc.GetString("weapon-wrap-stack-split-verb"),
+            Act = () => SplitOne(ent, user),
+            Priority = 1,
+        });
+    }
+
+    /// <summary>
+    /// Отделяет один рулон от стопки и даёт его в руку. Спавн — только на сервере.
+    /// </summary>
+    public virtual void SplitOne(Entity<WeaponWrapItemComponent> ent, EntityUid user)
+    {
     }
 
     private void OnGetVerbs(Entity<WeaponWrapComponent> ent, ref GetVerbsEvent<Verb> args)
@@ -198,5 +260,7 @@ public abstract class SharedWeaponWrapSystem : EntitySystem
             return;
 
         args.PushMarkup(Loc.GetString("weapon-wrap-item-examine", ("name", Loc.GetString(wrap.Name))));
+        if (ent.Comp.Count > 1)
+            args.PushMarkup(Loc.GetString("weapon-wrap-stack-examine", ("count", ent.Comp.Count)));
     }
 }

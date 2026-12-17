@@ -234,3 +234,13 @@ weapon-wrap-trophy-legend = Трофей: легенда
 weapon-wrap-examine-kills = Счётчик трофея: [color=gold]{ $kills }[/color] убийств — высшая ступень.
 weapon-wrap-examine-kills-next = Счётчик трофея: [color=gold]{ $kills }[/color] убийств, следующая ступень на { $next }.
 weapon-wrap-popup-trophy-up = Плёнка растёт: { $name }!
+
+weapon-wrap-stack-examine = В стопке [color=yellow]{ $count }[/color] { $count ->
+    [one] рулон
+    [few] рулона
+   *[other] рулонов
+}.
+weapon-wrap-stack-merged = Рулонов в стопке: { $count }
+weapon-wrap-stack-full = Стопка полная.
+weapon-wrap-stack-split-verb = Отделить рулон
+weapon-wrap-stack-status = Рулонов: [color=white]{ $count }[/color]

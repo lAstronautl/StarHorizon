@@ -234,3 +234,12 @@ weapon-wrap-trophy-legend = Trophy: Legend
 weapon-wrap-examine-kills = Trophy counter: [color=gold]{ $kills }[/color] kills — top tier.
 weapon-wrap-examine-kills-next = Trophy counter: [color=gold]{ $kills }[/color] kills, next tier at { $next }.
 weapon-wrap-popup-trophy-up = The wrap grows: { $name }!
+
+weapon-wrap-stack-examine = There { $count ->
+    [one] is [color=yellow]1[/color] roll
+   *[other] are [color=yellow]{ $count }[/color] rolls
+} in the stack.
+weapon-wrap-stack-merged = Rolls in the stack: { $count }
+weapon-wrap-stack-full = The stack is full.
+weapon-wrap-stack-split-verb = Split off a roll
+weapon-wrap-stack-status = Rolls: [color=white]{ $count }[/color]

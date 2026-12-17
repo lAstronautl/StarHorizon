@@ -1,6 +1,8 @@
 using System.Linq;
 using Content.Shared._Horizon.GhostTrail;
+using Content.Shared.Cargo;
 using Content.Shared._Horizon.WeaponWrap;
+using Content.Shared.Cargo.Components;
 using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
@@ -36,6 +38,7 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
     {
         base.Initialize();
         SubscribeLocalEvent<RandomWeaponWrapComponent, MapInitEvent>(OnRandomMapInit);
+        SubscribeLocalEvent<WeaponWrapItemComponent, PriceCalculationEvent>(OnItemPrice);
 
         SubscribeLocalEvent<WeaponWrapComponent, AmmoShotEvent>(OnAmmoShot);
         SubscribeLocalEvent<WeaponWrapComponent, ItemWieldedEvent>(OnWielded);
@@ -46,6 +49,28 @@ public sealed class WeaponWrapSystem : SharedWeaponWrapSystem
 
         SubscribeLocalEvent<RainbowTrailComponent, ProjectileHitEvent>(OnProjectileHit);
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChanged);
+    }
+
+    /// <summary>
+    /// Стопка стоит как все её рулоны: StaticPrice считается за один рулон.
+    /// </summary>
+    private void OnItemPrice(Entity<WeaponWrapItemComponent> ent, ref PriceCalculationEvent args)
+    {
+        if (ent.Comp.Count > 1 && TryComp<StaticPriceComponent>(ent, out var price))
+            args.Price += price.Price * (ent.Comp.Count - 1);
+    }
+
+    public override void SplitOne(Entity<WeaponWrapItemComponent> ent, EntityUid user)
+    {
+        if (ent.Comp.Count <= 1 || TerminatingOrDeleted(ent) || Prototype(ent) is not { } proto)
+            return;
+
+        SetCount(ent, ent.Comp.Count - 1);
+        var split = Spawn(proto.ID, Transform(ent).Coordinates);
+        var comp = EnsureComp<WeaponWrapItemComponent>(split);
+        comp.Wrap = ent.Comp.Wrap;
+        SetCount((split, comp), 1);
+        _hands.PickupOrDrop(user, split);
     }
 
     public override void Update(float frameTime)

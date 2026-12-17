@@ -8,6 +8,7 @@ using Content.Shared.Wieldable.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Interaction;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._Horizon;
@@ -258,6 +259,55 @@ public sealed class WeaponWrapTest
             var comp = server.EntMan.GetComponent<WeaponWrapComponent>(gun);
             Assert.That(comp.Wrap, Is.Not.Null);
             Assert.That(comp.Removable, Is.False);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RollsStackBySameWrap()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var entMan = server.EntMan;
+
+        await server.WaitAssertion(() =>
+        {
+            var interaction = server.System<SharedInteractionSystem>();
+            var wraps = server.System<WeaponWrapSystem>();
+            var user = entMan.SpawnEntity("WeaponWrapTestKiller", map.GridCoords);
+
+            var stack = entMan.SpawnEntity("WeaponWrapRollArctic", map.GridCoords);
+            var same = entMan.SpawnEntity("WeaponWrapRollArctic", map.GridCoords);
+            var other = entMan.SpawnEntity("WeaponWrapRollDesert", map.GridCoords);
+            var item = entMan.GetComponent<WeaponWrapItemComponent>(stack);
+
+            // Одинаковая обёртка — сливаются, донор удаляется.
+            interaction.InteractUsing(user, same, stack, map.GridCoords, false, false);
+            Assert.That(item.Count, Is.EqualTo(2));
+            Assert.That(entMan.Deleted(same) || entMan.IsQueuedForDeletion(same));
+
+            // Другая обёртка — не сливаются.
+            interaction.InteractUsing(user, other, stack, map.GridCoords, false, false);
+            Assert.That(item.Count, Is.EqualTo(2));
+            Assert.That(entMan.GetComponent<WeaponWrapItemComponent>(other).Count, Is.EqualTo(1));
+
+            // Стопка не больше MaxCount, лишнее остаётся у донора.
+            var big = entMan.SpawnEntity("WeaponWrapRollArctic", map.GridCoords);
+            var bigItem = entMan.GetComponent<WeaponWrapItemComponent>(big);
+            wraps.SetCount((big, bigItem), bigItem.MaxCount);
+            interaction.InteractUsing(user, big, stack, map.GridCoords, false, false);
+            Assert.That(item.Count, Is.EqualTo(item.MaxCount));
+            Assert.That(bigItem.Count, Is.EqualTo(2));
+
+            // «Отделить рулон»: новый рулон той же обёртки, стопка меньше на один.
+            var before = entMan.EntityQuery<WeaponWrapItemComponent>().Count();
+            wraps.SplitOne((stack, item), user);
+            Assert.That(item.Count, Is.EqualTo(item.MaxCount - 1));
+            var split = entMan.EntityQuery<WeaponWrapItemComponent>(true).Where(c => c.Wrap == item.Wrap && c != item && c != bigItem).ToList();
+            Assert.That(entMan.EntityQuery<WeaponWrapItemComponent>().Count(), Is.EqualTo(before + 1));
+            Assert.That(split.Any(c => c.Count == 1));
         });
 
         await pair.CleanReturnAsync();
