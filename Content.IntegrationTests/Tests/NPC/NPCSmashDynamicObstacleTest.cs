@@ -52,10 +52,10 @@ public sealed class NPCSmashDynamicObstacleTest
     }
 
     /// <summary>
-    /// Lockers and crates are only climbable for NPCs, players don't get the climb verb.
+    /// Lockers and crates are climbable for players too.
     /// </summary>
     [Test]
-    public async Task PlayersCannotClimbLockers()
+    public async Task PlayersCanClimbLockers()
     {
         var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -70,10 +70,11 @@ public sealed class NPCSmashDynamicObstacleTest
             foreach (var proto in new[] { "LockerSteel", "CrateGenericSteel" })
             {
                 var obstacle = entMan.SpawnEntity(proto, map.GridCoords.Offset(new Vector2(0.5f, 0f)));
-                Assert.That(entMan.GetComponent<ClimbableComponent>(obstacle).NpcOnly, Is.True, proto);
+                Assert.That(entMan.HasComponent<ClimbableComponent>(obstacle), Is.True, proto);
 
                 var verbs = entMan.System<SharedVerbSystem>().GetLocalVerbs(obstacle, user, typeof(AlternativeVerb));
-                Assert.That(verbs.Any(v => v.Text == climbText), Is.False, $"Players can climb {proto}");
+                Assert.That(verbs.Any(v => v.Text == climbText), Is.True, $"Players can't climb {proto}");
+                entMan.DeleteEntity(obstacle);
             }
         });
 

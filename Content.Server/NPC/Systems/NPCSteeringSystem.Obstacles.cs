@@ -166,7 +166,7 @@ public sealed partial class NPCSteeringSystem
                         return SteeringObstacleStatus.Completed;
 
                     // Horizon: couldn't climb it (no hands, blocked...), fall through and try to smash it instead
-                    // of giving up on the path. Lockers and crates are climbable for NPCs now, so this matters.
+                    // of giving up on the path. Lockers and crates are climbable now, so this matters.
                 }
 
                 // Try smashing obstacles.

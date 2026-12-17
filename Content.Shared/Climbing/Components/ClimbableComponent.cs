@@ -22,13 +22,6 @@ namespace Content.Shared.Climbing.Components
         public bool Vaultable = true;
 
         /// <summary>
-        ///     Horizon: only NPCs can climb this (they do it straight through <c>TryClimb</c> when pathing).
-        ///     Players get no climb verb or drag-drop, e.g. lockers and crates.
-        /// </summary>
-        [DataField]
-        public bool NpcOnly;
-
-        /// <summary>
         ///     The time it takes to climb onto the entity.
         /// </summary>
         [DataField("delay")]
