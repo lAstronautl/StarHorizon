@@ -47,6 +47,7 @@
     - NFMagazineHighCapacityPistol35Overpressure
     - NFMagazineHighCapacityPistol35Rubber
     - FrontierUplinkCoin10
+    - BaseSecurityUplinkRadio
 
 - type: chameleonOutfit
   id: DeputyChameleonOutfit
