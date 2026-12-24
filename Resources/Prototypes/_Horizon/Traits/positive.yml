@@ -105,10 +105,9 @@
   description: trait-platelet-factories-desc
   category: HorizonPositive
   cost: 10
-  components:
-  - type: PassiveDamage
-    allowedStates:
-    - Alive
+  effects:
+  # PassiveDamage уже есть у большинства видов, поэтому добавляем лечение поверх существующего, а не компонентом.
+  - !type:ModifyPassiveDamage
     damageCap: 100
     damage:
       groups:
